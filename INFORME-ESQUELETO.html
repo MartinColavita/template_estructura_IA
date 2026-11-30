@@ -45,7 +45,7 @@ footer{color:var(--muted);font-size:13px;padding:24px 48px;border-top:1px solid 
 </style></head><body>
 <header class="portada"><h1>TEMPLATE ESTRUCTURA IA — informe del esqueleto</h1>
 <p>Qué tiene, cómo fluye, qué mide y qué falta. Un Cerebro Digital (OKF) con agentes, skills y scripts determinísticos para crear, absorber, refactorizar o migrar aplicaciones con IA, con un «sí» humano en cada barrera.</p>
-<p class="meta">Generado el 2026-11-27 16:12 por bin/generar-informe.py (pruebas y Doctor corridos hoy) · carpeta: TEMPLATE ESTRUCTURA IA</p></header>
+<p class="meta">Generado el 2026-11-30 09:17 por bin/generar-informe.py (pruebas y Doctor corridos hoy) · carpeta: TEMPLATE ESTRUCTURA IA</p></header>
 <section id="prompt" class="prompt-maestro"><h2>00 · Prompt maestro — para pegar en Claude Code con el template abierto</h2>
 <p class="lead">Copiá el template a la carpeta del proyecto, abrí Claude Code ahí y pegá esto. Reemplazá cada <code>&lt;…&gt;</code>; borrá los bloques que no apliquen. Lo que no completes, la skill <code>arrancar-proyecto</code> lo pregunta en un solo mensaje y no inventa nada. Fuente única: <code>cerebro-digital/configuracion-ia/skills/arrancar-proyecto/references/prompt-maestro.md</code>.</p>
 <ol class="pasos-previos"><li>Copiá la carpeta del template a la carpeta donde va a vivir el núcleo del proyecto (fuera de OneDrive si vas a trabajar con git). El template original queda intacto como molde.</li><li>Abrí Claude Code parado en esa carpeta nueva y pegá el prompt.</li></ol>
@@ -111,10 +111,10 @@ pendiente marcado. Nada de datos de personas. Todo en español.</pre>
 <div class="tile"><b>11</b><span>skills scoped back/front</span></div>
 <div class="tile"><b>53</b><span>scripts determinísticos</span></div>
 <div class="tile"><b>54</b><span>suites de prueba</span></div>
-<div class="tile"><b>948</b><span>casos en OK hoy</span></div>
+<div class="tile"><b>1102</b><span>casos en OK hoy</span></div>
 <div class="tile"><b>23</b><span>sondas del Doctor</span></div>
 <div class="tile"><b>28</b><span>documentos de método</span></div>
-<div class="tile"><b>68</b><span>propuestas de mejora</span></div>
+<div class="tile"><b>69</b><span>propuestas de mejora</span></div>
 </div>
 <div class="nota"><b>Principios que sostienen todo.</b> Fuente única de verdad en <code>cerebro-digital/</code>. Nada se inventa: lo que no está es pendiente. Lo que se cuenta lo cuenta un script y un script que no corrió es <code>SIN DATOS</code>, no OK. Quien verifica no es quien produce. Nada se escribe en el tablero, en el Cerebro ni afuera sin un «sí» sobre lo ya mostrado. Sin PHI, nunca. Todo en español (Argentina).</div></section>
 <section id="mapa"><h2>02 · Mapa del esqueleto</h2><p class="lead">Un repositorio de conocimiento y reglas; el código de la aplicación vive en repositorios propios que se clonan adentro de <code>back/</code> y <code>front/</code> (DEC-001); las pruebas de punta a punta, en <code>qa/</code>, versionadas acá.</p>
@@ -382,6 +382,7 @@ VEREDICTO-FIN</pre>
 <tr><td><b>M-066</b></td><td>Revisión de agentes y subagentes contra la documentación de Claude Code</td><td>Que los `orquestador-&lt;función&gt;` no se puedan lanzar como subagentes (`deny: Agent(orquestador-…)` en el proyecto, si se confirma que no impide `claude --agent`; si lo impide, que su puerta frene cuando no corre como sesión principal)</td><td><span class="badge ok">aceptada 2026-11-27 · aplicada 2026-11-2</span></td></tr>
 <tr><td><b>M-067</b></td><td>Pedido del dueño: que las funciones que ya existían se vean separadas por sección, como las cuatro nuevas</td><td>Secciones `cerebro-digital/desarrollo/` (portada y fuentes, mudadas desde la skill), `qa/`, `diseno/` (portada), `modernizacion/`, `conocimiento/` y una portada corta de `tickets/` que apunta a `tablero/`; colores en el grafo de Obsidian; el método sigue en la</td><td><span class="badge ok">aceptada 2026-11-27 · aplicada 2026-11-2</span></td></tr>
 <tr><td><b>M-068</b></td><td>Puerta de Skills, fases 0 y 1 (decisión del dueño, con las propuestas)</td><td>`bin/puerta-skills.py`: `--medir` (qué ve el modelo, sesión normal y aislada), `--generar` (índice de cada sección dentro de su puerta y `skillOverrides` «name-only» para las que no son puerta) y `--verificar`, sumado a `verificar-skills.py` (hook, CI e instal</td><td><span class="badge ok">aceptada 2026-11-27 · aplicada 2026-11-2</span></td></tr>
+<tr><td><b>M-069</b></td><td>Puerta de Skills, fase 2 (decisión del dueño: 90%; después, cerrar con el ruteo del modelo)</td><td>`bin/puerta-skills.py --probar-modelo`: le pasa pedidos al modelo en la sesión aislada, en dos pasos como en una sesión real (1: qué skill o puerta elige con lo que ve; 2: si eligió una puerta de varias skills, la puerta con su índice elige la de adentro), en </td><td><span class="badge ok">aceptada 2026-11-27 · aplicada 2026-11-2</span></td></tr>
 </table></section>
 <section id="skills"><h2>08 · Skills (39 canónicas + 11 scoped)</h2><p class="lead">Una pregunta por skill, sin solapes. La fuente es <code>cerebro-digital/configuracion-ia/skills/</code>; los espejos se regeneran con <code>bin/sync-skills</code> y el hook exige que sean idénticos y que cada <code>SKILL.md</code> cumpla la especificación abierta (nombre igual a la carpeta, descripción de hasta 1024 caracteres).</p>
 <h3>Cerebro Digital (9)</h3><div class="cards">
@@ -542,7 +543,7 @@ VEREDICTO-FIN</pre>
 <tr><td><code>probar-medir-uso-skills.py</code></td><td><span class="badge ok">OK</span></td><td>10 de 10 casos</td></tr>
 <tr><td><code>probar-paridad.py</code></td><td><span class="badge ok">OK</span></td><td>23 de 23 casos</td></tr>
 <tr><td><code>probar-priorizar-vulnerabilidades.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 36 casos, 0 fallas</td></tr>
-<tr><td><code>probar-puerta-skills.py</code></td><td><span class="badge ok">OK</span></td><td>62 de 62 casos</td></tr>
+<tr><td><code>probar-puerta-skills.py</code></td><td><span class="badge ok">OK</span></td><td>216 de 216 casos</td></tr>
 <tr><td><code>probar-radiografiar.py</code></td><td><span class="badge ok">OK</span></td><td>23 de 23 casos</td></tr>
 <tr><td><code>probar-registrar-sesion.py</code></td><td><span class="badge ok">OK</span></td><td>9 de 9 casos</td></tr>
 <tr><td><code>probar-reglas.py</code></td><td><span class="badge ">no corre acá</span></td><td>mide a un modelo con su CLI; se corre a mano</td></tr>
@@ -560,14 +561,14 @@ VEREDICTO-FIN</pre>
 <tr><td><code>probar-verificar-skills.py</code></td><td><span class="badge ok">OK</span></td><td>39 de 39 casos</td></tr>
 <tr><td><code>probar-verificar-staged.py</code></td><td><span class="badge ok">OK</span></td><td>12 de 12 casos</td></tr>
 <tr><td><code>probar-vigencia-certificados.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 42 casos, 0 fallas</td></tr>
-</table><p><b>53 suites en OK, 948 casos.</b></p></section>
+</table><p><b>53 suites en OK, 1102 casos.</b></p></section>
 <section id="doctor"><h2>10 · El Doctor</h2><p class="lead"><code>doctor/doctor.py</code> revisa el repositorio en reposo (13 sondas) y, si hay código clonado en back/ o front/, el código (10 sondas). Es periódico y manual, nunca por Tarea; sus hallazgos se atienden uno por uno con <code>atender-hallazgos</code>. También existe <code>bin/verificar-skills.py</code> para la especificación de las skills y <code>bin/instalar.py</code> para el estado de un clone.</p>
 <table><tr><th>#</th><th>Sonda</th><th>Qué mira</th><th>Hoy</th></tr>
 <tr><td>1</td><td><b>Guardarraíles</b></td><td>Que el hook esté activo en este clone, guardado como ejecutable en git (100755: si no, Linux y macOS lo ignoran en silencio), y que tenga sus cuatro guardas; y que los `.sh` de `bin/` y `doctor/bin/` también sean ejecuta</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Los guardarrailes del repositorio estan activos.</span></td></tr>
 <tr><td>2</td><td><b>Espejos de skills</b></td><td>Que `.agents/skills/` y `.claude/skills/` sean idénticos a la fuente, archivo por archivo (`references/` incluidas)</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Los dos espejos coinciden con la fuente (39 skills).</span></td></tr>
 <tr><td>3</td><td><b>Conteos declarados</b></td><td>Que cuando un documento dice &quot;23 skills&quot; haya 23, **y que las nombre a todas**; los patrones son los de `bin/verificar-skills.py`, el mismo control que corren el hook y el CI</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Hay 39 skills en disco.</span></td></tr>
 <tr><td>4</td><td><b>Referencias a archivos</b></td><td>Rutas que las skills citan en su texto y que no existen</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">179 ruta(s) citadas en 49 skills. Todas resuelven. No se miraron 1 SKILL.md de skills vendorizadas (archify): son de terceros, declaradas en DEPENDENC</span></td></tr>
-<tr><td>5</td><td><b>Wikilinks</b></td><td>Enlaces `[[x]]` que no resuelven a ningún archivo</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">751 archivos .md escaneados (369 son copia byte identica de otro -los espejos- y se revisaron una sola vez); ningun wikilink roto.</span></td></tr>
+<tr><td>5</td><td><b>Wikilinks</b></td><td>Enlaces `[[x]]` que no resuelven a ningún archivo</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">755 archivos .md escaneados (369 son copia byte identica de otro -los espejos- y se revisaron una sola vez); ningun wikilink roto.</span></td></tr>
 <tr><td>6</td><td><b>Estructura</b></td><td>Qué existe hoy del árbol prometido en los README</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">6 carpeta(s) del arbol prometido. Sin codigo clonado todavia: back/, front/ — por eso las sondas de codigo no miden sobre esa(s) carpeta(s).</span></td></tr>
 <tr><td>7</td><td><b>Asimetría back/front</b></td><td>Qué skill **existe** de un lado y no del otro</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Simetricos, salvo 1 asimetria(s) declarada(s).</span></td></tr>
 <tr><td>8</td><td><b>Gemelas back vs. front</b></td><td>De las que existen en los dos, si **divergieron en estructura** — una perdió una sección que la otra tiene</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">5 skill(s) viven en los dos repositorios. Todas tienen las mismas secciones.</span></td></tr>
@@ -667,4 +668,4 @@ for t in bin/probar-*.py; do python -B "$t"; done</pre>
 </table></section>
 <section id="regenerar"><h2>14 · Cómo se regenera este informe</h2><pre>python -B bin/generar-informe.py              # corre pruebas y Doctor; tarda unos minutos
 python -B bin/generar-informe.py --rapido     # sin correr nada: estructura y catálogo</pre><p>Las skills, los scripts, las sondas, las propuestas y las decisiones se leen de sus archivos; la bitácora y los pendientes se editan en el propio script, en un solo lugar. Los diagramas son SVG embebido: el informe no depende de nada externo y se abre en cualquier navegador o se imprime.</p></section>
-</main></div><footer>TEMPLATE ESTRUCTURA IA · informe generado el 2026-11-27 16:12 · bin/generar-informe.py · sin dependencias externas</footer></body></html>
+</main></div><footer>TEMPLATE ESTRUCTURA IA · informe generado el 2026-11-30 09:17 · bin/generar-informe.py · sin dependencias externas</footer></body></html>

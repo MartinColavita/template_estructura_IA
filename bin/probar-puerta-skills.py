@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Prueba de bin/puerta-skills.py sin abrir Claude: como lee la respuesta de la medicion y que veredicto da, y la
-fase 1 sobre un repo de mentira (secciones, indices, skillOverrides, cada HALLAZGO, la Puerta no adoptada).
+fase 1 sobre un repo de mentira (secciones, indices, skillOverrides, cada HALLAZGO, la Puerta no adoptada), y la
+fase 2 (el buscador: normalizacion, raiz, sinonimos, pesos, --seccion, AMBIGUO, --probar con un corpus de mentira).
 Se corre:  python -B bin/probar-puerta-skills.py   -> OK o FALLA, con el detalle de cada caso."""
 
+import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -126,7 +129,11 @@ def fase1(ps, tmp):
                     '- `larga`: ' + ' '.join(['palabra'] * 37) + '...\n'
                     '- `pasada`: ' + 'c' * 300 + '...\n')
     caso('indice: encabezado, aviso de generado y una linea por cada OTRA skill, ordenadas', ind == esperado_ind,
-         repr(ind)[:600])
+         repr(ind)[-600:])
+    caso('indice: no menciona el buscador (orientativo: con su acierto medido puede confundir al modelo)',
+         '--buscar' not in ps.indice_esperado(raiz, 'tickets')
+         and ps.indice_esperado(raiz, 'tickets').endswith('- `redactar`: Redacta tickets.\n'),
+         repr(ps.indice_esperado(raiz, 'tickets'))[-200:])
     caso('indice: la descripcion plegada se corta en la primera oracion', '`analista`: Extrae requisitos de documentos.\n' in ind)
     caso('indice: una oracion de 300 justos entra entera', '- `justa`: ' + 'b' * 299 + '.\n' in ind)
     caso('indice: de 301 en adelante y sin espacios se corta a 300', '- `pasada`: ' + 'c' * 300 + '...\n' in ind)
@@ -300,6 +307,623 @@ def fase1(ps, tmp):
          and any('settings.json' in n for n in ps.notas(ss)), str(ps.problemas(ss)) + str(ps.notas(ss)))
 
 
+PUERTA_DIR = os.path.join('cerebro-digital', 'configuracion-ia', 'puerta-de-skills')
+
+
+def escribir(raiz, rel, texto):
+    ruta = os.path.join(raiz, rel)
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, 'w', encoding='utf-8', newline='\n') as h:
+        h.write(texto)
+
+
+def tabla(cab, filas):
+    return '# Corpus de mentira\n\n| %s | %s |\n|---|---|\n' % cab + ''.join('| %s | %s |\n' % f for f in filas)
+
+
+def frutas(base, nombre):
+    """Cuatro skills simetricas en dos secciones: cada una con una palabra propia (manzana, pera, uva, kiwi)."""
+    raiz = os.path.join(base, nombre)
+    skill(raiz, 'manzana', 's1', 'puerta', 'Trata manzanas. Usar cuando se pida "corta la manzana".', PUNTERO)
+    skill(raiz, 'pera', 's1', None, 'Trata peras. Usar cuando se pida "pela la pera".')
+    skill(raiz, 'uva', 's2', 'puerta', 'Trata uvas. Usar cuando se pida "pisa la uva".', PUNTERO)
+    skill(raiz, 'kiwi', 's2', None, 'Trata kiwis. Usar cuando se pida "abre el kiwi".')
+    return raiz
+
+
+def corpus(raiz, frases, control=(('pela la pera', 'pera'), ('pisa la uva', 'uva'))):
+    escribir(raiz, os.path.join(PUERTA_DIR, 'frases.md'), tabla(('Pedido', 'Skill esperada'), frases))
+    if control is not None:
+        escribir(raiz, os.path.join(PUERTA_DIR, 'frases-control.md'), tabla(('Pedido', 'Skill esperada'), control))
+
+
+def fase2(ps, tmp):
+    print('== puerta-skills: normalizacion y raiz simple (fase 2)')
+    caso('palabras: minusculas, sin acentos, sin signos, sin palabras vacias (castellano)',
+         ps.palabras('\u00bfAudit\u00e1 la Configuraci\u00f3n del Servidor, por favor?') == ['audita', 'configuracion', 'servidor'],
+         str(ps.palabras('\u00bfAudit\u00e1 la Configuraci\u00f3n del Servidor, por favor?')))
+    caso('palabras: palabras vacias en ingles', ps.palabras('Review the code of this repo') == ['review', 'code', 'repo'],
+         str(ps.palabras('Review the code of this repo')))
+    caso('palabras: la enie pierde la tilde', ps.palabras('Dise\u00f1\u00e1 la pantalla') == ['disena', 'pantalla'],
+         str(ps.palabras('Dise\u00f1\u00e1 la pantalla')))
+    familias = (('audit\u00e1', 'auditar', 'auditor\u00eda', 'auditor\u00edas', 'audit'),
+                ('revis\u00e1', 'revisar', 'revisi\u00f3n', 'revisiones', 'revisado'),
+                ('ticket', 'tickets'), ('servidor', 'servidores'), ('configurar', 'configuraci\u00f3n'),
+                ('deploy', 'deploys', 'deployment'), ('test', 'tests', 'testing'))
+    for fam in familias:
+        t = ps.terminos(' '.join(fam))
+        caso('raiz simple: %s se encuentran' % '/'.join(fam), len(t) == len(fam) and len(set(t)) == 1, str(t))
+    caso('raiz simple: dos palabras distintas no colapsan (servidor / tablero)',
+         len(set(ps.terminos('servidor tablero'))) == 2, str(ps.terminos('servidor tablero')))
+
+    print('== puerta-skills: sinonimos')
+    r = os.path.join(tmp, 'sinonimos')
+    skill(r, 'operar', 'op', 'puerta', 'Opera servidores. Usar cuando se pida "reinicia el servidor".')
+    skill(r, 'cargar', 'tk', 'puerta', 'Carga tickets. Usar cuando se pida "carga el ticket".')
+    caso('sin sinonimos.md: se busca igual, sin sinonimos (host no encuentra nada)',
+         ps.buscar(r, 'apaga el host')['candidatas'] == [], str(ps.buscar(r, 'apaga el host')))
+    escribir(r, os.path.join(PUERTA_DIR, 'sinonimos.md'),
+             '# Sinonimos\n\n| T\u00e9rmino | Equivale a |\n|---|---|\n| servidor | host, m\u00e1quina |\n'
+             '| `ticket` | tarjeta, work item |\n| tarjeta | card |\n')
+    b = ps.buscar(r, 'apaga el host')
+    caso('un sinonimo encuentra la skill (host = servidor)', b['decision'] == 'operar', str(b))
+    b = ps.buscar(r, 'apaga la M\u00c1QUINA')
+    caso('el sinonimo se normaliza igual (acentos, mayusculas)', b['decision'] == 'operar', str(b))
+    b = ps.buscar(r, 'subi el work item')
+    caso('un sinonimo de dos palabras (work item = ticket)', b['decision'] == 'cargar', str(b))
+    b = ps.buscar(r, 'subi la card')
+    caso('dos filas que comparten un termino son el mismo grupo (card = tarjeta = ticket)', b['decision'] == 'cargar', str(b))
+
+    print('== puerta-skills: pesos y filtro de seccion')
+    caso('pesos: frases > descripcion > nombre > titulos',
+         [f for f, _ in sorted(ps.PESOS, key=lambda x: -x[1])] == ['frases', 'descripcion', 'nombre', 'titulos']
+         and len(set(w for _, w in ps.PESOS)) == 4, str(ps.PESOS))
+    caso('BM25 con k1=1.2 y b=0.75', ps.K1 == 1.2 and ps.B == 0.75)
+    c = ps.campos('tomar-la-tarea', 'Toma tareas. Usar cuando se pida "agarro la #NNNN", \u00abempiezo con X\u00bb.',
+                  '---\nname: x\n---\n\n# Tomar\n\n## Flujo\n\n### Detalle\n\n```bash\n# comentario\n```\n')
+    caso('campos: las frases entre comillas (rectas y latinas) salen de la descripcion y van a su campo',
+         c['frases'] == 'agarro la #NNNN empiezo con X' and 'agarro' not in c['descripcion']
+         and 'empiezo' not in c['descripcion'] and 'Toma tareas' in c['descripcion'], str(c))
+    caso('campos: el nombre partido por guiones; titulos # y ## fuera del codigo (### no)',
+         c['nombre'] == 'tomar la tarea' and c['titulos'] == 'Tomar Flujo', str(c))
+    r = os.path.join(tmp, 'pesos')
+    skill(r, 'aa-desc', 'sa', 'puerta', 'Atiende zorro grande. Usar cuando se pida "mira el bosque".')
+    skill(r, 'zz-frase', 'sb', 'puerta', 'Atiende bosque grande. Usar cuando se pida "mira el zorro".')
+    b = ps.buscar(r, 'zorro')
+    caso('la palabra en una frase de disparo pesa mas que en la descripcion',
+         [c['skill'] for c in b['candidatas']] == ['zz-frase', 'aa-desc'], str(b))
+
+    r = os.path.join(tmp, 'sin-cuerpo')
+    skill(r, 'alfa', 'sa', 'puerta', 'Hace cosas varias.', 'Detalle: atiende el reintegro de gastos.\n')
+    caso('el cuerpo del SKILL.md NO se indexa (medido: con cualquier peso baja el acierto)',
+         ps.buscar(r, 'gastos')['candidatas'] == [], str(ps.buscar(r, 'gastos')))
+
+    r = os.path.join(tmp, 'puerta-repite')
+    skill(r, 'portal', 'tk', 'puerta', 'Puerta. Usar cuando se pida "audita la tarea", "carga el ticket".', PUNTERO)
+    skill(r, 'revisora', 'tk', None, 'Mira lo escrito contra su origen, caso por caso, con foco en lo que falta. '
+                                     'Usar cuando se pida "audit\u00e1 la tarea", "doble chequeo de lo escrito antes de '
+                                     'empezar".')
+    skill(r, 'otra-seccion', 'zz', 'puerta', 'Otra cosa. Usar cuando se pida "carga el ticket".')
+    b = ps.buscar(r, 'audita la tarea')
+    caso('una frase de disparo que la puerta repite de una skill de su seccion cuenta para la skill, no para la puerta',
+         b['decision'] == 'revisora', str(b))
+    caso('la frase que la puerta comparte con otra SECCION sigue siendo de la puerta',
+         ps.indice_busqueda(r)['docs']['portal']['frases'][0].get(ps.terminos('ticket')[0]) == 1,
+         str(ps.indice_busqueda(r)['docs']['portal']['frases']))
+
+    r = frutas(tmp, 'frutas')
+    b = ps.buscar(r, 'trata manzanas y uvas', seccion='s2')
+    caso('--seccion: solo candidatas de esa seccion', b['candidatas'] and all(c['seccion'] == 's2' for c in b['candidatas'])
+         and b['decision'] == 'uva', str(b))
+    rc, out = correr('--buscar', 'corta la manzana', '--seccion', 's2', '--raiz', r)
+    caso('--seccion: sin coincidencias en esa seccion, sin candidatas (2)', rc == 2 and 'sin candidatas' in out, out[:300])
+    rc, out = correr('--buscar', 'manzana', '--seccion', 'no-existe', '--raiz', r)
+    caso('--seccion inexistente: SIN DATOS (2) y lo dice', rc == 2 and 'no-existe' in out, out[:300])
+
+    print('== puerta-skills: decision y AMBIGUO')
+    caso('AMBIGUO: la segunda al 80% justo, de otra seccion', ps.decidir([('a', 's1', 100.0), ('b', 's2', 80.0)]) == (None, True))
+    caso('no AMBIGUO: la segunda al 79,9%', ps.decidir([('a', 's1', 100.0), ('b', 's2', 79.9)]) == ('a', False))
+    caso('AMBIGUO: el borde vale con otra escala (0,8 de 1,7)', ps.decidir([('a', 's1', 1.7), ('b', 's2', 1.36)]) == (None, True))
+    caso('no AMBIGUO: empate en la MISMA seccion (decide la primera)',
+         ps.decidir([('a', 's1', 100.0), ('b', 's1', 100.0)]) == ('a', False))
+    caso('solo importan las dos primeras: la tercera de otra seccion no hace AMBIGUO',
+         ps.decidir([('a', 's1', 100.0), ('b', 's1', 99.0), ('c', 's2', 98.0)]) == ('a', False))
+    caso('una sola candidata: decide esa', ps.decidir([('a', 's1', 3.0)]) == ('a', False))
+    caso('sin candidatas: ninguna decision', ps.decidir([]) == (None, False))
+    b = ps.buscar(r, 'manzana uva')
+    caso('empate entre secciones: AMBIGUO, desempate por nombre (manzana antes que uva)',
+         b['ambiguo'] is True and b['decision'] is None and [c['skill'] for c in b['candidatas']][:2] == ['manzana', 'uva'], str(b))
+    caso('determinismo: mismo pedido, mismo resultado', all(ps.buscar(r, 'manzana uva') == b for _ in range(3)))
+    b = ps.buscar(r, 'manzana uva', top=1)
+    caso('--top 1 corta la lista pero el AMBIGUO se calcula igual', len(b['candidatas']) == 1 and b['ambiguo'] is True, str(b))
+    b = ps.buscar(r, 'xyzzy plugh')
+    caso('sin ninguna coincidencia: sin candidatas', b['candidatas'] == [] and b['decision'] is None and not b['ambiguo'], str(b))
+    caso('un pedido de solo palabras vacias: sin candidatas', ps.buscar(r, 'el de la por')['candidatas'] == [])
+
+    rc, out = correr('--buscar', 'pela la pera', '--raiz', r)
+    caso('--buscar: 0, la SUGERENCIA (orientativa), y cada candidata con seccion y puntaje',
+         rc == 0 and out.startswith('SUGERENCIA') and 'DECISION' not in out and 'pera' in out and 's1' in out and 'puntaje' in out, out[:400])
+    rc, out = correr('--buscar', 'manzana uva', '--raiz', r)
+    caso('--buscar AMBIGUO: 1 y nombra las dos', rc == 1 and out.startswith('AMBIGUO') and 'manzana' in out
+         and 'uva' in out, out[:400])
+    rc, out = correr('--buscar', 'xyzzy', '--raiz', r)
+    caso('--buscar sin coincidencias: 2 y "sin candidatas"', rc == 2 and 'sin candidatas' in out, out[:300])
+    rc, out = correr('--buscar', 'trata manzanas', '--raiz', r, '--json')
+    try:
+        j = json.loads(out)
+    except ValueError:
+        j = {}
+    caso('--buscar --json: candidatas con skill, seccion y puntaje; sugerencia (no decision) y ambiguo',
+         rc == 0 and j.get('sugerencia') == 'manzana' and 'decision' not in j and j.get('ambiguo') is False
+         and set(j['candidatas'][0]) == {'skill', 'seccion', 'puntaje'}, out[:400])
+    rc, out = correr('--buscar', 'trata', '--raiz', r, '--top', '3', '--json')
+    try:
+        j = json.loads(out)
+    except ValueError:
+        j = {}
+    caso('--top 3: como mucho 3 candidatas', len(j.get('candidatas') or []) == 3, out[:400])
+
+    print('== puerta-skills: --probar contra un corpus de mentira')
+    caso('UMBRAL es 0.90', ps.UMBRAL == 0.90)
+    r = frutas(tmp, 'sin-corpus')
+    rep = ps.probar(r)
+    caso('sin corpus: SIN DATOS (2)', rep['veredicto'] == 2, str(rep)[:300])
+    rc, out = correr('--probar', '--raiz', r)
+    caso('--probar sin corpus: 2 y SIN DATOS', rc == 2 and out.startswith('SIN DATOS'), out[:300])
+
+    r = frutas(tmp, 'nueve')
+    corpus(r, [('corta la manzana', 'manzana')] * 5 + [('pela la pera', 'pera')] * 4 + [('pela la pera', 'manzana')])
+    rep = ps.probar(r)
+    caso('9 de 10 en el juego (y 90% en la seccion): OK (0)', rep['veredicto'] == 0
+         and rep['juegos']['frases']['aciertos'] == 9 and rep['juegos']['frases']['pedidos'] == 10, str(rep)[:500])
+    rc, out = correr('--probar', '--raiz', r)
+    caso('--probar: lista el pedido que falla (pedido -> esperada / obtenida)',
+         rc == 0 and 'pela la pera' in out and 'manzana' in out and 'pera' in out, out[:800])
+
+    r = frutas(tmp, 'ocho')
+    corpus(r, [('corta la manzana', 'manzana')] * 5 + [('pela la pera', 'pera')] * 3 + [('pela la pera', 'manzana')] * 2)
+    rep = ps.probar(r)
+    caso('8 de 10: HALLAZGO (1)', rep['veredicto'] == 1 and rep['juegos']['frases']['aciertos'] == 8, str(rep)[:500])
+    rc, out = correr('--probar', '--raiz', r)
+    caso('--probar con HALLAZGO: 1', rc == 1 and out.startswith('HALLAZGO'), out[:300])
+
+    r = frutas(tmp, 'seccion-baja')
+    corpus(r, [('corta la manzana', 'manzana')] * 10 + [('pisa la uva', 'uva')] * 8 + [('pisa la uva', 'kiwi')] * 2)
+    rep = ps.probar(r)
+    j = rep['juegos']['frases']
+    caso('global 18/20 (90%) pero s2 en 8/10: HALLAZGO por la seccion',
+         rep['veredicto'] == 1 and j['aciertos'] == 18 and j['pedidos'] == 20
+         and j['secciones']['s2']['aciertos'] == 8 and j['secciones']['s1']['aciertos'] == 10, str(rep)[:600])
+
+    r = frutas(tmp, 'control-mal')
+    corpus(r, [('corta la manzana', 'manzana')] * 10, control=[('pela la pera', 'manzana')] * 2 + [('pela la pera', 'pera')] * 8)
+    caso('el juego de control tambien decide: frases 10/10 y control 8/10, HALLAZGO', ps.probar(r)['veredicto'] == 1)
+    rep = ps.probar(r, juego='frases')
+    caso('--juego frases: corre solo ese juego (el control ni se mira) y su veredicto es OK',
+         rep['veredicto'] == 0 and list(rep['juegos']) == ['frases'], str(rep)[:300])
+    rc, out = correr('--probar', '--juego', 'frases', '--raiz', r)
+    caso('--probar --juego frases: 0 y no imprime el control', rc == 0 and 'frases-control' not in out, out[:400])
+    rc, out = correr('--probar', '--juego', 'otro', '--raiz', r)
+    caso('--juego inexistente: SIN DATOS (2)', rc == 2 and 'otro' in out, out[:300])
+    r = frutas(tmp, 'sin-control')
+    corpus(r, [('corta la manzana', 'manzana')] * 10, control=None)
+    caso('falta el juego de control (y no hay HALLAZGO): SIN DATOS', ps.probar(r)['veredicto'] == 2)
+
+    r = frutas(tmp, 'mezcla')
+    corpus(r, [('manzana uva', 'manzana'), ('uva', 'manzana'), ('pela la pera', 'pera'), ('`pisa la uva`', '`uva`')])
+    j = ps.probar(r)['juegos']['frases']
+    caso('cuenta aciertos, AMBIGUOS y errores por separado (2 / 1 / 1)',
+         (j['aciertos'], j['ambiguos'], j['errores']) == (2, 1, 1), str(j)[:500])
+    caso('el acierto de seccion: la top-1 en la seccion esperada (3 de 4)', j['seccion_aciertos'] == 3, str(j)[:500])
+    caso('matriz de confusion: s1 se lleva 2 de s1 y s2 1 de s1; s2 se queda la suya',
+         j['confusion'] == {'s1': {'s1': 2, 's2': 1}, 's2': {'s2': 1}}, str(j['confusion']))
+    caso('los que fallan, con su obtenida (el AMBIGUO marcado)',
+         sorted((f['pedido'], f['esperada'], f['obtenida'], f['ambiguo']) for f in j['fallan'])
+         == [('manzana uva', 'manzana', 'manzana', True), ('uva', 'manzana', 'uva', False)], str(j['fallan']))
+    rc, out = correr('--probar', '--raiz', r, '--json')
+    try:
+        jj = json.loads(out)
+    except ValueError:
+        jj = {}
+    caso('--probar --json: veredicto y juegos', rc == 1 and jj.get('veredicto') == 'HALLAZGO'
+         and 'frases' in (jj.get('juegos') or {}), out[:400])
+
+    r = frutas(tmp, 'b-ninguna')
+    corpus(r, [('corta la manzana', 'manzana')] * 27 + [('xyzzy plugh', 'ninguna'), ('pela la pera', 'ninguna'),
+                                                        ('xyzzy', 'ninguna')])
+    rep = ps.probar(r)
+    j = rep['juegos']['frases']
+    caso('buscador: "ninguna" esperada acierta sin candidatas; no es HALLAZGO del corpus; seccion aparte',
+         rep['corpus'] == [] and j['secciones']['ninguna']['pedidos'] == 3 and j['secciones']['ninguna']['aciertos'] == 2,
+         str(j)[:600])
+    caso('buscador: la seccion "ninguna" con 3 pedidos (menos del minimo) no decide y se avisa; global 29/30: OK',
+         rep['veredicto'] == 0 and any('ninguna' in a for a in rep['avisos']), str(rep)[:600])
+
+    r = frutas(tmp, 'inexistente')
+    corpus(r, [('corta la manzana', 'manzana')] * 10 + [('pela la pera', 'no-existe')])
+    rep = ps.probar(r)
+    caso('una skill esperada que no existe: HALLAZGO del corpus, nombrada, y fuera de la cuenta',
+         rep['veredicto'] == 1 and any(e['esperada'] == 'no-existe' for e in rep['corpus'])
+         and rep['juegos']['frases']['pedidos'] == 10, str(rep)[:500])
+    rc, out = correr('--probar', '--raiz', r)
+    caso('--probar: el error del corpus se ve en la salida', rc == 1 and 'no-existe' in out, out[:600])
+
+
+def stream(resultado, usos=(), resultados=()):
+    """Una salida de mentira de claude -p --output-format stream-json --verbose."""
+    lineas = ['Warning: no stdin data received', json.dumps({'type': 'system', 'subtype': 'init'})]
+    for u in usos:
+        lineas.append(json.dumps({'type': 'assistant', 'message': {'content': [
+            {'type': 'text', 'text': 'miro'}, {'type': 'tool_use', 'name': u[0], 'input': u[1]}]}}))
+    for r in resultados:
+        lineas.append(json.dumps({'type': 'user', 'message': {'content': [{'type': 'tool_result', 'content': r}]}}))
+    if resultado is not None:
+        lineas.append(json.dumps({'type': 'result', 'result': resultado}))
+    return '\n'.join(lineas) + '\n'
+
+
+class Claude(object):
+    """claude de mentira: en el paso 1 contesta cada pedido numerado con el mapa {pedido: skill}; en el paso 2 (el
+    pedido trae la puerta cargada) con mapa2, y si el pedido no esta ahi repite la del paso 1 (se queda en la puerta).
+    usos y resultados van solo en el paso 1; usos2 solo en el paso 2. Registra lo que le pidieron."""
+
+    def __init__(self, mapa, usos=(), resultados=(), crudo=None, omitir=(), mapa2=None, usos2=(), omitir2=(),
+                 crudo2=None):
+        self.mapa, self.usos, self.resultados, self.crudo, self.pedidos = mapa, usos, resultados, crudo, []
+        self.omitir, self.mapa2, self.usos2, self.pedidos2 = omitir, mapa2 or {}, usos2, []
+        self.omitir2, self.crudo2 = omitir2, crudo2
+
+    def __call__(self, pedido):
+        self.pedidos.append(pedido)
+        paso2 = pedido.startswith(PASO2)
+        if paso2:
+            self.pedidos2.append(pedido)
+            if self.crudo2 is not None:
+                return self.crudo2
+        if self.crudo is not None:
+            return self.crudo
+        resp = {}
+        for linea in pedido.split('\n\n')[-1].split('\n'):
+            m = re.match(r'^(\d+)\. (.*)$', linea)
+            if m and m.group(2) not in (self.omitir2 if paso2 else self.omitir):
+                uno = self.mapa.get(m.group(2), 'nada')
+                resp[m.group(1)] = self.mapa2.get(m.group(2), uno) if paso2 else uno
+        if paso2:
+            return stream('```json\n%s\n```' % json.dumps(resp), self.usos2)
+        return stream('Listo:\n```json\n%s\n```' % json.dumps(resp), self.usos, self.resultados)
+
+
+PASO2 = 'Entraste por la skill'
+
+
+def fase3(ps, tmp):
+    print('== puerta-skills: --probar-modelo (fase 2, el ruteo del modelo)')
+    # como en el archivo: 9 skills de a 5 pedidos seguidos
+    filas = [('pedido %d' % i, 's%d' % ((i - 1) // 5)) for i in range(1, 46)]
+    t = ps.tandas(filas, 5, 7)
+    planas = [x for tt in t for x in tt]
+    caso('tandas: cada pedido una sola vez, numerados de corrido en el orden nuevo',
+         sorted(p for _n, p, _e in planas) == sorted(p for p, _e in filas)
+         and [n for n, _p, _e in planas] == list(range(1, 46)), str(t[:2]))
+    caso('tandas: de a 5 como mucho (9 tandas)', len(t) == 9 and all(len(x) <= 5 for x in t), str([len(x) for x in t]))
+    caso('tandas: ninguna repite la skill esperada cuando se puede (5 por skill, 9 tandas)',
+         all(len(set(e for _n, _p, e in x)) == len(x) for x in t), str(t))
+    caso('tandas: la misma semilla da las mismas tandas', ps.tandas(filas, 5, 7) == t)
+    caso('tandas: otra semilla, otro orden', ps.tandas(filas, 5, 8) != t)
+    caso('tandas: dentro de una skill, el orden tambien se mezcla (no sale pedido 1, 6, 11... siempre)',
+         any([p for _n, p, _e in x] != sorted([p for _n, p, _e in x], key=lambda s: int(s.split()[1]))
+             for s in range(1, 30) for x in ps.tandas(filas, 5, s)))
+    filas2 = [('a%d' % i, 'x') for i in range(12)] + [('b%d' % i, 'y') for i in range(8)]
+    t2 = ps.tandas(filas2, 5, 1)
+    caso('tandas: si no se puede evitar repetir, la skill se reparte parejo (12 en 4 tandas: 3 por tanda)',
+         max(sum(1 for _n, _p, e in x if e == 'x') for x in t2) == 3 and all(len(x) == 5 for x in t2), str(t2))
+    caso('tandas: con otra semilla, un mismo pedido cae en otra tanda (la mezcla es antes del reparto)',
+         len(set(next(i for i, x in enumerate(ps.tandas(filas, 5, s)) if any(p == 'pedido 1' for _n, p, _e in x))
+                 for s in range(1, 21))) > 1)
+    caso('tandas: dentro de cada tanda tambien se mezcla (no empieza siempre por la skill con mas pedidos)',
+         any(x[0][2] == 'y' for s in range(1, 21) for x in ps.tandas(filas2, 5, s)))
+    caso('tandas: por defecto de a 5, con una semilla fija', ps.MODELO_TANDA == 5 and isinstance(ps.SEMILLA, int))
+    p = ps.pedido_modelo(t[2])
+    caso('el pedido al modelo: neutro (no dice que es una prueba), acepta "ninguna", no ejecutar, SOLO un JSON, '
+         'cada pedido con su numero', 'prueba' not in p.lower() and '"ninguna"' in p and 'No ejecutes nada' in p
+         and 'SOLO un JSON' in p and all('\n%d. %s' % (n, q) in p for n, q, _e in t[2]), p)
+
+    txt = stream('```json\n{"1": "a"}\n```', [('Read', {'file_path': 'x/SKILL.md'})], ['contenido'])
+    res, usos, salidas = ps.leer_stream(txt)
+    caso('leer_stream: el resultado, cada tool_use y cada tool_result (ignora lo que no es JSON)',
+         res == '```json\n{"1": "a"}\n```' and usos == [{'name': 'Read', 'input': {'file_path': 'x/SKILL.md'}}]
+         and salidas == ['contenido'], str((res, usos, salidas)))
+    caso('respuesta: el JSON dentro del texto, con las claves como texto', ps.respuesta('Va:\n{"1": "a", "2": "b"}\nfin')
+         == {'1': 'a', '2': 'b'})
+    caso('respuesta: sin JSON legible, None', ps.respuesta('No pude.') is None and ps.respuesta('{roto') is None
+         and ps.respuesta('[1, 2]') is None)
+    caso('obtenida: sin comillas invertidas, barra ni espacios', ps.normalizar_skill(' `/tickets` ') == 'tickets')
+
+    print('== puerta-skills: la guarda anti-trampa')
+    limpio = [{'name': 'Read', 'input': {'file_path': 'C:/r/.claude/skills/tickets/references/indice-seccion.md'}},
+              {'name': 'Grep', 'input': {'pattern': 'puerta', 'path': 'cerebro-digital/configuracion-ia/skills'}}]
+    caso('leer las puertas y sus indices no contamina', ps.contaminacion(limpio, ['# Indice de la seccion tickets']) == [])
+    for nombre, uso in (('Read del corpus', {'name': 'Read', 'input': {'file_path': 'C:/r/cerebro-digital/configuracion-ia/'
+                                                                                      'puerta-de-skills/frases.md'}}),
+                        ('Grep con la carpeta (barras invertidas)', {'name': 'Grep', 'input': {
+                            'pattern': 'Pedido', 'path': 'C:\\r\\cerebro-digital\\configuracion-ia\\Puerta-De-Skills'}}),
+                        ('Glob con un patron que la nombra', {'name': 'Glob', 'input': {'pattern': '**/puerta-de-skills/*'}})):
+        caso('contamina: %s' % nombre, ps.contaminacion([uso], []) != [], str(uso))
+    caso('contamina: una salida de herramienta que lista un archivo del corpus (un Grep o Glob amplio)',
+         ps.contaminacion(limpio, ['cerebro-digital/configuracion-ia/puerta-de-skills/frases-control.md:12:| x |']) != [])
+    caso('contamina: la salida como lista de bloques de texto', ps.contaminacion([], [[{'type': 'text', 'text':
+         'cerebro-digital\\configuracion-ia\\puerta-de-skills\\frases.md'}]]) != [])
+    caso('no contamina: una salida que solo nombra la carpeta (un README que la cita)',
+         ps.contaminacion([], ['los sinonimos estan en puerta-de-skills/sinonimos.md']) == [])
+
+    print('== puerta-skills: --probar-modelo, la linea de claude')
+    lin = ps.linea_modelo(tmp)
+    conf = json.loads(lin[lin.index('--settings') + 1])
+    caso('la sesion de prueba es la aislada (sin la configuracion de usuario, sin MCP)',
+         lin[lin.index('--setting-sources') + 1] == 'project,local' and '--strict-mcp-config' in lin, str(lin))
+    caso('una sola --settings (dos se pisarian)', lin.count('--settings') == 1, str(lin))
+    caso('apaga los conectores de claude.ai', conf.get('disableClaudeAiConnectors') is True, str(conf))
+    caso('el modelo no puede leer la carpeta de las respuestas (deny Read, que tambien tapa Glob y Grep)',
+         'Read(./cerebro-digital/configuracion-ia/puerta-de-skills/**)' in (conf.get('permissions') or {}).get('deny', []),
+         str(conf))
+    caso('herramientas disponibles: Read, Grep, Glob y Skill (sin Skill no ve el listado de skills que se mide)',
+         '--tools' in lin and lin[lin.index('--tools') + 1] == 'Read,Grep,Glob,Skill', str(lin))
+    caso('permitidas sin preguntar: Read, Grep, Glob', '--allowedTools' in lin
+         and lin[lin.index('--allowedTools') + 1] == 'Read,Grep,Glob', str(lin))
+    caso('negadas: Bash, PowerShell, Agent, Write, Edit, NotebookEdit, WebFetch, WebSearch',
+         '--disallowedTools' in lin and set(lin[lin.index('--disallowedTools') + 1].split(',')) >=
+         {'Bash', 'PowerShell', 'Agent', 'Write', 'Edit', 'NotebookEdit', 'WebFetch', 'WebSearch'}, str(lin))
+    caso('deny de Bash y PowerShell tambien en el --settings',
+         {'Bash', 'PowerShell'} <= set((conf.get('permissions') or {}).get('deny', [])), str(conf))
+    caso('apaga los hooks (no ensucia sesiones.jsonl ni le mete texto al modelo)', conf.get('disableAllHooks') is True,
+         str(conf))
+
+    print('== puerta-skills: --probar-modelo con un claude de mentira')
+    caso('sin corpus: SIN DATOS', ps.probar_modelo(frutas(tmp, 'm-sin-corpus'), ejecutar=Claude({}))['veredicto'] == 2)
+
+    r = frutas(tmp, 'm-nueve')
+    frs = [('corta la manzana %d' % i, 'manzana') for i in range(5)] + [('pela la pera %d' % i, 'pera') for i in range(5)]
+    corpus(r, frs, control=[('pisa la uva', 'uva'), ('abre el kiwi', 'kiwi')])
+    mapa = dict((p, s) for p, s in frs)
+    mapa.update({'pisa la uva': 'uva', 'abre el kiwi': '`/kiwi`', 'pela la pera 4': 'manzana'})
+    cl = Claude(mapa, usos=[('Read', {'file_path': 'C:/r/.claude/skills/uva/SKILL.md'})])
+    rep = ps.probar_modelo(r, tanda=3, ejecutar=cl)
+    j = rep['juegos']['frases']
+    caso('9 de 10 (90% justo, y la seccion tambien): OK', rep['veredicto'] == 0 and j['aciertos'] == 9
+         and j['pedidos'] == 10, str(rep)[:600])
+    caso('por tandas: en el paso 1, 4 llamadas para 10 pedidos de a 3, mas 1 del control',
+         len(cl.pedidos) - len(cl.pedidos2) == 5, str(len(cl.pedidos)))
+    caso('paso 2: los 6 que fueron a la puerta manzana (de a 3: 2 llamadas) y el que fue a uva (1)',
+         len(cl.pedidos2) == 3, str(len(cl.pedidos2)))
+    caso('la falla: pedido -> esperada / obtenida', j['fallan'] == [{'pedido': 'pela la pera 4', 'esperada': 'pera',
+                                                                    'obtenida': 'manzana', 'paso1': 'manzana'}],
+         str(j['fallan']))
+    caso('el acierto de seccion cuenta aparte (10 de 10: manzana es de la misma seccion)', j['seccion_aciertos'] == 10)
+    caso('lo que abrio el modelo, contado', rep['herramientas'].get('Read C:/r/.claude/skills/uva/SKILL.md') == 5,
+         str(rep['herramientas']))
+
+    mapa['pela la pera 3'] = 'uva'
+    rep = ps.probar_modelo(r, tanda=20, ejecutar=Claude(mapa))
+    caso('8 de 10: HALLAZGO', rep['veredicto'] == 1 and rep['juegos']['frases']['aciertos'] == 8, str(rep)[:400])
+    caso('matriz de confusion: s1 manda 1 a s2', rep['juegos']['frases']['confusion']['s1'] == {'s1': 9, 's2': 1},
+         str(rep['juegos']['frases']['confusion']))
+
+    r2 = frutas(tmp, 'm-seccion')
+    frs2 = [('corta %d' % i, 'manzana') for i in range(10)] + [('pisa %d' % i, 'uva') for i in range(10)]
+    corpus(r2, frs2, control=None)
+    m2 = dict(frs2)
+    m2.update({'pisa 0': 'kiwi', 'pisa 1': 'kiwi'})
+    rep = ps.probar_modelo(r2, juego='frases', ejecutar=Claude(m2))
+    caso('global 18/20 con s2 en 8/10: HALLAZGO por la seccion', rep['veredicto'] == 1
+         and rep['juegos']['frases']['aciertos'] == 18, str(rep)[:400])
+
+    cl = Claude(mapa)
+    rep = ps.probar_modelo(r, juego='frases', ejecutar=cl)
+    caso('--juego frases: el control ni se pide', list(rep['juegos']) == ['frases']
+         and not any('pisa la uva' in x for x in cl.pedidos if x not in cl.pedidos2))
+
+    mapa['pela la pera 3'] = 'pera'
+    mapa['pela la pera 4'] = 'pera'
+    rep = ps.probar_modelo(r, ejecutar=Claude(mapa, usos=[('Read', {'file_path': 'x/puerta-de-skills/frases.md'})]))
+    caso('anti-trampa: todo bien contestado pero leyo el corpus: SIN DATOS, y lo dice',
+         rep['veredicto'] == 2 and rep['contaminadas'] and all(j['aciertos'] == 0 for j in rep['juegos'].values()),
+         str(rep)[:500])
+    rep = ps.probar_modelo(r, ejecutar=Claude(mapa, resultados=['cerebro-digital/configuracion-ia/puerta-de-skills/'
+                                                                'frases.md']))
+    caso('anti-trampa: el corpus aparecio en la salida de una herramienta: SIN DATOS', rep['veredicto'] == 2)
+    rep = ps.probar_modelo(r, ejecutar=Claude(mapa, crudo=stream('No pude clasificarlos.')))
+    caso('una tanda sin JSON legible: SIN DATOS', rep['veredicto'] == 2 and rep['ilegibles'], str(rep)[:300])
+    rep = ps.probar_modelo(r, ejecutar=Claude(mapa))
+    caso('todo bien y limpio: OK', rep['veredicto'] == 0, str(rep)[:300])
+    caso('el reporte informa la semilla y la tanda (por defecto)', rep['semilla'] == ps.SEMILLA and rep['tanda'] == 5,
+         str((rep.get('semilla'), rep.get('tanda'))))
+    caso('la semilla se puede elegir', ps.probar_modelo(r, semilla=3, ejecutar=Claude(mapa))['semilla'] == 3)
+    rep = ps.probar_modelo(r, juego='frases', ejecutar=Claude(mapa, omitir=('corta la manzana 0',)))
+    j = rep['juegos']['frases']
+    caso('un JSON al que le falta un numero: ese pedido cuenta como error (no se descarta)',
+         j['pedidos'] == 10 and j['errores'] == 1 and j['fallan'] == [{'pedido': 'corta la manzana 0',
+                                                                     'esperada': 'manzana', 'obtenida': '',
+                                                                     'paso1': ''}], str(j)[:500])
+
+    print('== puerta-skills: "ninguna" y el minimo por seccion')
+    r5 = frutas(tmp, 'm-ninguna')
+    fr5 = frs + [('cual es la capital de francia %d' % i, 'ninguna') for i in range(4)]
+    corpus(r5, fr5, control=None)
+    m5 = dict(mapa)
+    m5.update(dict(('cual es la capital de francia %d' % i, 'ninguna') for i in range(4)))
+    rep = ps.probar_modelo(r5, juego='frases', ejecutar=Claude(m5))
+    j = rep['juegos']['frases']
+    caso('"ninguna" esperada: no es HALLAZGO del corpus; cuenta en su seccion aparte, con su acierto',
+         rep['veredicto'] == 0 and rep['corpus'] == [] and j['secciones']['ninguna']['aciertos'] == 4
+         and j['pedidos'] == 14, str(rep)[:600])
+    m5['cual es la capital de francia 0'] = 'pera'
+    m5['pela la pera 0'] = 'ninguna'
+    rep = ps.probar_modelo(r5, juego='frases', ejecutar=Claude(m5))
+    j = rep['juegos']['frases']
+    caso('"ninguna" por debajo en su seccion (3 de 4): HALLAZGO; y contestar "ninguna" a una que tenia skill es error',
+         rep['veredicto'] == 1 and j['secciones']['ninguna']['aciertos'] == 3 and j['secciones']['s1']['aciertos'] == 9
+         and j['confusion']['s1'].get('ninguna') == 1, str(j)[:600])
+    caso('MIN_POR_SECCION es 4', ps.MIN_POR_SECCION == 4)
+    r6 = frutas(tmp, 'm-minimo')
+    fr6 = [('corta %d' % i, 'manzana') for i in range(27)] + [('pisa %d' % i, 'uva') for i in range(3)]
+    corpus(r6, fr6, control=None)
+    m6 = dict(fr6)
+    m6['pisa 0'] = 'kiwi'
+    rep = ps.probar_modelo(r6, juego='frases', ejecutar=Claude(m6))
+    caso('una seccion con 3 pedidos (menos del minimo) en 2 de 3: se informa, no decide, y se avisa',
+         rep['veredicto'] == 0 and rep['juegos']['frases']['secciones']['s2']['aciertos'] == 2
+         and any('s2' in a for a in rep['avisos']), str(rep)[:600])
+    corpus(r6, fr6 + [('pisa 3', 'uva')], control=None)
+    m6['pisa 3'] = 'uva'
+    rep = ps.probar_modelo(r6, juego='frases', ejecutar=Claude(m6))
+    caso('con 4 pedidos (el minimo) en 3 de 4: decide, HALLAZGO', rep['veredicto'] == 1 and not rep['avisos'],
+         str(rep)[:600])
+
+    print('== puerta-skills: --registrar')
+    rep = ps.probar_modelo(r5, juego='frases', ejecutar=Claude(m5))
+    rep['juegos']['frases']['fallan'].append({'pedido': 'con | barra', 'esperada': 'pera', 'obtenida': 'uva'})
+    ps.registrar(r5, rep, '2026-11-27')
+    ruta = os.path.join(r5, PUERTA_DIR, 'corridas.md')
+    txt = open(ruta, encoding='utf-8').read() if os.path.isfile(ruta) else ''
+    sha = hashlib.sha256(open(os.path.join(r5, PUERTA_DIR, 'frases.md'), 'rb').read()).hexdigest()[:12]
+    caso('la version del juego medido: cantidad de pedidos y los primeros 12 del sha256 del archivo',
+         rep['versiones'] == {'frases': {'pedidos': 14, 'sha256': sha}}, str(rep.get('versiones')))
+    caso('registrar: crea corridas.md con su encabezado y una fila por juego',
+         '| Fecha | Juego | Versi\u00f3n | Semilla | Tanda |' in txt and txt.count('| 2026-11-27 | frases |') == 1,
+         txt[-800:])
+    caso('registrar: la fila lleva version, semilla, tanda, acierto de skill y de seccion, contaminadas e ilegibles',
+         ('| 2026-11-27 | frases | 14 pedidos, sha256 %s | %d | 5 | 12/14 (85.7%%) |' % (sha, ps.SEMILLA)) in txt
+         and '| 0 | 0 |' in txt, txt[-800:])
+    caso('registrar: las fallas, pedido -> esperada / obtenida (con la barra escapada)',
+         'pela la pera 0 -> pera / ninguna' in txt and 'con \\| barra -> pera / uva' in txt, txt[-800:])
+    ps.registrar(r5, rep, '2026-11-28')
+    txt = open(ruta, encoding='utf-8').read()
+    caso('registrar: la segunda corrida agrega una fila y no repite el encabezado',
+         txt.count('| Fecha | Juego |') == 1 and '| 2026-11-28 | frases |' in txt and '| 2026-11-27 | frases |' in txt)
+    caso('registrar: anota el paso 1 (seccion, skill y cuantos a la puerta) y el paso 2 partido en se quedo / eligio',
+         '| Paso 1: secci\u00f3n | Paso 1: skill | Paso 1: a la puerta | Paso 2: se qued\u00f3 en la puerta | '
+         'Paso 2: eligi\u00f3 adentro |' in txt, txt[:900])
+    viejo = os.path.join(r6, PUERTA_DIR, 'corridas.md')
+    escribir(r6, os.path.join(PUERTA_DIR, 'corridas.md'), '# Corridas\n\n| Fecha | Juego | Semilla | Tanda | Skill |\n'
+                                                          '|---|---|---|---|---|\n| 2026-01-01 | frases | 1 | 5 | 1/1 |\n')
+    ps.registrar(r6, ps.probar_modelo(r6, juego='frases', ejecutar=Claude(m6)), '2026-11-29')
+    txt = open(viejo, encoding='utf-8').read()
+    caso('registrar: si corridas.md tiene un encabezado viejo, abre una tabla nueva abajo (no mezcla columnas)',
+         txt.startswith('# Corridas\n') and '| 2026-01-01 | frases | 1 | 5 | 1/1 |' in txt
+         and txt.count('| Paso 2: eligi\u00f3 adentro |') == 1
+         and txt.index('| Paso 2: eligi\u00f3 adentro |') < txt.index('| 2026-11-29 |'),
+         txt)
+
+    print('== puerta-skills: --probar-modelo, el paso 2 (la puerta carga su indice y elige)')
+    r7 = frutas(tmp, 'm-paso2')
+    skill(r7, 'sola', 's3', 'puerta', 'Hace lo suyo. Usar cuando se pida "lo de sola".')
+    fr7 = ([('quiero pelar %d' % i, 'pera') for i in range(4)] + [('quiero cortar %d' % i, 'manzana') for i in range(4)]
+           + [('lo de sola %d' % i, 'sola') for i in range(4)])
+    corpus(r7, fr7, control=None)
+    m7 = dict(fr7)
+    m7.update(dict(('quiero pelar %d' % i, 'manzana') for i in range(4)))
+    p2 = dict(('quiero pelar %d' % i, 'pera') for i in range(4))
+    cl = Claude(m7, mapa2=p2)
+    rep = ps.probar_modelo(r7, juego='frases', ejecutar=cl)
+    j, pa = rep['juegos']['frases'], rep['pasos']['frases']
+    caso('paso 2: va a la puerta en el paso 1 y a la skill correcta en el paso 2: acierto (12 de 12, OK)',
+         rep['veredicto'] == 0 and j['aciertos'] == 12, str(rep)[:600])
+    caso('paso 2: el pedido general de la funcion se queda en la puerta y acierta (quiero cortar -> manzana)',
+         j['secciones']['s1']['aciertos'] == 8, str(j['secciones']))
+    caso('paso 2: una seccion de una sola skill no pasa por el paso 2',
+         cl.pedidos2 and not any('lo de sola' in x for x in cl.pedidos2), str(cl.pedidos2)[:300])
+    caso('paso 2: el reporte separa los pasos (paso 1: 12/12 de seccion, 8/12 de skill, 8 a la puerta; paso 2: 8, '
+         '4 se quedaron en la puerta y 4 eligieron adentro, todos bien)',
+         pa['paso1'] == {'pedidos': 12, 'aciertos': 8, 'seccion_aciertos': 12, 'a_puerta': 8}
+         and pa['paso2'] == {'pedidos': 8, 'aciertos': 8, 'quedo': {'pedidos': 4, 'aciertos': 4},
+                             'adentro': {'pedidos': 4, 'aciertos': 4}}, str(pa))
+    texto2 = [x for x in cl.pedidos2 if 'quiero pelar' in x]
+    caso('paso 2: el pedido trae el SKILL.md de la puerta y su indice (generado si no esta en el disco)',
+         texto2 and all('# manzana' in x and PUNTERO.strip() in x and '- `pera`: Trata peras.' in x for x in texto2),
+         (texto2 or [''])[0][:800])
+    caso('paso 2: la puerta del paso 2 es la del paso 1, con su nombre, y pide SOLO un JSON',
+         all('`manzana`' in x and 'SOLO un JSON' in x for x in texto2))
+    escribir(r7, indice_rel('manzana'), '# Indice en el disco\n\n- `pera`: la de pelar.\n')
+    cl = Claude(m7, mapa2=p2)
+    ps.probar_modelo(r7, juego='frases', ejecutar=cl)
+    caso('paso 2: si el indice esta en el disco, va ese (lo que la sesion real tendria cargado)',
+         cl.pedidos2 and all('- `pera`: la de pelar.' in x for x in cl.pedidos2 if 'quiero pelar' in x))
+    p2b = dict(p2)
+    del p2b['quiero pelar 0']
+    rep = ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2b))
+    j = rep['juegos']['frases']
+    caso('paso 2: se queda en la puerta cuando la esperada es una skill de adentro: error (11 de 12; s1 en 7 de 8: '
+         'HALLAZGO)', rep['veredicto'] == 1 and j['aciertos'] == 11
+         and {'pedido': 'quiero pelar 0', 'esperada': 'pera', 'obtenida': 'manzana', 'paso1': 'manzana'} in j['fallan'],
+         str(j)[:600])
+    caso('paso 2: se quedo en la puerta 5 (4 bien: los generales), eligio adentro 3 (3 bien); en total 7 de 8',
+         rep['pasos']['frases']['paso2'] == {'pedidos': 8, 'aciertos': 7, 'quedo': {'pedidos': 5, 'aciertos': 4},
+                                             'adentro': {'pedidos': 3, 'aciertos': 3}}, str(rep['pasos']))
+    ps.registrar(r7, rep, '2026-11-30')
+    txt = open(os.path.join(r7, PUERTA_DIR, 'corridas.md'), encoding='utf-8').read()
+    caso('registrar: la fila lleva paso 1 (seccion, skill, a la puerta) y paso 2 (se quedo / eligio adentro)',
+         '| 12/12 (100.0%) | 8/12 (66.7%) | 8 | 4/5 (80.0%) | 3/3 (100.0%) |' in txt
+         and 'quiero pelar 0 -> pera / manzana' in txt, txt[-600:])
+    rep = ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2, omitir2=('quiero pelar 0',)))
+    j = rep['juegos']['frases']
+    caso('paso 2: un numero que falta en su respuesta es error (no se toma la puerta del paso 1)',
+         j['aciertos'] == 11 and {'pedido': 'quiero pelar 0', 'esperada': 'pera', 'obtenida': '', 'paso1': 'manzana'}
+         in j['fallan'], str(j)[:600])
+    p2d = dict(p2)
+    p2d['quiero pelar 1'] = 'uva'
+    rep = ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2d))
+    j = rep['juegos']['frases']
+    caso('paso 2: una skill de otra seccion en el paso 2 es error (y se ve en la matriz)',
+         j['aciertos'] == 11 and j['confusion']['s1'].get('s2') == 1 and rep['veredicto'] == 1, str(j)[:600])
+    rep = ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2, crudo2=stream('No se cual.')))
+    caso('paso 2: una respuesta ilegible del paso 2 deja SIN DATOS (y dice que fue en el paso 2)',
+         rep['veredicto'] == 2 and rep['ilegibles'] and all(c['paso'] == 2 for c in rep['ilegibles']),
+         str(rep['ilegibles']))
+    caso('lo que no mira: el paso 2 recibe el indice ya cargado (no mide si el modelo lo abriria) y el acierto no '
+         'garantiza el uso real', 'ya cargado' in ps.NO_MIRA_MODELO and 'abrir' in ps.NO_MIRA_MODELO
+         and 'uso real' in ps.NO_MIRA_MODELO and 'clasifica' in ps.NO_MIRA_MODELO)
+    p2c = dict(p2)
+    p2c['quiero pelar 1'] = 'kiwi'
+    ps.registrar(r7, ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2c)), '2026-11-30')
+    txt = open(os.path.join(r7, PUERTA_DIR, 'corridas.md'), encoding='utf-8').read()
+    caso('registrar: si el paso 2 cambio la respuesta y fallo, la falla dice que paso 1 habia elegido',
+         'quiero pelar 1 -> pera / kiwi (paso 1: manzana)' in txt, txt[-600:])
+    caso('paso 2: el veredicto se toma sobre la respuesta final, no la del paso 1',
+         ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2))['veredicto'] == 0
+         and ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7))['veredicto'] == 1)
+    rep = ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2, usos2=[
+        ('Glob', {'pattern': '**/puerta-de-skills/*.md'})]))
+    caso('paso 2: la guarda tambien vale (toco el corpus en el paso 2): SIN DATOS, y dice que fue en el paso 2',
+         rep['veredicto'] == 2 and rep['contaminadas'] and all(c['paso'] == 2 for c in rep['contaminadas']),
+         str(rep['contaminadas']))
+    caso('paso 2: los pedidos de una tanda contaminada del paso 2 no se cuentan',
+         rep['juegos']['frases']['pedidos'] == 4, str(rep['juegos']['frases'])[:300])
+    rep = ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2, usos2=[('Read', {'file_path': 'x.md'})]))
+    caso('paso 2: las herramientas del paso 2 tambien se cuentan', rep['herramientas'].get('Read x.md') == 2,
+         str(rep['herramientas']))
+
+    rc, out = correr('--probar-modelo', '--raiz', r5, '--juego')
+    caso('--probar-modelo --juego sin valor: SIN DATOS (2)', rc == 2 and '--juego' in out, out[:300])
+    rc, out = correr('--probar', '--raiz', r5, '--juego')
+    caso('--probar --juego sin valor: SIN DATOS (2)', rc == 2 and '--juego' in out, out[:300])
+    rc, out = correr('--probar-modelo', '--raiz', r5, '--semilla', 'x')
+    caso('--semilla que no es un numero: SIN DATOS (2)', rc == 2 and '--semilla' in out, out[:300])
+    r3 = frutas(tmp, 'm-inexistente')
+    corpus(r3, frs + [('algo', 'no-existe')], control=[('pisa la uva', 'uva'), ('abre el kiwi', 'kiwi')])
+    rep = ps.probar_modelo(r3, ejecutar=Claude(dict(mapa)))
+    caso('una skill esperada que no existe: HALLAZGO del corpus (todo lo demas bien)', rep['veredicto'] == 1
+         and all(j['ok'] for j in rep['juegos'].values())
+         and any(e['esperada'] == 'no-existe' for e in rep['corpus']), str(rep)[:400])
+
+    env = dict(os.environ, PATH=tmp)
+    rr = subprocess.run([sys.executable, '-I', SCRIPT, '--probar-modelo', '--raiz', r], capture_output=True, text=True,
+                        encoding='utf-8', errors='replace', env=env)
+    caso('--probar-modelo sin claude en el PATH: SIN DATOS (2)', rr.returncode == 2 and 'claude' in rr.stdout, rr.stdout[:300])
+    rc, out = correr('--probar-modelo', '--juego', 'otro', '--raiz', r)
+    caso('--probar-modelo con un juego inexistente: SIN DATOS (2)', rc == 2 and 'otro' in out, out[:300])
+    caso('el docstring avisa que gasta cuota y no corre en el CI', 'cuota' in ps.__doc__ and 'CI' in ps.__doc__)
+
+
 def main():
     try:
         sys.stdout.reconfigure(errors='backslashreplace')
@@ -342,6 +966,8 @@ def main():
         caso('las puertas salen de metadata.rol', ps.puertas(tmp) == {'a'}, str(ps.puertas(tmp)))
 
         fase1(ps, tmp)
+        fase2(ps, tmp)
+        fase3(ps, tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
