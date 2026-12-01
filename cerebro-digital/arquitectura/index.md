@@ -65,6 +65,7 @@ Obsidian no las muestra (la carpeta de skills está oculta en el vault): se abre
 - `bin/auditar-iac.py` — lo estático de la infraestructura como código: estado o planes versionados, versiones sin fijar, secretos escritos tal cual, imágenes `latest`, usuario root, ingresos abiertos a todo internet hacia un puerto de administración o de base (`RED-ABIERTA`); con `--herramientas` suma fmt, validate, TFLint, Checkov, Trivy, hadolint y kubeconform.
 - `bin/resumir-plan.py` — el plan de Terraform u OpenTofu contado por recurso (crear, cambiar, reemplazar, borrar), lo que guarda datos primero, y la frase de la pregunta de aprobación; nunca imprime valores.
 - `bin/radiografiar-codigo.py --mermaid` — si la aplicación ya existe, el punto de partida de la vista C4.
+- `bin/vista-arquitectura.py` — si la vista C4 del módulo está cargada y es coherente (fuente o `⚠ supuesto` por fila, repositorio por contenedor, diagrama sin nada que no esté en las tablas) y qué secciones de arc42 están cargadas, vacías o sin ficha.
 
 ## Las decisiones
 

@@ -68,6 +68,16 @@ C4Container
   pregunta que va a `cerebro-digital/modulo-ejemplo/pendientes.md`.
 - Sin siglas sin explicar, sin nombres de personas (roles) y sin direcciones reales (alias).
 
+**Lo que se cuenta lo cuenta un script**: `python -I bin/vista-arquitectura.py [--modulo <nombre>]` mide la ficha
+[[vista-c4]] del módulo (las dos tablas con filas cargadas, cada fila con su fuente o `⚠ supuesto`, cada contenedor
+con su repositorio, y un diagrama que no nombre nada que no esté en las tablas) y la **cobertura de arc42**: por cada
+una de sus 12 secciones, la ficha del módulo donde vive y si está cargada, vacía (sólo el molde, o la `DEC` pendiente)
+o sin ficha, con dónde se propone escribirla (ejecución, calidad y glosario no tienen ficha en el template). El
+borrador se mide **antes de promoverlo** con `python -I bin/vista-arquitectura.py --ficha borrador/arquitectura/<archivo>.md`
+(sólo la parte C4, sin arc42). Corre antes de leer a mano; lo que marca HALLAZGO no lo da por bueno el modelo, y su SIN DATOS no es OK. El verificador
+hace lo que el script no mira (lo lista al final de su reporte): si cada fuente existe y dice eso, las etiquetas de
+las relaciones, las siglas.
+
 ## Los atributos de calidad
 
 Son lo que ordena la arquitectura: sin ellos, cualquier opción «está bien». Cada uno se escribe como un **escenario

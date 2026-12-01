@@ -46,12 +46,13 @@ def plano(texto):
 
 
 def celdas(linea):
-    """Las celdas de una fila de tabla markdown, o None si la linea no es una fila."""
+    """Las celdas de una fila de tabla markdown, o None si la linea no es una fila. Parte solo en las barras sin
+    escapar: una barra escapada (backslash y barra) es parte de la celda y vuelve como barra."""
     l = linea.strip()
     if not l.startswith('|'):
         return None
-    l = l[1:-1] if l.endswith('|') else l[1:]
-    return [c.strip() for c in l.split('|')]
+    l = l[1:-1] if l.endswith('|') and not l.endswith(chr(92) + '|') else l[1:]
+    return [c.strip().replace(chr(92) + '|', '|') for c in re.split(r'(?<!\\)\|', l)]
 
 
 def es_separador(fila):
