@@ -145,5 +145,5 @@ VEREDICTO-FIN
 | Los diagramas y las decisiones en curso | `borrador/arquitectura/` (nunca se versiona) |
 | Una decisión validada | [[decisiones]] del módulo, por `cerebro-curator` |
 | La vista de despliegue validada | [[infraestructura]] §«Vista de despliegue», por `cerebro-curator` |
-| La vista de contexto y la de contenedores validadas | El pilar `arquitectura/` del módulo, por `cerebro-curator` (⚠ todavía no hay una ficha fija para ellas: se pregunta dónde) |
+| La vista de contexto y la de contenedores validadas | La ficha [[vista-c4]] del pilar `arquitectura/` del módulo, por `cerebro-curator` |
 | Lo que nadie supo contestar | `cerebro-digital/modulo-ejemplo/pendientes.md`, con su pregunta |

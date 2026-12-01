@@ -92,6 +92,9 @@ front/*
 !front/README.md
 !front/.claude/
 !front/.agents/
+# El repositorio de infraestructura se clona en infra/<repo> (infra/README.md, M-059): sólo se versiona el README.
+infra/*
+!infra/README.md
 # qa/ se versiona: las pruebas de punta a punta viven aca (qa/README.md, M-045). Lo que generan al correr, no.
 qa/**/node_modules/
 qa/**/test-results/

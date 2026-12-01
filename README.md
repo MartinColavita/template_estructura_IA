@@ -8,7 +8,7 @@ Repositorio de **conocimiento y agentes** del proyecto {{PROYECTO}} ({{PRODUCTO}
 Acá viven el **Cerebro Digital** (la fuente única de verdad del negocio, en formato OKF), las
 **reglas** que rigen a los asistentes de IA, las **skills** que ejecutan el método y los
 **scripts** que verifican que todo cierre. El código de la aplicación **no** vive acá
-(`DEC-001`): se clona en `back/` y `front/`, en repositorios propios.
+(`DEC-001`): se clona en `back/` y `front/` (y la infraestructura, en `infra/`), en repositorios propios.
 
 ## ⚡ Acciones rápidas
 
@@ -44,7 +44,7 @@ Acá viven el **Cerebro Digital** (la fuente única de verdad del negocio, en fo
 | `tablero/` | 🎫 Toolkit para derivar tickets desde el Cerebro, para cualquier tablero (local por archivos, Azure DevOps, Jira u otro; `DEC-006`): método, plantillas, checklists, ejemplos e histórico por referencia | Sí |
 | `bin/` | Scripts: sincronizar espejos, auditorías mecánicas de tickets, modo lote, pruebas de reglas, instanciación del template, y los de infraestructura, despliegue, servidores, seguridad y GitLab (`bin/README.md`) | Sí |
 | `doctor/` | 🩺 El Doctor: diagnóstico de salud del repositorio (y del código clonado), sólo lectura, informe HTML | Sí (menos `salida/`) |
-| `back/` · `front/` | Carpetas donde se **clonan** los repos de código. Sólo aportan su README y las skills scoped de desarrollo | Sólo README y skills |
+| `back/` · `front/` · `infra/` | Carpetas donde se **clonan** los repos de código (en `infra/`, el de infraestructura). Sólo aportan su README y, en back y front, las skills scoped de desarrollo | Sólo README (y skills en back y front) |
 | `qa/` | Las **pruebas de punta a punta** del proyecto (`qa/e2e/`, o `qa/<app>-e2e/` con varias aplicaciones), versionadas acá (M-045) | Sí |
 | `.gitlab-ci.yml` y `.github/workflows/verificar.yml` | Pipeline del propio repositorio del Cerebro, en GitLab o en GitHub: espejos, conteos, pruebas de `bin/` y el Doctor | Sí |
 | `.githooks/` | Hook pre-commit: espejos de skills, conteos, BOM y caracteres de control | Sí |

@@ -24,7 +24,7 @@ author: "equipo"
 
 Este repositorio es **solo conocimiento y agentes**: el Cerebro Digital, las reglas, las skills y
 los scripts. El código de la aplicación vive en **repositorios propios** (uno de back, uno o más
-de front, uno por aplicación), que se **clonan adentro** de `back/<repo>` y `front/<app>` para que
+de front, uno por aplicación), que se **clonan adentro** de `back/<repo>`, `front/<app>` e `infra/<repo>` (el de infraestructura, M-059) para que
 un asistente lea en una sola sesión el Cerebro, las reglas, la Tarea y el código. Lo clonado no se
 versiona acá (`.gitignore`). **Excepción:** las pruebas de punta a punta viven en `qa/` y se versionan acá (M-045).
 

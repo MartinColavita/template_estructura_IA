@@ -14,7 +14,7 @@ author: "equipo"
 
 Este repositorio es **solo agentes + Cerebro Digital** (OKF). El código de la aplicación no vive
 acá — ver [decisión DEC-001](cerebro-digital/modulo-ejemplo/arquitectura/decisiones.md#dec-001) —:
-vive en repositorios de código propios que se clonan adentro de `back/` y `front/`. Nada de este
+vive en repositorios de código propios que se clonan adentro de `back/` y `front/` (y la infraestructura, en `infra/`). Nada de este
 instructivo scaffoldea código.
 
 ## Módulos y qué es canónico vs. espejo

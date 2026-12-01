@@ -460,7 +460,7 @@ def generar(rapido):
                  ('bin/', 'Scripts determinísticos (Python, biblioteca estándar, exit 0/1/2) y sus pruebas; instalador, instanciador, sincronizadores.'),
                  ('doctor/', 'El Doctor: 23 sondas sobre el repositorio y, si hay código clonado, sobre el código.'),
                  ('tablero/', 'El toolkit de tickets: método, plantillas, checklists, ejemplos neutros, guías HTML.'),
-                 ('back/ · front/ · qa/', 'Dónde se clonan los repositorios de código, que traen sus skills scoped (back 6, front 5); en qa/, las pruebas de punta a punta, versionadas acá.'),
+                 ('back/ · front/ · infra/ · qa/', 'Dónde se clonan los repositorios de código, que traen sus skills scoped (back 6, front 5); en infra/, el de infraestructura; en qa/, las pruebas de punta a punta, versionadas acá.'),
                  ('documentos/ · borrador/ · entregables/', 'Lo que se recibe del equipo funcional; el borrador de trabajo (no se versiona); lo promovido.'),
                  ('.githooks/ · .gitlab-ci.yml', 'El hook pre-commit (espejos, conteos, BOM, control chars, especificación de skills) y el pipeline opcional del propio Cerebro.')):
         H.append('<tr><td><code>%s</code></td><td>%s</td></tr>' % (html.escape(c), q))

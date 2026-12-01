@@ -77,6 +77,7 @@ Lo escribe `cerebro-curator`, con el «sí» de una persona.
 | Qué | Dónde |
 |---|---|
 | Las decisiones técnicas (`DEC-nnn`) | [[decisiones]] |
+| La vista de contexto y de contenedores (C4), con su diagrama | [[vista-c4]] |
 | Los recursos de cada ambiente, el estado, los secretos y la vista de despliegue | [[infraestructura]] |
 | Los ambientes, uno por fila, y quién aprueba en cada uno | [[ambientes]] |
 | La estructura de los repositorios y las convenciones de código | [[esqueleto-proyectos]] |

@@ -43,7 +43,7 @@ no en un archivo que la IA edita.
    (pendiente declarado): se trabaja con lo que dicen la ficha y el repositorio, y se avisa.
 2. **La ficha de ambientes** (`cerebro-digital/<modulo>/arquitectura/ambientes.md`). Sin filas cargadas no se
    prepara ninguna promoción: el gate da `SIN DATOS`.
-3. **El repositorio de la aplicación**, clonado en `back/` o `front/` (`DEC-001`).
+3. **El repositorio de la aplicación**, clonado en `back/` o `front/`, o el de infraestructura en `infra/` (`DEC-001`).
 4. **Lo que corre** (una URL, un servidor) no se toca desde acá. Si hay que mirarlo después de desplegar, va por
    el inventario (`python -I bin/activo-autorizado.py --alias <alias>`) y por [[operacion-de-servidores]].
 

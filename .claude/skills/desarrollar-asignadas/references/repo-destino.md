@@ -11,7 +11,7 @@ skill: se descubre en cada corrida, porque van a ir apareciendo más
   como están clonados hoy: por ejemplo `<repo-back>`,
   `<repo-front>`): cada subcarpeta que sea un repo git
   (`git -C <carpeta> rev-parse --is-inside-work-tree`).
-- **Después, adentro de este repo**, en `back/*` y `front/*` (mismo
+- **Después, adentro de este repo**, en `back/*`, `front/*` e `infra/*` (mismo
   chequeo). Es la convención documentada en `back/README.md` y
   `front/README.md`: el código se clona en `back/<repo>` y
   `front/<app>`.
@@ -52,7 +52,7 @@ skill: se descubre en cada corrida, porque van a ir apareciendo más
   criollo y con los repos descubiertos como opciones. Nunca repartir a
   ciegas.
 - **La tarjeta nombra un repo que no está clonado** (ni en la carpeta
-  padre ni en `back/` / `front/`) → avisar y preguntar (¿se clona?, ¿se deja para otra corrida?). No
+  padre ni en `back/` / `front/` / `infra/`) → avisar y preguntar (¿se clona?, ¿se deja para otra corrida?). No
   clonar por cuenta propia.
 - **El repo está clonado pero no registrado en Orca** → avisar y
   preguntar antes de `orca repo add`.

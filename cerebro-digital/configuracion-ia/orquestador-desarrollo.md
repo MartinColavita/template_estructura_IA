@@ -273,7 +273,7 @@ que no se pudo leer va `⚠ sin dato`.
 
 - ✅ **¿Dónde se instala?** **CERRADO: repositorios separados** — uno de back y uno o más
   de front, uno por aplicación. Cada uno se clona adentro de la carpeta que le
-  corresponde (`back/<nombre>`, `front/<nombre-de-la-app>`), y ahí el orquestador trabaja con
+  corresponde (`back/<nombre>`, `front/<nombre-de-la-app>`, `infra/<nombre>` para la infraestructura), y ahí el orquestador trabaja con
   el código, las reglas del proyecto y la Tarea a la vista en una sola sesión.
   *Lo que esto define:* el orquestador vive en el repositorio raíz, no adentro de cada repo de
   código. Las skills scoped (`guiar-tdd`, `verificar-tdd`, `auditar-codigo`) sí viven en cada
