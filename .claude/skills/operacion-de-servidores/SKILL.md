@@ -50,7 +50,7 @@ evidencia medida por script; lo que hay que cambiar sale como un plan de cambio 
 
 | Pedido (frases) | Qué se hace | Referencia | Script | Barrera |
 |---|---|---|---|---|
-| «¿cómo está el servidor?», «¿por qué anda lento?», «¿se llenó el disco?», «mirá los logs de anoche», «¿cuándo vence el certificado?» | Diagnóstico en sólo lectura: el script mide, el criterio busca la causa | [diagnosticar.md](references/diagnosticar.md) | `bin/salud-host.py`, `bin/vigencia-certificados.py` | **GATE de SERVIDOR**, N0: sola |
+| «¿cómo está el servidor?», «¿por qué anda lento?», «¿se llenó el disco?», «mirá los logs de anoche», «¿cuándo vence el certificado?», «¿qué falta parchear?», «¿los respaldos están al día?», «¿las alertas cubren lo mínimo?» | Diagnóstico en sólo lectura: el script mide, el criterio busca la causa | [diagnosticar.md](references/diagnosticar.md) | `bin/salud-host.py`, `bin/vigencia-certificados.py`, `bin/parches-pendientes.py`, `bin/frescura-respaldos.py`, `bin/reglas-alerta.py` | **GATE de SERVIDOR**, N0: sola |
 | «no llega», «no resuelve», «no conecta», «¿es la red?», «anda lento y no es el servidor», «¿qué nivel tiene cambiar el DNS o el firewall?» | Diagnóstico de red en sólo lectura, de a un peldaño (nombre, camino, TLS, aplicación, ruta); un cambio de red sale como plan con su nivel | [diagnosticar-red.md](references/diagnosticar-red.md) | `bin/vigencia-certificados.py`, `bin/activo-autorizado.py --prueba pasivo` | **GATE de SERVIDOR**, N0; abrir un puerto de administración, tocar el firewall de administración o el del sistema operativo a mano, N3 |
 | «parcheá», «renová el certificado», «liberá disco», «rotá los logs», «lanzá un respaldo», «reiniciá el servicio» | Un plan de cambio por servidor, con canario, ventana y vuelta atrás | [mantenimiento.md](references/mantenimiento.md) | `bin/gate-operacion.py` | **GATE de SERVIDOR**: N1 un «sí», N2 dos «sí», N3 nunca |
 | «se cayó el servicio», «anda lentísimo», «no responde», «la gente no puede entrar» | Incidente operativo: contener antes de entender, documento vivo, avisos, postmortem sin culpa | [incidente.md](references/incidente.md) | `bin/salud-host.py`, `bin/gate-operacion.py` | La IA propone y una persona decide |
@@ -108,8 +108,9 @@ VEREDICTO-FIN
 ```
 
 Un chequeo que no corrió es **SIN DATOS**, no OK: el colector que no está, un reporte cortado o viejo, un servidor
-que no conecta, un inventario vacío. Lo que todavía no mide ningún script (parches pendientes, frescura de los
-respaldos, reglas de alerta) es `SIN DATOS (pendiente declarado)`. No hay puntaje único.
+que no conecta, un inventario vacío; una captura de parches, un listado de respaldos o unas reglas de alerta que
+nadie trajo, también. Un AVISO (un intento de respaldo fallido dentro de la política, una alerta sin `for`) se
+lista y no frena. No hay puntaje único.
 
 ## Qué queda dónde
 

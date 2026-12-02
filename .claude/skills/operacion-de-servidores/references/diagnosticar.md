@@ -53,7 +53,36 @@ HALLAZGO: queda **menos de un tercio de la vida** o menos de 14 días, ya venci�
 coincide (sólo cuentan los nombres alternativos, como en los navegadores) o la cadena no valida, con el motivo. Si
 la organización tiene una autoridad propia, `--ca <archivo>`. Sin conexión es `SIN DATOS`, nunca OK.
 
-## Paso 4 — El criterio: lo que los scripts no miran
+## Paso 4 — Parches, respaldos y alertas: lo que trae una persona
+
+Ninguno se conecta: leen archivos que trae una persona (o el colector, si un día los produce).
+
+```bash
+python -I bin/parches-pendientes.py --carpeta borrador/operacion/parches/      # una captura <alias>_<fecha>.txt por vez
+python -I bin/frescura-respaldos.py --archivo borrador/operacion/respaldos.csv
+python -I bin/reglas-alerta.py --carpeta <carpeta con las reglas exportadas>
+```
+
+**La captura de parches** se arma en el servidor con la cabecera (fecha de la captura y de la caché del gestor),
+la salida, su stderr aparte y la marca de fin; la receta por fuente está en el encabezado del script:
+
+```bash
+e=$(mktemp); { echo "# parches-pendientes alias=<alias> fuente=apt-list-upgradable fecha=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+  "cache=$(date -u -r /var/lib/apt/lists +%Y-%m-%dT%H:%M:%SZ)"
+  LC_ALL=C apt list --upgradable 2>"$e"; c=$?; echo "# stderr"; cat "$e"; echo "# fin codigo=$c"; } > <alias>_$(date -u +%Y%m%d).txt; rm -f "$e"
+```
+
+Las capturas viejas se guardan en la misma carpeta: apt y dnf4 (RHEL 8 y 9) no traen la fecha de emisión, y la
+antigüedad sale de ahí (el mismo paquete y versión, o el mismo aviso, pendiente en una captura de hace más de
+14 días es HALLAZGO). En dnf5, `dnf advisory list` sí la trae.
+
+| Script | HALLAZGO (por defecto) | AVISO (no frena) | SIN DATOS |
+|---|---|---|---|
+| `parches-pendientes.py` | Uno de seguridad pendiente desde hace más de 14 días (`--dias-seguridad`), por su fecha o por capturas anteriores | Cabecera sin `cache=`, sin sección `# stderr`, archivo que no se llama como su alias | Captura o caché de más de 3 días (`--dias-dato`), cortada, con error del gestor; no se sabe cuáles son de seguridad o desde cuándo; un servidor del inventario sin captura |
+| `frescura-respaldos.py` | Último bueno de hace más de 26 h (`--max-horas`); ninguno bueno; nunca se probó restaurar o la restauración es de hace más de 35 días (`--max-dias-restauracion`) | El último intento falló, dentro de la política | Una fila que no se entiende; un servidor del inventario sin filas |
+| `reglas-alerta.py` | Falta servidor caído, disco, memoria, certificado o respaldo; una alerta sin severidad o sin runbook | Una alerta sin `for` | Ninguna alerta; un archivo ilegible; una clave cubierta sólo por el nombre de la alerta |
+
+## Paso 5 — El criterio: lo que los scripts no miran
 
 1. **¿Qué cambió?** Es la pregunta que más rinde. Se lee `operacion/cambios.md` del módulo y lo último que se
    desplegó (`ambientes.md` del pilar `arquitectura/`, y [[despliegue-continuo]]). Casi todo empieza justo después
@@ -64,8 +93,8 @@ la organización tiene una autoridad propia, `--ca <archivo>`. Sin conexión es 
 3. **Memoria y carga, con contexto.** Carga sostenida por encima de la cantidad de CPU es saturación; swap en uso
    que crece es memoria que no alcanza. Son pistas para la persona, no veredictos.
 4. **Los logs**, con las reglas de abajo.
-5. **Lo que todavía no mide ningún script es `SIN DATOS`, no OK**: parches pendientes, frescura de los respaldos,
-   reglas de alerta. Se dice en el veredicto, no se completa de memoria.
+5. **Lo que nadie trajo es `SIN DATOS`, no OK**: sin captura de parches, sin listado de respaldos o sin las reglas
+   exportadas, ese chequeo no corrió. Se dice en el veredicto, no se completa de memoria.
 
 ## Los logs de una ventana, sin datos de personas ni secretos
 

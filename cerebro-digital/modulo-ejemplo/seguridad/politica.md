@@ -6,7 +6,7 @@ modulo: modulo-ejemplo
 title: Política de seguridad — modulo-ejemplo
 description: El alcance de la seguridad del módulo, la línea base por sistema operativo, los punteros a plazos y excepciones, los contactos por rol, cada cuánto se audita y el registro de auditorías.
 tags: [seguridad, politica, modulo-ejemplo]
-last_updated: 2026-11-14
+last_updated: 2026-12-01
 author: "equipo"
 ---
 
@@ -58,6 +58,8 @@ sabe el equipo, fuera de este repositorio.
 | El acceso remoto de cada servidor, desde afuera | ssh-audit (`bin/auditar-host.py --correr-ssh-audit`) | `<frecuencia>` | `<la IA o un rol>` |
 | Cada servidor, por dentro | Lynis (el informe lo genera una persona) | `<frecuencia>` | `<rol>` |
 | Las imágenes que corren | `bin/escanear-imagenes.py` | `<frecuencia, y en cada imagen nueva>` | `<la IA o el pipeline>` |
+| Cada servidor, contra la línea base de `DEC-009` | OpenSCAP (`oscap xccdf eval --results`, lo corre una persona; nunca `--remediate`) → `bin/leer-openscap.py` | `<frecuencia>` | `<rol>` |
+| La aplicación, contra la matriz de ASVS | [[matriz-asvs]] → `bin/cobertura-seguridad.py` | `<frecuencia>` | `<rol>` |
 
 ## Registro de auditorías
 
@@ -68,4 +70,4 @@ corrió y no se versiona).
 |---|---|---|---|---|
 | `<AAAA-MM-DD>` | `<alias>` | `<herramientas>` | `<OK · HALLAZGO · SIN DATOS, con el motivo>` | `<V-nnn>` |
 
-_Últ. modif.: 2026-11-14 — @equipo — plantilla heredada del template (M-050)_
+_Últ. modif.: 2026-12-01 — @equipo — plantilla heredada del template (M-050); matriz de ASVS y OpenSCAP (M-057)_

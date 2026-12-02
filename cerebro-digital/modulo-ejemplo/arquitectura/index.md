@@ -31,5 +31,7 @@ técnicas* sobre cómo construimos el software.
 * [[vista-c4]]: la vista de contexto (quién usa el sistema y con qué otros sistemas habla) y la de contenedores (las piezas que se despliegan), en el modelo C4, con su diagrama en Mermaid.
 * [[ambientes]]: los ambientes uno por fila (nombre exacto en la plataforma, si es protegido, quién aprueba y dónde), que lee `bin/gate-despliegue.py` (`DEC-007`; skill `despliegue-continuo`).
 * [[gitlab]]: el GitLab del proyecto: el destino autorizado que lee `bin/auditar-gitlab.py`, el plan, los runners por alias y las identidades (`DEC-010`; skill `gestion-de-gitlab`).
+* [[gitlab-config]]: lo que la configuración de GitLab debería tener (ajustes, ramas y tags protegidos, aprobaciones, ambientes, variables sin valores), que compara `bin/gitlab-como-codigo.py` con un export de la real.
+* [[gitlab-tablero]]: el mapeo de GitLab Issues como tablero (`DEC-006`): qué etiqueta es qué tipo y qué estado, padre y sprint, que lee `bin/gitlab-tablero.py`.
 * Lo que **corre** (servidores, clusters y URLs autorizados, cambios, runbooks, incidentes) no va acá: va al pilar `../operacion/`; la seguridad, al pilar `../seguridad/`.
 * `frontend/` (opcional): si el proyecto tiene front, acá va su arquitectura: un `index.md` con qué leer antes de tocar qué, las reglas duras numeradas y un documento por área.

@@ -71,6 +71,6 @@ La de la IA **no pasa de Developer**: un token de permisos finos por persona, s�
   sólo una persona.
 - **Nombres reales de host** de los runners: van por alias.
 - **La salida cruda** del script: queda en `borrador/gitlab/`.
-- **La protección misma**: se configura en GitLab. Esta ficha dice qué *debería* haber; que siga ahí lo mide el script.
+- **La protección misma**: se configura en GitLab. Esta ficha dice qué *debería* haber; que siga ahí lo mide el script. Lo que la configuración debería tener, en [[gitlab-config]]; el mapeo del tablero, en [[gitlab-tablero]].
 
-_Últ. modif.: 2026-11-14 — @equipo — plantilla heredada del template (M-051)_
+_Últ. modif.: 2026-12-01 — @equipo — plantilla heredada del template (M-051); punteros a gitlab-config y gitlab-tablero (M-057)_

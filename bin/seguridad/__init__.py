@@ -15,8 +15,8 @@ Reglas de la casa, iguales a las de bin/auditoria/ y bin/operacion/:
 
 EL ESQUEMA COMUN DE HALLAZGOS (su duenio es este paquete; no se le cambian las claves)
 
-Lo escriben bin/escanear-seguridad.py, bin/escanear-ambiente.py, bin/escanear-imagenes.py y bin/auditar-host.py,
-todos con hallazgo(), nuevo_informe(), poner_categoria() y cerrar() de normalizar.py; lo lee
+Lo escriben bin/escanear-seguridad.py, bin/escanear-ambiente.py, bin/escanear-imagenes.py, bin/auditar-host.py,
+bin/leer-openscap.py, bin/auditar-cluster.py y bin/auditar-cuenta-nube.py, todos con hallazgo(), nuevo_informe(), poner_categoria() y cerrar() de normalizar.py; lo lee
 bin/priorizar-vulnerabilidades.py.
 
     {

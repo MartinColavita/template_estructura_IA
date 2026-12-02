@@ -102,9 +102,9 @@ y el diff puede mostrar un secreto (se apaga con `diff: false` en esa tarea).
 
 **Parches.** Automáticos, sólo los de seguridad y **sin reinicio automático en producción** (⚠ `DEC-008`). En la
 familia RHEL, ojo con el temporizador `dnf-automatic-install.timer`: instala aunque la configuración diga otra cosa.
-Qué falta parchear todavía no lo mide ningún script: es `SIN DATOS` hasta `parches-pendientes.py` (fase 2), y la
-lista la trae una persona con la simulación del gestor de paquetes (`apt-get -s dist-upgrade`,
-`dnf updateinfo list --security`). Después de parchear, el reinicio pendiente lo mide `bin/salud-host.py`.
+Qué falta parchear lo mide `bin/parches-pendientes.py` sobre la captura que trae una persona (la receta, en
+[diagnosticar.md](diagnosticar.md), Paso 4): `apt list --upgradable` o `dnf updateinfo list`, nunca a ojo. Después
+de parchear, una captura nueva tiene que dar cero de seguridad, y el reinicio pendiente lo mide `bin/salud-host.py`.
 
 **Certificados.** Lo sano es la renovación automática (ACME) y que un script vigile que ocurrió: renovar a mano
 «no se recomienda». `bin/vigencia-certificados.py` da HALLAZGO con menos de un tercio de la vida o menos de N días,
@@ -122,10 +122,11 @@ guarda, N2 en producción. Apagar el log, el monitoreo o una alerta, N3; un sile
 y atado a un incidente.
 
 **Respaldos.** La regla es **3-2-1**: tres copias, en dos medios distintos, una fuera del sitio, más una copia
-fuera de línea o inmutable. **Un respaldo que nunca se restauró es `SIN DATOS`, no OK.** Chequear sin reparar
+fuera de línea o inmutable. **Un respaldo que nunca se restauró, o no desde hace más de un mes, es HALLAZGO, no OK.** Chequear sin reparar
 (`restic check --read-data-subset`, `borg check`) es N0; reparar (`--repair`), podar (`forget`, `prune`) o borrar
-es N3. Que el último respaldo esté fresco todavía no lo mide ningún script: `SIN DATOS` hasta
-`frescura-respaldos.py` (fase 2). Restaurar para probar, siempre en un destino aislado.
+es N3. Que el último respaldo esté fresco y su restauración probada lo mide `bin/frescura-respaldos.py` sobre el
+listado que arma una persona (`alias,objeto,fecha,resultado,restauracion`). Restaurar para probar, siempre en un
+destino aislado.
 
 **Reinicios.** Un servicio: N1 fuera de producción, N2 en producción. Un servidor: N2, con la vuelta atrás escrita
 (por ejemplo, arrancar con el núcleo anterior) y el respaldo verificado si hay datos.
@@ -146,4 +147,4 @@ Es el resumen: el registro completo (qué entró por SSH y qué corrió `sudo`) 
 |---|---|---|---|
 | Plan y nivel | `gate-operacion.py` en OK | FRENA: lo que el script dice que falta | No hay plan o inventario que leer |
 | Resultado | La verificación del plan, por script, en OK | Salió distinto de lo esperado | La verificación no corrió |
-| Respaldo | — | — | Siempre, hasta que lo mida un script: se muestra lo declarado |
+| Respaldo | `frescura-respaldos.py` en OK (o con AVISO) | El último bueno es viejo, ninguno salió bien, nunca se restauró o la restauración es vieja | No hay listado, o el alias no está en el inventario o no tiene filas |

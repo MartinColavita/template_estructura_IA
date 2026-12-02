@@ -156,18 +156,20 @@ escrito acá. ⚠ <se fija al instanciar>
 
 | | Modo **solo** | Modo **equipo** |
 |---|---|---|
-| Tablero | **Local**: `cerebro-digital/<modulo>/backlog/` por `bin/tablero-local.py`; una ficha validada baja 1:1 con `bin/derivar-a-tablero-local.py` (o Azure si se elige) | Azure DevOps, **Jira u otro tablero del mercado**, por su MCP (`--tablero azure|jira|otro`; la tabla de herramientas por función de `integracion-azure-mcp/00-index.md` traduce las operaciones y el método del toolkit `tablero/` vale para cualquiera) |
+| Tablero | **Local**: `cerebro-digital/<modulo>/backlog/` por `bin/tablero-local.py`; una ficha validada baja 1:1 con `bin/derivar-a-tablero-local.py` (o Azure si se elige) | Azure DevOps, **Jira u otro tablero del mercado**, por su MCP (`--tablero azure|jira|otro`; la tabla de herramientas por función de `integracion-azure-mcp/00-index.md` traduce las operaciones y el método del toolkit `tablero/` vale para cualquiera); ⚠ a confirmar (M-057): GitLab Issues, con el mapeo en `arquitectura/gitlab-tablero.md` y `bin/gitlab-tablero.py` |
 | Quién escribe el Cerebro | Quien instanció, directo a `develop`, por `cerebro-curator` con su «sí» | Igual; si son dos, cada uno en su rama y lo integra un Merge Request que revisa el otro |
 | Quién firma | El instanciador (`--autor`): su nombre va en las diferencias aceptadas y en «Corte aprobado por» | Cada persona con su nombre |
 | Verificación del código | Otro agente del mismo motor (DEC-005, modo solo) | El otro motor |
 | Confirmaciones | Las que deja DEC-005 modo solo | Todas las de los GATEs |
 | GATE de NIVEL, sprints y tarjeta congelada | No aplican (no hay otra persona ni sprint) | Aplican |
 
+**Clave de los tickets** (⚠ a confirmar, M-057): la que usa el tablero elegido (`AB#nnnn` en Azure; `<CLAVE>-nnn` en Jira u otro; `#nnn` en el tablero local). Los scripts la reciben con `--clave-tablero`.
+
 **Por qué se pregunta en cada proyecto:** el mismo esqueleto sirve para un desarrollo personal y para un equipo,
 y los flujos cambian (quién confirma, dónde vive el tablero, cómo entra el conocimiento). Elegirlo al instanciar,
 y dejarlo escrito acá, evita que cada sesión lo adivine.
 
-_Últ. modif.: 2026-11-02 — @equipo — decisión nueva del template; el valor lo fija cada proyecto al instanciar_
+_Últ. modif.: 2026-12-01 — @equipo — GitLab Issues como tablero y la clave de los tickets, ⚠ a confirmar (M-057); el valor lo fija cada proyecto al instanciar_
 
 ## DEC-007 — Infraestructura, ambientes y entrega
 
@@ -213,7 +215,7 @@ scripts usan el valor por defecto que declaran y lo dicen. **`DEC-005` no autori
 | Alcance de la IA y nivel por ambiente | Por alias, en [[inventario]]: hasta N2 en prueba y en producción; en producción, sólo con la identidad de cambio instalada. Sin identidades, todo N0 con los reportes que trae una persona | — |
 | Identidades de acceso | `ia-lectura`: sólo puede correr el colector (comando forzado). `ia-cambio`: un certificado de 1 h que firma una persona, con `sudoers` de comandos exactos. Nunca root ni `sudo` sin límite | — |
 | Registro de lo que se hizo | En el servidor (SSH y `sudo` con entrada y salida), copiado al recolector de logs; el resumen, en `operacion/cambios.md`; la retención, la de la organización | — |
-| Umbrales de salud | Disco e inodos 90 %, reinicio pendiente 7 días, un reporte del colector de más de 24 h es viejo; certificado con menos de un tercio de su vida o menos de 14 días (los valores por defecto de los scripts) | — |
+| Umbrales de salud | Disco e inodos 90 %, reinicio pendiente 7 días, un reporte del colector de más de 24 h es viejo; certificado con menos de un tercio de su vida o menos de 14 días (los valores por defecto de los scripts); ⚠ a confirmar (M-057): un parche de seguridad pendiente hace más de 14 días; una captura de parches o la caché del gestor de más de 3 días es vieja; el último respaldo bueno de hace más de 26 h (diario más 2 h de margen) y la última restauración probada de hace más de 35 días (mensual más margen) (los valores por defecto de los scripts) | — |
 | Ventana y canario | La ventana, por alias en el inventario. El primer servidor es el canario: 1 h en prueba y 1 día en producción antes del siguiente | — |
 | Parches | Automáticos, sólo los de seguridad, sin reinicio automático en producción | — |
 | Respaldos | 3-2-1 más una copia fuera de línea o inmutable; chequeo semanal y restauración de prueba mensual; podar o borrar respaldos lo hace siempre una persona | — |
@@ -222,7 +224,7 @@ scripts usan el valor por defecto que declaran y lo dicen. **`DEC-005` no autori
 
 El método, en la skill `operacion-de-servidores`.
 
-_Últ. modif.: 2026-11-17 — @equipo — propuesta del template, a decidir (M-049)_
+_Últ. modif.: 2026-12-01 — @equipo — propuesta del template, a decidir (M-049); umbrales de parches y respaldos, ⚠ a decidir (M-057)_
 
 ## DEC-009 — Seguridad
 
@@ -235,17 +237,18 @@ scripts usan el valor por defecto que declaran y lo dicen. **`DEC-005` no autori
 | Herramientas | Aplicación: Opengrep (o Semgrep CE), Bandit si hay Python, OSV-Scanner, Gitleaks y ZAP para la prueba dinámica. Imágenes: Trivy **o** Grype, uno solo. Todas fijadas por versión y hash (ZAP, por digest); nunca las versiones de Trivy del incidente de marzo de 2026 | — |
 | Qué frena la entrega | Una vulnerabilidad CRÍTICA o ALTA nueva, sin supresión vigente; un secreto, siempre. MEDIA, con plazo | — |
 | Prioridad y plazos (una sola tabla para la aplicación y los servidores) | P1 frena y se arregla ya (un secreto se rota); P2 frena el Merge Request; P3 con plazo; P4 se registra. EPSS en el percentil 0,90 o más sube a P2. **Propuesta de días, no dato:** en el catálogo KEV y expuesto, 3; en KEV y no expuesto, 14; crítica con EPSS alto, 30; el resto, la próxima ventana | — |
-| Antigüedad de los datos | La base de vulnerabilidades, KEV y EPSS, 7 días (la de imágenes, 120 h); un informe de Lynis, 7 días. Más viejo vale como ausente: `SIN DATOS` | — |
+| Antigüedad de los datos | La base de vulnerabilidades, KEV y EPSS, 7 días (la de imágenes, 120 h); un informe de Lynis o un resultado de OpenSCAP, 7 días (`--max-dias` de `auditar-host.py` y `leer-openscap.py`). Más viejo vale como ausente: `SIN DATOS` | — |
 | Supresiones y excepciones | Las aprueba una persona que no escribió el cambio, con motivo, su nombre y vencimiento obligatorio (`vence: AAAA-MM-DD`); la línea de base del código heredado, versionada en su repositorio y aceptada por Merge Request | — |
 | Qué sale de la máquina | Las métricas de los escáneres, apagadas; KEV, EPSS y la base de OSV se bajan enteros, nunca CVE por CVE; pip-audit y npm audit sólo si se acepta mandar los nombres de los paquetes; un revisor de IA en el CI, sólo como aviso | — |
 | Cómo audita la IA un servidor | Desde afuera y sin cuenta (el protocolo SSH); lo de adentro lo genera una persona y se lo pasa. Nunca con la cuenta de una persona ni como root | — |
-| Línea base por sistema operativo | El perfil de ComplianceAsCode alineado a CIS nivel 1, citado por número de control (nunca «cumple CIS»); STIG sólo si un contrato lo exige | — |
+| Línea base por sistema operativo | El perfil de ComplianceAsCode alineado a CIS nivel 1, citado por número de control (nunca «cumple CIS»); STIG sólo si un contrato lo exige. El perfil de OpenSCAP que se evalúa es ése (su id, p. ej. el de ComplianceAsCode para el sistema), y `bin/leer-openscap.py` lo muestra para compararlo | — |
+| Nivel de ASVS | El nivel de OWASP ASVS que la aplicación tiene que cumplir y cuántos requisitos espera la [[matriz-asvs]] para ese nivel y esa versión, con esta forma: «v5.0.0 nivel 2: <N> requisitos». El número lo cuenta una persona en la fuente; el texto del estándar no se copia (CC BY-SA). `bin/cobertura-seguridad.py` lo lee de acá; sin él, la parte ASVS es `SIN DATOS` | — |
 | Quién autoriza una fila de prueba dinámica en el inventario | Un rol de seguridad o de infraestructura; no el equipo de desarrollo solo | — |
 | Incidente de seguridad | Responsable y suplente, por rol. La evidencia, fuera del repositorio, donde y por cuánto lo fijen el equipo y legales. Quién comunica afuera y qué hay que notificar, lo definen el equipo y legales: la IA no lo infiere ni comunica | — |
 
 El método, en la skill `seguridad`; la política del módulo, en `seguridad/politica.md`.
 
-_Últ. modif.: 2026-11-17 — @equipo — propuesta del template, a decidir (M-050)_
+_Últ. modif.: 2026-12-01 — @equipo — propuesta del template, a decidir (M-050); nivel de ASVS y OpenSCAP, ⚠ a decidir (M-057)_
 
 ## DEC-010 — GitLab: instancia, plan, identidad y barreras
 
@@ -262,7 +265,8 @@ scripts usan el valor por defecto que declaran y lo dicen. **`DEC-005` no autori
 | Barrera de producción | La que dé el plan: ambiente protegido con aprobación (Premium) o rama y tag protegidos con variables y runners protegidos (Free); se enlaza con la fila de ambientes de `DEC-007` | — |
 | Cierre automático de issues | El ajuste del proyecto, apagado | — |
 | Runners | De proyecto, protegidos y con etiqueta para desplegar; sin ejecutor `shell` compartido; sin `privileged` salvo decisión escrita | — |
+| Configuración como código | Lo declarado en [[gitlab-config]], comparado con `bin/gitlab-como-codigo.py` en cada auditoría; la deriva la corrige una persona | — |
 
 El método, en la skill `gestion-de-gitlab`.
 
-_Últ. modif.: 2026-11-17 — @equipo — propuesta del template, a decidir (M-051)_
+_Últ. modif.: 2026-12-01 — @equipo — propuesta del template, a decidir (M-051); configuración como código, ⚠ a decidir (M-057)_

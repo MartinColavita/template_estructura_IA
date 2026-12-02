@@ -66,9 +66,11 @@ mínimo, la manipulación (T) y la divulgación (I). Cada frontera tiene al meno
 
 ## 3. ¿Qué hacemos?
 
-| Amenaza | Respuesta propuesta (mitigar · eliminar · transferir · aceptar) | Quién decide (rol) | Requisito que sale (y su ID de ASVS 5.0, si se conoce) | Test o Escenario que lo verificaría |
-|---|---|---|---|---|
-| A-01 | `<...>` | `<rol: «aceptar» nunca lo decide la IA>` | `<...>` | `<...>` |
+| Amenaza | Respuesta propuesta (mitigar · eliminar · transferir · aceptar · pendiente de persona) | Quién decide (rol) | Requisito que sale (con su ID de ASVS y la versión: `v5.0.0-<capítulo>.<sección>.<requisito>`) | Test o Escenario que lo verificaría | Ticket |
+|---|---|---|---|---|---|
+| `<A-nn>` | `<...>` | `<rol: «aceptar» nunca lo decide la IA>` | `<...>` | `<...>` | `<AB#nnnn o la clave de DEC-006>` |
+
+Una amenaza queda **cubierta** si «aceptar» lo decide una persona (su rol) o si se mitiga con requisitos de ASVS que la [[matriz-asvs]] da **todos** por verificados con evidencia. «Pendiente de persona», o una mitigación con ticket y todavía sin verificar, es un **pendiente declarado**: no está cubierta, y el ticket solo no la cubre. Lo cuenta `bin/cobertura-seguridad.py`.
 
 ## 4. ¿Alcanzó?
 
@@ -76,4 +78,4 @@ mínimo, la manipulación (T) y la divulgación (I). Cada frontera tiene al meno
 - **Preguntas abiertas** → `[[pendientes#P-nnn]]`: `<...>`
 - **Lo que este modelo no cubre, y por qué**: `<...>`
 
-_Últ. modif.: 2026-11-14 — @equipo — plantilla heredada del template (M-050)_
+_Últ. modif.: 2026-12-01 — @equipo — plantilla heredada del template (M-050); columna Ticket y cuándo una amenaza queda cubierta (M-057)_

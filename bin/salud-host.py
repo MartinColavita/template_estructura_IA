@@ -53,7 +53,8 @@ NO_MIRA = ('por que esta asi: la causa la busca el criterio, empezando por que c
            'memoria, carga y journal: los muestra como dato, sin umbral',
            'los montajes de red o virtuales (los saltea por tipo) y los que la identidad de lectura no puede ver',
            'si la aplicacion contesta: eso es su chequeo de salud, no el del servidor',
-           'los logs, las alertas, los parches pendientes y los respaldos: todavia no los mide ningun script')
+           'los logs (los lee el criterio); los parches, los respaldos y las alertas: parches-pendientes.py, '
+           'frescura-respaldos.py y reglas-alerta.py')
 
 
 def limpio(texto, largo=120):

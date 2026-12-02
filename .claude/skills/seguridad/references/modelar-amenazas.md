@@ -82,12 +82,15 @@ esta lista no está terminado.
 1. **Produce** `nucleo-productor`: completa la plantilla en `borrador/amenazas/<flujo>.md` con los insumos de arriba.
 2. **Verifica** `nucleo-verificador`, en sólo lectura y con contexto limpio. Cuenta: cada elemento tiene fuente o
    `⚠ supuesto`; cada frontera, al menos una amenaza; cada flujo sensible, su T y su I; cada amenaza, su respuesta o
-   «pendiente de persona». Y juzga si cada amenaza es real **en este sistema**, mirando la evidencia citada. Ese
-   conteo hoy lo hace el verificador con la plantilla a la vista (no hay script todavía) y lo declara así.
+   «pendiente de persona»; «pendiente de persona» es SIN DATOS (pendiente declarado), y un ticket solo no la da por
+   cubierta. Y juzga si cada amenaza es real **en este sistema**, mirando la evidencia citada. Ese
+   conteo (anclaje, fronteras, T e I) lo hace el verificador con la plantilla a la vista y lo declara así; las
+   respuestas las cuenta `bin/cobertura-seguridad.py`.
 3. **Decide la persona**: valida el modelo y cada «aceptar», en su turno.
 4. **Al Cerebro**, sólo con el «sí»: `cerebro-curator` lo persiste en `cerebro-digital/<modulo>/seguridad/amenazas/<flujo>.md`.
 5. **Los requisitos van al tablero** como criterios de Historias o Tareas, por [[redactar-tarea]] y con todos los
-   GATEs de [[AGENTS]]. Un código de error o un comportamiento que ninguna fuente define sigue siendo una pregunta.
+   GATEs de [[AGENTS]]. Cada requisito sale con su id `v5.0.0-c.s.r` y entra a la [[matriz-asvs]] como `pendiente`
+   con su ticket. Un código de error o un comportamiento que ninguna fuente define sigue siendo una pregunta.
 
 Herramientas como pytm (el modelo como código) o Threat Dragon (para personas) sirven, pero **no son requisito**: el
 Cerebro guarda Mermaid.
@@ -105,7 +108,8 @@ Cerebro guarda Mermaid.
 VEREDICTO-INICIO
 anclaje       : OK | HALLAZGO (<n> elementos o amenazas sin fuente ni ⚠ supuesto)
 cobertura     : OK | HALLAZGO (<frontera sin amenaza, flujo sensible sin T o I>)   -- contado por el verificador, sin script
-respuestas    : OK | HALLAZGO (<amenaza sin respuesta ni «pendiente de persona»>)
+respuestas    : OK | HALLAZGO (<amenaza sin mitigación verificada ni aceptación de una persona>) | SIN DATOS (pendiente declarado: <n>)   -- script: cobertura-seguridad.py <estado>
+asvs          : OK de lo declarado (<N> filas) | HALLAZGO (<pendientes del nivel, verificado sin evidencia>) | SIN DATOS (<menos filas que las esperadas por DEC-009>)   -- script: cobertura-seguridad.py <estado>
 supuestos     : OK | HALLAZGO (falta la lista de supuestos y preguntas)
 insumos       : OK | SIN DATOS (<sin ficha validada / sin radiografía>)
 BLOQUEANTES: <n>   SIN DATOS (no se pudo mirar): <n>   SIN DATOS (pendiente declarado): <n>

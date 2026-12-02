@@ -15,7 +15,7 @@ import re
 
 OK, HALLAZGO, SIN_DATOS, FRENA = 'OK', 'HALLAZGO', 'SIN DATOS', 'FRENA'
 CODIGO = {OK: 0, HALLAZGO: 1, SIN_DATOS: 2, FRENA: 1}
-CATEGORIAS = ('sast', 'sca', 'secretos', 'config', 'imagen', 'host', 'dast')
+CATEGORIAS = ('sast', 'sca', 'secretos', 'config', 'imagen', 'host', 'cluster', 'nube', 'dast')
 SEVERIDADES = ('CRITICA', 'ALTA', 'MEDIA', 'BAJA', 'INFO')
 CLAVES = ('herramienta', 'categoria', 'regla', 'titulo', 'cwe', 'cve', 'severidad', 'archivo', 'linea', 'paquete',
           'version', 'arreglo', 'activo', 'huella', 'estado', 'motivo_supresion', 'vence')

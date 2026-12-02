@@ -93,6 +93,7 @@ páginas de fuentes de cada sección del Cerebro: `cerebro-digital/arquitectura/
 | Grype | anchore/grype | Apache-2.0 | `escanear-imagenes.py` | `--fail-on`; corre sin actualizar su base |
 | ssh-audit | jtesta/ssh-audit | MIT | `auditar-host.py`, desde afuera | `--dheat`, `--conn-rate-test`, `-T` |
 | Lynis | CISOfy/lynis | GPL-3.0 (sólo se ejecuta) | **La corre una persona** en el servidor; `auditar-host.py` lee su reporte | — |
+| OpenSCAP | OpenSCAP/openscap | LGPL-2.1 (sólo se ejecuta) | **La corre una persona** en el servidor (`oscap xccdf eval`); `leer-openscap.py` lee su resultado | `--remediate`, `oscap xccdf remediate`, un `generate fix` aplicado sin plan |
 | Cliente OpenSSH y las herramientas base del servidor (`df`, `systemctl`, `timedatectl`, `journalctl`…) | Las del sistema | Las del sistema (sin relevar) | `salud-host.py` y el colector `operacion-de-servidores/assets/colector-salud.sh`, que una persona instala en el servidor | Comandos que no sean el colector: la identidad de lectura sólo puede correr ése |
 | `@zereight/mcp-gitlab` | zereight/gitlab-mcp | MIT | El MCP de GitLab de cada persona (`integracion-gitlab-mcp/00-index.md`) | Versión `2.3.22` con su `integrity` del registro de npm; el servidor de escritura, nunca en modo `full` |
 

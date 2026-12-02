@@ -27,6 +27,19 @@ en [[contexto-proyecto]]; antes de crear, editar o comentar se verifica que el d
 operaciones se traducen con la tabla de herramientas por función de `integracion-azure-mcp/00-index.md`, y el
 método del toolkit (plantillas, checklists, GATEs) vale igual. Lo que sigue aplica a Azure DevOps.
 
+## GitLab Issues como tablero (`DEC-006`)
+
+El guard es «Destino autorizado» de la ficha `arquitectura/gitlab.md` (GATE de GITLAB): sólo esa instancia y esas
+rutas, comparadas exacto. Qué etiqueta es qué tipo y qué estado lo dice la ficha `arquitectura/gitlab-tablero.md`; sin
+ella cargada, nada se traduce (`SIN DATOS`). `bin/gitlab-tablero.py --auditar` mira un export de issues (nunca la API)
+y lista las tarjetas congeladas (en un sprint —milestone o iteration, según la ficha— y con estado distinto de New).
+Escribir en GitLab (crear, comentar, cerrar un issue) sigue los GATEs de este archivo y el de GITLAB de `AGENTS.md`:
+un «sí» por escritura, y el texto pasa antes por `bin/auditar-gitlab.py texto`.
+Importar al tablero local (`--a-tablero-local`) escribe sólo en la carpeta `backlog/` del módulo de la ficha de mapeo,
+con la huella de la vista previa que vio la persona (`--escribir --plan <huella>`), y **los datos de personas no se
+importan**: la descripción y el asignado de cada issue no se copian (el backlog se versiona); la tarjeta lleva tipo,
+estado, título, una etiqueta, el sprint y el enlace al issue. Un posible duplicado (mismo título) frena la escritura.
+
 ## Único tablero autorizado (dato duro)
 
 - **Organización:** `{{AZURE_ORG}}` — `https://dev.azure.com/{{AZURE_ORG}}`

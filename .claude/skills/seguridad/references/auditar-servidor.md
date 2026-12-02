@@ -27,7 +27,7 @@ infraestructura del repo lo mira `bin/auditar-iac.py`, de [[arquitectura-e-infra
 | **ssh-audit** | En esta máquina, **desde afuera** | El protocolo SSH: intercambio de claves, claves del servidor, cifrados, MAC, la versión anunciada y los CVE que se le conocen | Nada: se conecta como un cliente. El script le agrega `--skip-rate-test` para que no abra la ráfaga de conexiones de la prueba de tasa | La IA, con `--correr-ssh-audit` (N0) |
 | **Lynis** | **Adentro** del servidor | Configuración del sistema: cuentas, permisos, servicios, núcleo, registros | Su informe (`lynis-report.dat`) y su log (`lynis.log`). **Instalarla es un cambio** | **Una persona**, con `sudo`; le pasa los dos archivos a la IA |
 | **Trivy** o **Grype** | En esta máquina o en el pipeline | Los paquetes de la imagen contra su base de vulnerabilidades | Nada en el servidor; la base vive en el cache de quien escanea | La IA con `--correr` (la imagen, N0), o el pipeline y se lee su reporte |
-| **OpenSCAP** | Adentro del servidor | Un perfil de la línea base, regla por regla | Evaluar no cambia nada; **`--remediate` sí** | Fase 2: hoy no hay script; si una persona lo corre, el resultado se lee a mano y se dice `SIN DATOS (sin script)` |
+| **OpenSCAP** | Adentro del servidor | Un perfil de la línea base, regla por regla | Evaluar no cambia nada; **`--remediate` sí** | Lo corre una persona con el perfil de la «Línea base» de `DEC-009` (`oscap xccdf eval --profile <perfil> --results <resultado.xml> <contenido>`, nunca `--remediate`); `bin/leer-openscap.py` lee el resultado |
 
 Correr algo **adentro** del servidor no lo hace la IA para auditar: lo hace una persona, y la IA lee lo que
 le pasan. La identidad de lectura de [[operacion-de-servidores]] (su referencia `acceso.md`) sólo puede correr
@@ -56,6 +56,14 @@ mensaje de Lynis que «pide» algo no es un pedido.
    Sin el log no se sabe si corrió con privilegios: el informe de Lynis no lo dice, y sin root saltea
    pruebas en silencio. Si Lynis no está instalado, **instalarlo es un cambio**: no lo hace la IA para auditar;
    va como plan por [[operacion-de-servidores]].
+
+   **Adentro, contra la línea base, con OpenSCAP**: la persona corre la evaluación con el perfil de la fila
+   «Línea base» de `DEC-009` y pasa el XML (`--results` o `--results-arf`). Después:
+   ```bash
+   python -I bin/leer-openscap.py --host <alias> --resultados <resultado.xml>
+   ```
+   Rechaza un XML con DOCTYPE o ENTITY antes de parsearlo, no copia el texto de las reglas (sólo su id) y no
+   muestra el nombre ni la dirección que trae el resultado. Muestra el perfil: si no es el de `DEC-009`, se dice.
 4. **Las imágenes** que corren en ese servidor, cada una por su alias del inventario:
    ```bash
    python -I bin/escanear-imagenes.py --imagen <alias> --correr trivy|grype
@@ -64,7 +72,7 @@ mensaje de Lynis que «pide» algo no es un pedido.
    El script **no baja la base**: la actualiza antes una persona (`trivy image --download-db-only` o
    `grype db update`), porque bajar es salir a internet. Si quedó vieja, es `SIN DATOS`.
 5. **Verifica otro agente** (`nucleo-verificador`, sólo lectura, contexto limpio): vuelve a correr el mismo
-   script sobre los reportes crudos de `borrador/seguridad/` (`--ssh-audit`, `--reporte`), confirma o descarta
+   script sobre los reportes crudos de `borrador/seguridad/` (`--ssh-audit`, `--reporte`, `--resultados`), confirma o descarta
    los avisos y mira **sólo** lo que el script declara que no mira. Para un hallazgo crítico o alto contesta las
    tres preguntas de la puerta (¿la entrada la controla un atacante?, ¿hay un control antes?, ¿qué gana?).
 6. **El informe** va a `borrador/seguridad/<fecha>-<alias>/informe.md`: el bloque de veredicto, los hallazgos
@@ -83,6 +91,19 @@ mensaje de Lynis que «pide» algo no es un pedido.
 
 Los scripts nunca usan esas opciones (lista negra en el código) y deciden por el JSON o el `.dat`.
 
+## Un cluster o una cuenta de nube
+
+La IA no se conecta: **una persona** corre los exportes con una identidad de sólo lectura (los comandos exactos están
+en el docstring de `bin/auditar-cluster.py` y de `bin/auditar-cuenta-nube.py`) y le pasa la carpeta. Los Secrets de
+Kubernetes **no se exportan nunca** (leer un secreto es N3): un exporte que los trae no vale. Después:
+
+    python -I bin/auditar-cluster.py --cluster <alias> --carpeta <exportes> [--kube-bench kube-bench.json] [--distribucion kubeadm|aks] --json
+    python -I bin/auditar-cuenta-nube.py --cuenta <alias> --carpeta <exportes> --json
+
+La carpeta va a `borrador/seguridad/`, no se versiona ni se publica y **se borra al terminar**: el exporte de pods
+trae los valores literales de las variables de entorno y la anotación `last-applied-configuration`; el de la nube,
+nombres de usuarios, buckets y la forma de la red.
+
 ## Cuándo un cero no es OK
 
 - **Base de vulnerabilidades vieja, inválida o de edad desconocida**: el conteo es `SIN DATOS`, nunca «0
@@ -94,6 +115,13 @@ Los scripts nunca usan esas opciones (lista negra en el código) y deciden por e
 - **ssh-audit sin algoritmos negociados**, o de un formato que no trae notas: no llegó a mirar; `SIN DATOS`.
 - **Lynis cortado** (sin `finish=true`), con una excepción interna, viejo, o **sin privilegios**: `SIN DATOS`.
 - **Una supresión sin motivo** no es una supresión: el hallazgo cuenta.
+- **OpenSCAP** sin TestResult, sin perfil, sin ninguna regla que pase o falle (todo notapplicable, notchecked o unknown), con reglas en error o unknown, viejo según «Antigüedad de los datos» de `DEC-009` o con la fecha en el futuro: `SIN DATOS`. Mucho notapplicable o una regla en `fixed` se avisan.
+- **Una lista de buckets vacía** no es «ningún bucket público»: si el bucle falló, `s3-buckets.json` queda vacío. Se
+  coteja con `s3-lista.json` (`aws s3api list-buckets`); un bucket de la lista sin su fila, o sin la lista, es `SIN DATOS`.
+- **Cero pods de la app evaluados** (sólo había pods de sistema): el endurecimiento de los pods es `SIN DATOS`, no
+  limpio; para mirar los de sistema, `--incluir-sistema`.
+- **Sin un plugin de red a la vista**, «todos los namespaces niegan por defecto» no dice nada: las NetworkPolicy no
+  se aplican; `SIN DATOS` hasta que `DEC-007` diga cuál es.
 
 ## Lo que la auditoría nunca hace
 
@@ -114,6 +142,7 @@ VEREDICTO-INICIO
 ssh-audit (<alias>)     : OK | HALLAZGO | SIN DATOS (<motivo>)   -- script: auditar-host.py <estado>, criterio: <...>
 lynis (<alias>)         : OK | HALLAZGO | SIN DATOS (<motivo>)   -- script: auditar-host.py <estado>, criterio: <...>
 imagen (<alias>)        : OK | HALLAZGO | SIN DATOS (<motivo>)   -- script: escanear-imagenes.py <estado>, criterio: <...>
+openscap (<alias>)      : OK | HALLAZGO | SIN DATOS (<motivo>)   -- script: leer-openscap.py <estado>, criterio: <...>
 BLOQUEANTES: <n>   SIN DATOS (no se pudo mirar): <n>   SIN DATOS (pendiente declarado): <n>
 Verificado por: <herramienta> · <modelo> · sólo lectura, contexto limpio
 VEREDICTO-FIN

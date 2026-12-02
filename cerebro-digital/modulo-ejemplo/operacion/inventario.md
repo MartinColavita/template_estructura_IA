@@ -6,7 +6,7 @@ modulo: modulo-ejemplo
 title: Inventario de activos autorizados — modulo-ejemplo
 description: Los servidores, clusters, imágenes y URLs de ambientes que la IA puede tocar, por alias, y hasta qué nivel. Lo que no figura acá no existe para la IA.
 tags: [operacion, inventario, seguridad, modulo-ejemplo]
-last_updated: 2026-11-14
+last_updated: 2026-12-01
 author: "equipo"
 ---
 
@@ -31,7 +31,7 @@ author: "equipo"
 | **Alias** | El nombre con el que se lo nombra en toda conversación, runbook e informe (`web-prueba-1`). Único y exacto: `Web-Prueba-1` es otro | La IP, el nombre real del host |
 | **Tipo** | `servidor` · `url` · `cluster` · `imagen` · `nube` · `otro` | — |
 | **Ambiente** | `desarrollo` · `prueba` · `produccion` (los de `DEC-007`) | — |
-| **Destino** | Servidor: el alias de la configuración de SSH de la máquina. URL: la dirección **exacta**, con `https://`. Cluster: el nombre del contexto. Imagen: la referencia del registro | Usuarios, contraseñas, claves, tokens: nunca |
+| **Destino** | Servidor: el alias de la configuración de SSH de la máquina. URL: la dirección **exacta**, con `https://`. Cluster: el nombre del contexto. Imagen: la referencia del registro. Nube (⚠ a confirmar, M-057): el número de cuenta (AWS: 12 dígitos) | Usuarios, contraseñas, claves, tokens: nunca |
 | **Expuesto a internet** | `sí` o `no`. Pesa en la prioridad de una vulnerabilidad | — |
 | **Criticidad** | `alta` · `media` · `baja` | — |
 | **Nivel máximo para la IA** | `nada` · `N0` (sólo leer) · `N1` (un cambio que se deshace, con un «sí») · `N2` (un cambio con impacto, con dos «sí»). Vacío o `⚠` vale como `nada` | `N3`: eso lo hace siempre una persona |
@@ -43,4 +43,4 @@ author: "equipo"
 
 Los niveles, con sus ejemplos y sus preguntas, están en [[operacion-de-servidores]]; la regla, en [[AGENTS]].
 
-_Últ. modif.: 2026-11-14 — @equipo — plantilla heredada del template (M-046)_
+_Últ. modif.: 2026-12-01 — @equipo — plantilla heredada del template (M-046); el Destino de una cuenta de nube, ⚠ a confirmar (M-057)_

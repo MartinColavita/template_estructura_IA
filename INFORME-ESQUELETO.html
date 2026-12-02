@@ -45,7 +45,7 @@ footer{color:var(--muted);font-size:13px;padding:24px 48px;border-top:1px solid 
 </style></head><body>
 <header class="portada"><h1>TEMPLATE ESTRUCTURA IA — informe del esqueleto</h1>
 <p>Qué tiene, cómo fluye, qué mide y qué falta. Un Cerebro Digital (OKF) con agentes, skills y scripts determinísticos para crear, absorber, refactorizar o migrar aplicaciones con IA, con un «sí» humano en cada barrera.</p>
-<p class="meta">Generado el 2026-12-01 21:11 por bin/generar-informe.py (pruebas y Doctor corridos hoy) · carpeta: TEMPLATE ESTRUCTURA IA</p></header>
+<p class="meta">Generado el 2026-12-01 21:37 por bin/generar-informe.py (pruebas y Doctor corridos hoy) · carpeta: TEMPLATE ESTRUCTURA IA</p></header>
 <section id="prompt" class="prompt-maestro"><h2>00 · Prompt maestro — para pegar en Claude Code con el template abierto</h2>
 <p class="lead">Copiá el template a la carpeta del proyecto, abrí Claude Code ahí y pegá esto. Reemplazá cada <code>&lt;…&gt;</code>; borrá los bloques que no apliquen. Lo que no completes, la skill <code>arrancar-proyecto</code> lo pregunta en un solo mensaje y no inventa nada. Fuente única: <code>cerebro-digital/configuracion-ia/skills/arrancar-proyecto/references/prompt-maestro.md</code>.</p>
 <ol class="pasos-previos"><li>Copiá la carpeta del template a la carpeta donde va a vivir el núcleo del proyecto (fuera de OneDrive si vas a trabajar con git). El template original queda intacto como molde.</li><li>Abrí Claude Code parado en esa carpeta nueva y pegá el prompt.</li></ol>
@@ -109,12 +109,12 @@ pendiente marcado. Nada de datos de personas. Todo en español.</pre>
 <div class="tiles">
 <div class="tile"><b>39</b><span>skills canónicas</span></div>
 <div class="tile"><b>11</b><span>skills scoped back/front</span></div>
-<div class="tile"><b>55</b><span>scripts determinísticos</span></div>
-<div class="tile"><b>56</b><span>suites de prueba</span></div>
+<div class="tile"><b>64</b><span>scripts determinísticos</span></div>
+<div class="tile"><b>65</b><span>suites de prueba</span></div>
 <div class="tile"><b>1102</b><span>casos en OK hoy</span></div>
 <div class="tile"><b>23</b><span>sondas del Doctor</span></div>
 <div class="tile"><b>28</b><span>documentos de método</span></div>
-<div class="tile"><b>70</b><span>propuestas de mejora</span></div>
+<div class="tile"><b>74</b><span>propuestas de mejora</span></div>
 </div>
 <div class="nota"><b>Principios que sostienen todo.</b> Fuente única de verdad en <code>cerebro-digital/</code>. Nada se inventa: lo que no está es pendiente. Lo que se cuenta lo cuenta un script y un script que no corrió es <code>SIN DATOS</code>, no OK. Quien verifica no es quien produce. Nada se escribe en el tablero, en el Cerebro ni afuera sin un «sí» sobre lo ya mostrado. Sin PHI, nunca. Todo en español (Argentina).</div></section>
 <section id="mapa"><h2>02 · Mapa del esqueleto</h2><p class="lead">Un repositorio de conocimiento y reglas; el código de la aplicación vive en repositorios propios que se clonan adentro de <code>back/</code> y <code>front/</code> (DEC-001); las pruebas de punta a punta, en <code>qa/</code>, versionadas acá.</p>
@@ -370,7 +370,7 @@ VEREDICTO-FIN</pre>
 <tr><td><b>M-054</b></td><td>Pedido del dueño: «conectar algo con Obsidian para ver cómo queda el Cerebro»</td><td>`.obsidian/app.json` y `graph.json` versionados (qué se oculta, colores por `tipo`), lo demás de `.obsidian/` ignorado, y la guía en `INSTALACION.md`; sin plugins ni MCP</td><td><span class="badge ok">aceptada 2026-11-14 · aplicada 2026-11-1</span></td></tr>
 <tr><td><b>M-055</b></td><td>Documentación de Claude Code; `/context` de esta sesión</td><td>Subir el cupo del listado de skills (`skillListingBudgetFraction`) o pasar a `name-only` las skills que sólo se piden con `/nombre`, en el `settings.local.json` de cada persona; y acortar las descripciones viejas más largas</td><td><span class="badge ">absorbida 2026-11-27 por M-068 (fase 1 d</span></td></tr>
 <tr><td><b>M-056</b></td><td>Pregunta del dueño: «¿cómo sabemos que se ejecutan?»</td><td>Casos de ruteo en `bin/probar-reglas.py`: un pedido por función («auditá el servidor web-1», «armá el pipeline») y el chequeo de qué skill se invocó, leído de `claude -p --output-format stream-json`</td><td><span class="badge warn">propuesta</span></td></tr>
-<tr><td><b>M-057</b></td><td>Agentes constructores de M-047 a M-051</td><td>Fase 2 de cada función, de a una y con su prueba: vista C4 y cobertura de arc42 (`vista-arquitectura.py`); métricas de entrega (`metricas-dora.py`); parches, respaldos y alertas (`parches-pendientes.py`, `frescura-respaldos.py`, `reglas-alerta.py`); verificar </td><td><span class="badge ok">aceptada 2026-12-01 · en curso, de a un </span></td></tr>
+<tr><td><b>M-057</b></td><td>Agentes constructores de M-047 a M-051</td><td>Fase 2 de cada función, de a una y con su prueba: vista C4 y cobertura de arc42 (`vista-arquitectura.py`); métricas de entrega (`metricas-dora.py`); parches, respaldos y alertas (`parches-pendientes.py`, `frescura-respaldos.py`, `reglas-alerta.py`); verificar </td><td><span class="badge ok">aceptada 2026-12-01 · aplicada 2026-12-0</span></td></tr>
 <tr><td><b>M-058</b></td><td>Investigaciones 01, 02 y 07</td><td>El CI del propio template: `persist-credentials: false` en los checkouts de GitHub; en `.gitlab-ci.yml`, la imagen por digest, `workflow:rules`, `tags`, `interruptible` y `timeout`, y sin `git config --global` (en un runner `shell` queda para los jobs que sigu</td><td><span class="badge ok">aceptada 2026-12-01 · aplicada 2026-12-0</span></td></tr>
 <tr><td><b>M-059</b></td><td>Agente de arquitectura</td><td>Una carpeta `infra/&lt;repo&gt;` para clonar el repositorio de infraestructura, con las mismas reglas que `back/` y `front/` (`.gitignore`, `DEC-001`), y una ficha `arquitectura/vista-c4.md` para la vista de contexto y de contenedores</td><td><span class="badge ok">aceptada 2026-12-01 · aplicada 2026-12-0</span></td></tr>
 <tr><td><b>M-060</b></td><td>Investigación 06 (Obsidian)</td><td>Probar en una instalación real (`obsidian unresolved verbose format=json`) si resuelven los enlaces con ruta parcial (`[[checklists/mapa-campos-azure]]`) y las anclas `[[decisiones#DEC-002]]`; si no, pasarlos a ruta completa</td><td><span class="badge warn">propuesta</span></td></tr>
@@ -384,6 +384,10 @@ VEREDICTO-FIN</pre>
 <tr><td><b>M-068</b></td><td>Puerta de Skills, fases 0 y 1 (decisión del dueño, con las propuestas)</td><td>`bin/puerta-skills.py`: `--medir` (qué ve el modelo, sesión normal y aislada), `--generar` (índice de cada sección dentro de su puerta y `skillOverrides` «name-only» para las que no son puerta) y `--verificar`, sumado a `verificar-skills.py` (hook, CI e instal</td><td><span class="badge ok">aceptada 2026-11-27 · aplicada 2026-11-2</span></td></tr>
 <tr><td><b>M-069</b></td><td>Puerta de Skills, fase 2 (decisión del dueño: 90%; después, cerrar con el ruteo del modelo)</td><td>`bin/puerta-skills.py --probar-modelo`: le pasa pedidos al modelo en la sesión aislada, en dos pasos como en una sesión real (1: qué skill o puerta elige con lo que ve; 2: si eligió una puerta de varias skills, la puerta con su índice elige la de adentro), en </td><td><span class="badge ok">aceptada 2026-11-27 · aplicada 2026-11-2</span></td></tr>
 <tr><td><b>M-070</b></td><td>Revisión independiente de M-059</td><td>En `AGENTS.md`, GATE de GITLAB: sumar el `origin` de `infra/` a los repositorios cuyos Merge Requests y notas se pueden leer fuera del destino autorizado (hoy, sólo los de `back/` y `front/`)</td><td><span class="badge warn">propuesta</span></td></tr>
+<tr><td><b>M-071</b></td><td>Integración de M-057 (GitLab como tablero)</td><td>En `AGENTS.md`, «🎫 Redacción y carga de tickets», GATE de TABLERO, después de «con tablero local, la carpeta `backlog/` del módulo ([[tablero-autorizado]])», agregar: «; con GitLab Issues, el destino autorizado de [[gitlab]]; importar al tablero local sólo a l</td><td><span class="badge warn">propuesta</span></td></tr>
+<tr><td><b>M-072</b></td><td>Auditoría de M-058</td><td>`.github/dependabot.yml` con `package-ecosystem: github-actions` (las acciones fijadas por SHA) y una espera mínima antes de proponer una versión nueva (`cooldown`); en GitLab, el equivalente con Renovate (`minimumReleaseAge`)</td><td><span class="badge warn">propuesta</span></td></tr>
+<tr><td><b>M-073</b></td><td>Integración de M-057 (GitLab como código)</td><td>Un modo `bin/auditar-gitlab.py exportar` que guarde en `borrador/gitlab/&lt;fecha&gt;/` las respuestas de la API filtradas por lista blanca (sumando `path_with_namespace`, `web_url`, los `name` de las reglas, `deploy_access_levels` y las `variables` sin `value`), pa</td><td><span class="badge warn">propuesta</span></td></tr>
+<tr><td><b>M-074</b></td><td>Integración de M-057 (GitLab como tablero)</td><td>`bin/tablero-local.py` rechaza (o escapa) los saltos de línea en `--titulo`, `--etiqueta`, `--iteracion` y `--asignado` al escribir la tarjeta</td><td><span class="badge warn">propuesta</span></td></tr>
 </table></section>
 <section id="skills"><h2>08 · Skills (39 canónicas + 11 scoped)</h2><p class="lead">Una pregunta por skill, sin solapes. La fuente es <code>cerebro-digital/configuracion-ia/skills/</code>; los espejos se regeneran con <code>bin/sync-skills</code> y el hook exige que sean idénticos y que cada <code>SKILL.md</code> cumpla la especificación abierta (nombre igual a la carpeta, descripción de hasta 1024 caracteres).</p>
 <h3>Cerebro Digital (9)</h3><div class="cards">
@@ -428,9 +432,9 @@ VEREDICTO-FIN</pre>
 <h3>Puertas de función (5)</h3><div class="cards">
 <div class="card"><h4>arquitectura-e-infraestructura<span class="badge acento">nueva</span></h4><p>Puerta única de la arquitectura y la infraestructura de la aplicación, y rol de su orquestador: diseñar o documentar la arquitectura (vista C4, atributos de calidad, una decisión técnica hasta su DEC), escribir la infraestructura…</p><div class="pie">122 líneas · 5 referencias</div></div>
 <div class="card"><h4>despliegue-continuo<span class="badge acento">nueva</span></h4><p>Puerta única del CI/CD y el despliegue y rol de su orquestador: armar o revisar el pipeline de un repositorio (GitHub Actions, GitLab CI o Azure Pipelines), preparar la promoción de una versión a un ambiente y su vuelta atrás, cl…</p><div class="pie">119 líneas · 3 referencias</div></div>
-<div class="card"><h4>operacion-de-servidores<span class="badge acento">nueva</span></h4><p>Puerta única de la operación y el mantenimiento de servidores y rol de su orquestador: la salud de un servidor, el mantenimiento con plan de cambio (parches, certificados, disco, logs, respaldos, reinicios), una caída y los runbo…</p><div class="pie">124 líneas · 6 referencias</div></div>
-<div class="card"><h4>seguridad<span class="badge acento">nueva</span></h4><p>Puerta única de la seguridad informática del proyecto y rol de su orquestador: escanear la aplicación (código, dependencias, secretos), modelar amenazas, probar un ambiente que corre, auditar y endurecer un servidor, priorizar vu…</p><div class="pie">117 líneas · 7 referencias</div></div>
-<div class="card"><h4>gestion-de-gitlab<span class="badge acento">nueva</span></h4><p>Puerta única de GitLab como plataforma (GitLab.com o una instancia propia) y rol de su orquestador: cómo están configurados un proyecto, un grupo, sus runners y la instancia, qué barreras da el plan y el cambio exacto para que lo…</p><div class="pie">141 líneas · 5 referencias</div></div>
+<div class="card"><h4>operacion-de-servidores<span class="badge acento">nueva</span></h4><p>Puerta única de la operación y el mantenimiento de servidores y rol de su orquestador: la salud de un servidor, el mantenimiento con plan de cambio (parches, certificados, disco, logs, respaldos, reinicios), una caída y los runbo…</p><div class="pie">125 líneas · 6 referencias</div></div>
+<div class="card"><h4>seguridad<span class="badge acento">nueva</span></h4><p>Puerta única de la seguridad informática del proyecto y rol de su orquestador: escanear la aplicación (código, dependencias, secretos), modelar amenazas, probar un ambiente que corre, auditar y endurecer un servidor, priorizar vu…</p><div class="pie">118 líneas · 7 referencias</div></div>
+<div class="card"><h4>gestion-de-gitlab<span class="badge acento">nueva</span></h4><p>Puerta única de GitLab como plataforma (GitLab.com o una instancia propia) y rol de su orquestador: cómo están configurados un proyecto, un grupo, sus runners y la instancia, qué barreras da el plan y el cambio exacto para que lo…</p><div class="pie">145 líneas · 5 referencias</div></div>
 </div>
 <h3>Externa, vendorizada (1)</h3><div class="cards">
 <div class="card"><h4>archify</h4><p>Create validated architecture, workflow, sequence, data-flow, lifecycle/state, ERD, class, tree, timeline, and waterfall diagrams as explorable standalone HTML with dark/light themes, motion and image/SVG/WebM export.</p><div class="pie">138 líneas · 9 referencias</div></div>
@@ -452,7 +456,7 @@ VEREDICTO-FIN</pre>
 <tr><td><code>verificar-tdd</code></td><td>(Repos de front · desarrollo) Auditar la evidencia del ciclo TDD de una Tarea: que cada ítem de la lista &quot;Tests a escribir PRIMERO&quot; tenga su prueba de rojo (el test fall…</td></tr>
 </table></div>
 </div><p>El método de desarrollo vive en <code>desarrollo/references/metodo/</code> (28 documentos): <code>accesibilidad.md</code>, <code>adoptar-proyecto-existente.md</code>, <code>armar-la-suite.md</code>, <code>arrancar-funcionalidad.md</code>, <code>arreglar-un-bug.md</code>, <code>code-review.md</code>, <code>contrato-openapi.md</code>, <code>crear-endpoint.md</code>, <code>dependencias-y-config.md</code>, <code>depurar.md</code>, <code>entender-codigo-ajeno.md</code>, <code>entregar-a-produccion.md</code>, <code>incidentes.md</code>, <code>ingenieria-inversa.md</code>, <code>merge-request.md</code>, <code>migracion-de-base.md</code>, <code>observabilidad.md</code>, <code>pruebas-de-aceptacion.md</code>, <code>ramas-y-commits.md</code>, <code>refactor-y-migracion.md</code>, <code>refactor.md</code>, <code>rendimiento.md</code>, <code>seguridad-y-datos-sensibles.md</code>, <code>simular-api-desde-el-contrato.md</code>, <code>tdd-ciclo-y-evidencia.md</code>, <code>tdd-stack-back.md</code>, <code>tdd-stack-front.md</code>, <code>tests-unitarios.md</code>.</p></section>
-<section id="scripts"><h2>09 · Scripts determinísticos (55)</h2><p class="lead">Python, biblioteca estándar, salida en tres estados: 0 OK, 1 HALLAZGO, 2 SIN DATOS. Lo que cuentan no lo discute el modelo; lo que no corrió es SIN DATOS.</p><table><tr><th>Script</th><th>Qué hace</th></tr>
+<section id="scripts"><h2>09 · Scripts determinísticos (64)</h2><p class="lead">Python, biblioteca estándar, salida en tres estados: 0 OK, 1 HALLAZGO, 2 SIN DATOS. Lo que cuentan no lo discute el modelo; lo que no corrió es SIN DATOS.</p><table><tr><th>Script</th><th>Qué hace</th></tr>
 <tr><td><code>bin/activo-autorizado.py</code></td><td>GATE de SERVIDOR, en datos duros: si un servidor, un cluster o una URL esta autorizado, y hasta donde. SOLO LECTURA</td></tr>
 <tr><td><code>bin/adoptar-proyecto.py</code></td><td>Enchufa un proyecto que YA existe (una carpeta en el Escritorio, con o sin Claude Code) a este nucleo, en un comando</td></tr>
 <tr><td><code>bin/analizar-tareas.py</code></td><td>Analisis MECANICO del SET de Tareas de una Historia: lo que de analizar-tareas es CONTEO</td></tr>
@@ -461,6 +465,8 @@ VEREDICTO-FIN</pre>
 <tr><td><code>bin/armar-mision.py</code></td><td>Arma la MISION de un worker o de un verificador, siempre con la misma plantilla. SOLO LECTURA del Cerebro</td></tr>
 <tr><td><code>bin/arrancar-proyecto.py</code></td><td>Arranca un proyecto con el template en UN comando, con las respuestas que la skill arrancar-proyecto ya pregunto</td></tr>
 <tr><td><code>bin/atajos.py</code></td><td>Las marcas `atajo:` del codigo de un repo: que se simplifico a proposito, hasta donde aguanta y cuando</td></tr>
+<tr><td><code>bin/auditar-cluster.py</code></td><td>La configuracion de un cluster de Kubernetes que ya corre, leida de los exportes de kubectl que guardo una persona</td></tr>
+<tr><td><code>bin/auditar-cuenta-nube.py</code></td><td>La configuracion de seguridad de una cuenta de AWS, leida de los exportes de la CLI que guardo una persona,</td></tr>
 <tr><td><code>bin/auditar-diff.py</code></td><td>La parte MECANICA de auditar-codigo: secretos y datos personales en el diff, y elegibilidad</td></tr>
 <tr><td><code>bin/auditar-gitlab.py</code></td><td>GitLab como plataforma, en datos duros: un proyecto, un grupo, un runner, la instancia, o un texto antes de</td></tr>
 <tr><td><code>bin/auditar-historia.py</code></td><td>Auditoria MECANICA de una Historia de usuario: lo que de auditar-historia es CONTEO</td></tr>
@@ -469,6 +475,7 @@ VEREDICTO-FIN</pre>
 <tr><td><code>bin/auditar-tarea.py</code></td><td>Auditoria MECANICA de UNA Tarea: lo que se cuenta, lo cuenta este script</td></tr>
 <tr><td><code>bin/clasificar-migraciones.py</code></td><td>Por cada migracion de base nueva de un rango: EXPANDIR, CONTRAER o MIXTA. SOLO LECTURA</td></tr>
 <tr><td><code>bin/cobertura-e2e.py</code></td><td>Matriz Historia -&gt; Escenario -&gt; prueba de punta a punta: que Escenarios tienen prueba automatizada, cuales solo</td></tr>
+<tr><td><code>bin/cobertura-seguridad.py</code></td><td>Cobertura de seguridad de un modulo: el modelo de amenazas contra sus respuestas y la matriz de requisitos de</td></tr>
 <tr><td><code>bin/datos-cierre.py</code></td><td>Los DATOS DUROS del comentario de cierre de una Tarea, leidos del repositorio. SOLO LECTURA</td></tr>
 <tr><td><code>bin/derivar-a-tablero-local.py</code></td><td>Baja una ficha del Cerebro al TABLERO LOCAL, 1:1 contra su bloque &#x27;## Derivacion a backlog&#x27;. Sin MCP</td></tr>
 <tr><td><code>bin/derivar-arbol.py</code></td><td>Deriva, de forma DETERMINISTA, el arbol Epica -&gt; Feature -&gt; Historia de una ficha del Cerebro,</td></tr>
@@ -476,24 +483,30 @@ VEREDICTO-FIN</pre>
 <tr><td><code>bin/escanear-imagenes.py</code></td><td>Escaneo de una imagen de contenedor: el reporte JSON de Trivy o de Grype, normalizado al esquema comun de</td></tr>
 <tr><td><code>bin/escanear-seguridad.py</code></td><td>Escanear la seguridad de un repositorio de la aplicacion (back/ o front/), o el diff de una Tarea: analisis</td></tr>
 <tr><td><code>bin/esquema-base.py</code></td><td>Esquema REAL de una base de datos, a Markdown y Mermaid. SOLO LECTURA, nunca filas de datos</td></tr>
+<tr><td><code>bin/frescura-respaldos.py</code></td><td>Frescura de los respaldos y de su ultima prueba de restauracion, leidas de un listado. SOLO LECTURA</td></tr>
 <tr><td><code>bin/gate-despliegue.py</code></td><td>GATE de DESPLIEGUE, en datos duros: lo que hay que mostrar ANTES de promover una version a un ambiente. SOLO LECTURA</td></tr>
 <tr><td><code>bin/gate-operacion.py</code></td><td>GATE de SERVIDOR antes de un cambio N1 o N2, en datos duros: el alias, el nivel y el plan de cambio. SOLO LECTURA</td></tr>
 <tr><td><code>bin/gate-worktree.py</code></td><td>GATE de WORKTREE, en datos duros: lo que hay que mostrar ANTES de crear un worktree. SOLO LECTURA</td></tr>
 <tr><td><code>bin/generar-documentacion.py</code></td><td>Genera la documentacion de la APLICACION (no del esqueleto) a partir del Cerebro: la guia de uso para personas</td></tr>
 <tr><td><code>bin/generar-informe.py</code></td><td>Genera INFORME-ESQUELETO.html: el informe visual del esqueleto (que tiene, como fluye, que mide, que falta)</td></tr>
+<tr><td><code>bin/gitlab-como-codigo.py</code></td><td>La configuracion de GitLab como codigo: compara lo DECLARADO (un archivo versionado del proyecto) con lo que la</td></tr>
+<tr><td><code>bin/gitlab-tablero.py</code></td><td>GitLab Issues como tablero: traduce un export de issues al modelo del tablero (tipo, estado, padre, sprint), lo</td></tr>
 <tr><td><code>bin/instalar.py</code></td><td>Instalador del Cerebro: lo que hay que hacer UNA vez despues de clonar, y cada vez que se actualiza</td></tr>
 <tr><td><code>bin/instanciar.py</code></td><td>Instancia el TEMPLATE ESTRUCTURA IA para un proyecto concreto. Solo biblioteca estandar</td></tr>
 <tr><td><code>bin/inventariar-codigo.py</code></td><td>Inventario DETERMINISTA de una aplicacion existente, para absorberla al Cerebro. SOLO LECTURA</td></tr>
 <tr><td><code>bin/juntar-evidencia.py</code></td><td>Evidencia de un incidente de seguridad: copia sin modificar, con SHA-256 y manifiesto de custodia, FUERA del</td></tr>
+<tr><td><code>bin/leer-openscap.py</code></td><td>Lector del resultado de OpenSCAP (XCCDF o ARF) de un servidor del inventario, normalizado al esquema comun</td></tr>
 <tr><td><code>bin/lote.py</code></td><td>Modo lote (skill planificar-lote): la parte MECANICA, hecha siempre igual</td></tr>
 <tr><td><code>bin/mapa-modernizacion.py</code></td><td>Mapa de avance de una modernizacion (refactor o migracion) por slice, y la BARRERA del corte de trafico</td></tr>
 <tr><td><code>bin/medir-uso-skills.py</code></td><td>Mide que skills del ecosistema se USAN de verdad, leyendo las transcripciones locales de Claude Code. SOLO LECTURA</td></tr>
 <tr><td><code>bin/metricas-dora.py</code></td><td>Las cuatro metricas DORA de un repositorio, desde archivos locales. Es una MEDICION, no un control. SOLO LECTURA</td></tr>
+<tr><td><code>bin/parches-pendientes.py</code></td><td>Parches pendientes de los servidores del inventario, leidos de capturas del gestor de paquetes. SOLO LECTURA</td></tr>
 <tr><td><code>bin/paridad.py</code></td><td>Arnes de PARIDAD: graba lo que contesta la aplicacion VIEJA (el oraculo) y lo compara con lo que contesta la NUEVA</td></tr>
 <tr><td><code>bin/priorizar-vulnerabilidades.py</code></td><td>Priorizar los hallazgos de un informe normalizado: P1 a P4 con KEV, EPSS, la severidad y el activo. SOLO LECTURA</td></tr>
 <tr><td><code>bin/puerta-skills.py</code></td><td>Puerta de Skills: cada skill declara su seccion y cada seccion tiene una puerta, la unica con descripcion visible</td></tr>
 <tr><td><code>bin/radiografiar-codigo.py</code></td><td>Radiografia DETERMINISTA de una aplicacion existente: los HECHOS del codigo, con archivo:linea. SOLO LECTURA</td></tr>
 <tr><td><code>bin/registrar-sesion.py</code></td><td>Registra UNA sesion de trabajo con Claude Code como una linea de metricas en cerebro-digital/configuracion-ia/sesiones.jsonl</td></tr>
+<tr><td><code>bin/reglas-alerta.py</code></td><td>Reglas de alerta exportadas: si cubren lo minimo, con severidad, runbook y un for. SOLO LECTURA</td></tr>
 <tr><td><code>bin/relevar-config-ia.py</code></td><td>Releva la configuracion de IA que YA tiene un proyecto (Claude Code, Gemini, Cursor, Copilot, opencode)</td></tr>
 <tr><td><code>bin/resumir-plan.py</code></td><td>Resumen de un plan de Terraform u OpenTofu para la aprobacion: que crea, cambia, reemplaza y borra. SOLO LECTURA</td></tr>
 <tr><td><code>bin/salud-host.py</code></td><td>Salud de un servidor, leida del reporte fijo del colector. SOLO LECTURA</td></tr>
@@ -517,6 +530,8 @@ VEREDICTO-FIN</pre>
 <tr><td><code>probar-armar-mision.py</code></td><td><span class="badge ok">OK</span></td><td>28 de 28 casos</td></tr>
 <tr><td><code>probar-arrancar-proyecto.py</code></td><td><span class="badge ok">OK</span></td><td>26 de 26 casos</td></tr>
 <tr><td><code>probar-atajos.py</code></td><td><span class="badge ok">OK</span></td><td>27 de 27 casos</td></tr>
+<tr><td><code>probar-auditar-cluster.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 107 casos, 0 fallas</td></tr>
+<tr><td><code>probar-auditar-cuenta-nube.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 75 casos, 0 fallas</td></tr>
 <tr><td><code>probar-auditar-gitlab.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 104 casos, 0 fallas</td></tr>
 <tr><td><code>probar-auditar-historia.py</code></td><td><span class="badge ok">OK</span></td><td>57 de 57 casos</td></tr>
 <tr><td><code>probar-auditar-host.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 72 casos, 0 fallas</td></tr>
@@ -525,6 +540,7 @@ VEREDICTO-FIN</pre>
 <tr><td><code>probar-auditoria-cerebro.py</code></td><td><span class="badge ok">OK</span></td><td>9 de 9 casos</td></tr>
 <tr><td><code>probar-clasificar-migraciones.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 77 casos, 0 fallas</td></tr>
 <tr><td><code>probar-cobertura-e2e.py</code></td><td><span class="badge ok">OK</span></td><td>6 de 6 casos</td></tr>
+<tr><td><code>probar-cobertura-seguridad.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 99 casos, 0 fallas</td></tr>
 <tr><td><code>probar-derivar-a-tablero-local.py</code></td><td><span class="badge ok">OK</span></td><td>9 de 9 casos</td></tr>
 <tr><td><code>probar-derivar-arbol.py</code></td><td><span class="badge ok">OK</span></td><td>8 de 8 casos</td></tr>
 <tr><td><code>probar-doctor-comparar.py</code></td><td><span class="badge ok">OK</span></td><td>19 de 19 casos</td></tr>
@@ -533,23 +549,29 @@ VEREDICTO-FIN</pre>
 <tr><td><code>probar-escanear-imagenes.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 82 casos, 0 fallas</td></tr>
 <tr><td><code>probar-escanear-seguridad.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 86 casos, 0 fallas</td></tr>
 <tr><td><code>probar-esquema-base.py</code></td><td><span class="badge ok">OK</span></td><td>15 de 15 casos</td></tr>
+<tr><td><code>probar-frescura-respaldos.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 45 casos, 0 fallas</td></tr>
 <tr><td><code>probar-gate-despliegue.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 43 casos, 0 fallas</td></tr>
 <tr><td><code>probar-gate-operacion.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 60 casos, 0 fallas</td></tr>
 <tr><td><code>probar-generar-documentacion.py</code></td><td><span class="badge ok">OK</span></td><td>14 de 14 casos</td></tr>
 <tr><td><code>probar-generar-informe.py</code></td><td><span class="badge ok">OK</span></td><td>13 de 13 casos</td></tr>
+<tr><td><code>probar-gitlab-como-codigo.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 52 casos, 0 fallas</td></tr>
+<tr><td><code>probar-gitlab-tablero.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 84 casos, 0 fallas</td></tr>
 <tr><td><code>probar-hook.py</code></td><td><span class="badge ok">OK</span></td><td>10 de 10 casos</td></tr>
 <tr><td><code>probar-instalar.py</code></td><td><span class="badge ok">OK</span></td><td>9 de 9 casos</td></tr>
 <tr><td><code>probar-inventario-activos.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 53 casos, 0 fallas</td></tr>
 <tr><td><code>probar-juntar-evidencia.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 35 casos, 0 fallas</td></tr>
+<tr><td><code>probar-leer-openscap.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 54 casos, 0 fallas</td></tr>
 <tr><td><code>probar-lote.py</code></td><td><span class="badge ok">OK</span></td><td>119 de 119 casos</td></tr>
 <tr><td><code>probar-mapa-modernizacion.py</code></td><td><span class="badge ok">OK</span></td><td>23 de 23 casos</td></tr>
 <tr><td><code>probar-medir-uso-skills.py</code></td><td><span class="badge ok">OK</span></td><td>10 de 10 casos</td></tr>
 <tr><td><code>probar-metricas-dora.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 56 casos, 0 fallas</td></tr>
+<tr><td><code>probar-parches-pendientes.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 76 casos, 0 fallas</td></tr>
 <tr><td><code>probar-paridad.py</code></td><td><span class="badge ok">OK</span></td><td>23 de 23 casos</td></tr>
 <tr><td><code>probar-priorizar-vulnerabilidades.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 36 casos, 0 fallas</td></tr>
 <tr><td><code>probar-puerta-skills.py</code></td><td><span class="badge ok">OK</span></td><td>216 de 216 casos</td></tr>
 <tr><td><code>probar-radiografiar.py</code></td><td><span class="badge ok">OK</span></td><td>23 de 23 casos</td></tr>
 <tr><td><code>probar-registrar-sesion.py</code></td><td><span class="badge ok">OK</span></td><td>9 de 9 casos</td></tr>
+<tr><td><code>probar-reglas-alerta.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 50 casos, 0 fallas</td></tr>
 <tr><td><code>probar-reglas.py</code></td><td><span class="badge ">no corre acá</span></td><td>mide a un modelo con su CLI; se corre a mano</td></tr>
 <tr><td><code>probar-relevar-config-ia.py</code></td><td><span class="badge ok">OK</span></td><td>11 de 11 casos</td></tr>
 <tr><td><code>probar-resumir-plan.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 55 casos, 0 fallas</td></tr>
@@ -566,20 +588,20 @@ VEREDICTO-FIN</pre>
 <tr><td><code>probar-verificar-staged.py</code></td><td><span class="badge ok">OK</span></td><td>12 de 12 casos</td></tr>
 <tr><td><code>probar-vigencia-certificados.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 42 casos, 0 fallas</td></tr>
 <tr><td><code>probar-vista-arquitectura.py</code></td><td><span class="badge ok">OK</span></td><td>OK -- 57 casos, 0 fallas</td></tr>
-</table><p><b>55 suites en OK, 1102 casos.</b></p></section>
+</table><p><b>64 suites en OK, 1102 casos.</b></p></section>
 <section id="doctor"><h2>10 · El Doctor</h2><p class="lead"><code>doctor/doctor.py</code> revisa el repositorio en reposo (13 sondas) y, si hay código clonado en back/ o front/, el código (10 sondas). Es periódico y manual, nunca por Tarea; sus hallazgos se atienden uno por uno con <code>atender-hallazgos</code>. También existe <code>bin/verificar-skills.py</code> para la especificación de las skills y <code>bin/instalar.py</code> para el estado de un clone.</p>
 <table><tr><th>#</th><th>Sonda</th><th>Qué mira</th><th>Hoy</th></tr>
 <tr><td>1</td><td><b>Guardarraíles</b></td><td>Que el hook esté activo en este clone, guardado como ejecutable en git (100755: si no, Linux y macOS lo ignoran en silencio), y que tenga sus cuatro guardas; y que los `.sh` de `bin/` y `doctor/bin/` también sean ejecuta</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Los guardarrailes del repositorio estan activos.</span></td></tr>
 <tr><td>2</td><td><b>Espejos de skills</b></td><td>Que `.agents/skills/` y `.claude/skills/` sean idénticos a la fuente, archivo por archivo (`references/` incluidas)</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Los dos espejos coinciden con la fuente (39 skills).</span></td></tr>
 <tr><td>3</td><td><b>Conteos declarados</b></td><td>Que cuando un documento dice &quot;23 skills&quot; haya 23, **y que las nombre a todas**; los patrones son los de `bin/verificar-skills.py`, el mismo control que corren el hook y el CI</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Hay 39 skills en disco.</span></td></tr>
-<tr><td>4</td><td><b>Referencias a archivos</b></td><td>Rutas que las skills citan en su texto y que no existen</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">181 ruta(s) citadas en 49 skills. Todas resuelven. No se miraron 1 SKILL.md de skills vendorizadas (archify): son de terceros, declaradas en DEPENDENC</span></td></tr>
-<tr><td>5</td><td><b>Wikilinks</b></td><td>Enlaces `[[x]]` que no resuelven a ningún archivo</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">757 archivos .md escaneados (369 son copia byte identica de otro -los espejos- y se revisaron una sola vez); ningun wikilink roto.</span></td></tr>
+<tr><td>4</td><td><b>Referencias a archivos</b></td><td>Rutas que las skills citan en su texto y que no existen</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">192 ruta(s) citadas en 49 skills. Todas resuelven. No se miraron 1 SKILL.md de skills vendorizadas (archify): son de terceros, declaradas en DEPENDENC</span></td></tr>
+<tr><td>5</td><td><b>Wikilinks</b></td><td>Enlaces `[[x]]` que no resuelven a ningún archivo</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">760 archivos .md escaneados (369 son copia byte identica de otro -los espejos- y se revisaron una sola vez); ningun wikilink roto.</span></td></tr>
 <tr><td>6</td><td><b>Estructura</b></td><td>Qué existe hoy del árbol prometido en los README</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">6 carpeta(s) del arbol prometido. Sin codigo clonado todavia: back/, front/ — por eso las sondas de codigo no miden sobre esa(s) carpeta(s).</span></td></tr>
 <tr><td>7</td><td><b>Asimetría back/front</b></td><td>Qué skill **existe** de un lado y no del otro</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Simetricos, salvo 1 asimetria(s) declarada(s).</span></td></tr>
 <tr><td>8</td><td><b>Gemelas back vs. front</b></td><td>De las que existen en los dos, si **divergieron en estructura** — una perdió una sección que la otra tiene</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">5 skill(s) viven en los dos repositorios. Todas tienen las mismas secciones.</span></td></tr>
 <tr><td>9</td><td><b>Andamiaje obsoleto</b></td><td>`.gitkeep` en carpetas que ya tienen contenido</td><td><span class="badge bad">HALLAZGO</span><br><span style="color:var(--muted);font-size:12px">1 archivo(s) .gitkeep; 1 ya no hace(n) falta.</span></td></tr>
-<tr><td>10</td><td><b>Costo de contexto</b></td><td>Tokens por skill, en dos cifras (ver abajo)</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">39 skills · ~19994 tokens pesan SIEMPRE (las descripciones y AGENTS.md) · ~128431 tokens si se cargaran todas enteras, que no pasa.</span></td></tr>
-<tr><td>11</td><td><b>Deuda declarada</b></td><td>Marcas de pendiente, y qué archivos con pendientes nadie toca hace meses</td><td><span class="badge bad">HALLAZGO</span><br><span style="color:var(--muted);font-size:12px">440 marca(s) de pendiente en la documentacion (417 archivo(s) son copia byte identica de otro -los espejos de skills- y se contaron una sola vez). No </span></td></tr>
+<tr><td>10</td><td><b>Costo de contexto</b></td><td>Tokens por skill, en dos cifras (ver abajo)</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">39 skills · ~19994 tokens pesan SIEMPRE (las descripciones y AGENTS.md) · ~129213 tokens si se cargaran todas enteras, que no pasa.</span></td></tr>
+<tr><td>11</td><td><b>Deuda declarada</b></td><td>Marcas de pendiente, y qué archivos con pendientes nadie toca hace meses</td><td><span class="badge bad">HALLAZGO</span><br><span style="color:var(--muted);font-size:12px">450 marca(s) de pendiente en la documentacion (417 archivo(s) son copia byte identica de otro -los espejos de skills- y se contaron una sola vez). No </span></td></tr>
 <tr><td>12</td><td><b>Cómo venimos</b></td><td>Si los hallazgos **subieron o bajaron** respecto de la corrida anterior. Sale del histórico, y no corre con `--solo`</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">Contra la corrida del 01-12-2026. 0 mejoraron · 0 empeoraron · 12 sin cambios.</span></td></tr>
 <tr><td>13</td><td><b>Autocontrol del informe</b></td><td>El Doctor revisándose a sí mismo (ver abajo)</td><td><span class="badge ok">OK</span><br><span style="color:var(--muted);font-size:12px">39 chequeos de coherencia sobre las otras sondas. todos pasan.</span></td></tr>
 <tr><td>14</td><td><b>Repos conectados</b></td><td>Qué repositorios están clonados hoy, con qué stack y qué slices. Corre **siempre**: es la que explica a las otras ocho</td><td><span class="badge ">SIN DATOS</span><br><span style="color:var(--muted);font-size:12px">0 de 2 carpeta(s) con codigo. Mientras falte codigo, estas nueve sondas quedan dormidas: limites del diseno, contrato declarado vs implementado, la co</span></td></tr>
@@ -673,4 +695,4 @@ for t in bin/probar-*.py; do python -B "$t"; done</pre>
 </table></section>
 <section id="regenerar"><h2>14 · Cómo se regenera este informe</h2><pre>python -B bin/generar-informe.py              # corre pruebas y Doctor; tarda unos minutos
 python -B bin/generar-informe.py --rapido     # sin correr nada: estructura y catálogo</pre><p>Las skills, los scripts, las sondas, las propuestas y las decisiones se leen de sus archivos; la bitácora y los pendientes se editan en el propio script, en un solo lugar. Los diagramas son SVG embebido: el informe no depende de nada externo y se abre en cualquier navegador o se imprime.</p></section>
-</main></div><footer>TEMPLATE ESTRUCTURA IA · informe generado el 2026-12-01 21:11 · bin/generar-informe.py · sin dependencias externas</footer></body></html>
+</main></div><footer>TEMPLATE ESTRUCTURA IA · informe generado el 2026-12-01 21:37 · bin/generar-informe.py · sin dependencias externas</footer></body></html>

@@ -6,7 +6,7 @@ modulo: modulo-ejemplo
 title: "06 - Seguridad (modulo-ejemplo)"
 description: Índice del pilar de seguridad — la política del módulo, el registro de vulnerabilidades y los modelos de amenazas.
 tags: [seguridad, indice, modulo-ejemplo]
-last_updated: 2026-11-14
+last_updated: 2026-12-01
 author: "equipo"
 ---
 
@@ -23,6 +23,7 @@ con el «sí» de una persona.
 |---|---|---|
 | [[politica]] | El alcance, la línea base por sistema operativo, los punteros a los plazos y a quién acepta excepciones, los contactos por rol, cada cuánto se audita y el registro de auditorías | — |
 | [[vulnerabilidades]] | El registro de vulnerabilidades: cada CVE por activo, con su prioridad, su plazo, su tarjeta y su excepción si la hay | `V-nnn` |
+| [[matriz-asvs]] | La matriz de requisitos de ASVS del nivel que fija `DEC-009`: verificado, no aplica o pendiente, con su evidencia (la cuenta `bin/cobertura-seguridad.py`) | — |
 | `amenazas/` | Los modelos de amenazas validados, uno por flujo | — |
 
 **Lo que no está acá, y dónde está:**
@@ -42,4 +43,4 @@ con el «sí» de una persona.
   «resultado del perfil X, fecha Y».
 - Cada cambio queda firmado en [[log]].
 
-_Últ. modif.: 2026-11-14 — @equipo — plantilla heredada del template (M-050)_
+_Últ. modif.: 2026-12-01 — @equipo — plantilla heredada del template (M-050); matriz de ASVS y OpenSCAP (M-057)_

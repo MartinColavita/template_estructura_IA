@@ -82,6 +82,10 @@ Cómo se escribe código seguro, que estas guías no repiten:
 - `bin/priorizar-vulnerabilidades.py` — la prioridad P1 a P4 de cada hallazgo, con KEV y EPSS desde archivos y la exposición del activo en el inventario.
 - `bin/auditar-host.py` — la seguridad de un servidor del inventario, en sólo lectura: ssh-audit desde afuera y el reporte de Lynis que trae una persona.
 - `bin/escanear-imagenes.py` — el reporte de Trivy o Grype de una imagen, con la antigüedad de la base y si el sistema base tiene soporte.
+- `bin/leer-openscap.py` — el resultado de OpenSCAP de un servidor del inventario, contra la línea base, en sólo lectura.
+- `bin/cobertura-seguridad.py` — qué amenaza del modelo quedó sin cubrir y qué requisito de la matriz de ASVS del nivel de `DEC-009` sigue pendiente.
+- `bin/auditar-cluster.py` — la configuración de un cluster de Kubernetes del inventario, leída de los exportes de sólo lectura que corre una persona.
+- `bin/auditar-cuenta-nube.py` — la seguridad de una cuenta de AWS del inventario, leída de los exportes de la CLI que guardó una persona.
 - `bin/juntar-evidencia.py` — copia sin modificar la evidencia de un incidente a una carpeta fuera del repositorio, con hash y manifiesto de custodia.
 - `bin/seguridad/` — el esquema común de hallazgos y el normalizador que comparten los scripts de seguridad.
 - `bin/activo-autorizado.py` — si un servidor, un cluster o una URL figura en el inventario autorizado, y hasta qué nivel.

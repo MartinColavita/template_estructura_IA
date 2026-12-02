@@ -59,6 +59,8 @@ arma **el cambio exacto** para que lo aplique una persona. Después vuelve a med
 | «auditá el runner», «¿está bien el `config.toml`?», «registrá un runner» | Lectura de una copia local de `config.toml` y el plan de cambio | [runners-e-instancia.md](references/runners-e-instancia.md) | `bin/auditar-gitlab.py runner` | GATE de SERVIDOR para el host; registrar o reconfigurar, nunca la IA |
 | «¿hay que actualizar el GitLab?», «¿está al día la instancia?», «revisá los ajustes de la instancia» | Versión, ventana, camino de actualización y ajustes | [runners-e-instancia.md](references/runners-e-instancia.md) | `bin/auditar-gitlab.py instancia` | Actualizar y restaurar los ejecuta una persona |
 | «¿cómo desplegamos al servidor desde GitLab?», «conectá GitLab con el servidor» | El camino y su barrera | [llegar-al-servidor.md](references/llegar-al-servidor.md) | `bin/activo-autorizado.py` | GATE de SERVIDOR; el despliegue, [[despliegue-continuo]] |
+| «¿la configuración de GitLab es la que decidimos?», «¿hay deriva?», «compará lo declarado con lo real» | Lo declarado (`arquitectura/gitlab-config.md`) contra un export de la real; la deriva va como CAMBIO exacto | [proyecto-y-grupo.md](references/proyecto-y-grupo.md) | `bin/gitlab-como-codigo.py` | Leer un export; la protección la cambia una persona (N3) |
+| «nuestro tablero es GitLab», «auditá los issues», «bajá los issues al tablero local» | Traducir el export de issues con la ficha `arquitectura/gitlab-tablero.md` | — (el método del tablero: puerta `tickets`) | `bin/gitlab-tablero.py` | GATE de TABLERO; escribir en GitLab, GATE de GITLAB (G4) |
 | «revisá esta descripción antes de subirla», «¿puedo comentar esto en GitLab?» | El texto que se va a escribir en GitLab | [proyecto-y-grupo.md](references/proyecto-y-grupo.md) | `bin/auditar-gitlab.py texto` | Escribir: un «sí» por escritura (G4) |
 
 **Desempate.** Si el pedido nombra el YAML, es de [[despliegue-continuo]]; si nombra un host, primero el inventario.
@@ -105,6 +107,7 @@ GATE de GITLAB, y los de SERVIDOR y DESPLIEGUE) y valen aunque no se cargue esta
    | `grupo` | `python -I bin/auditar-gitlab.py grupo --instancia <instancia> --ruta <grupo>` |
    | `runner` | `python -I bin/auditar-gitlab.py runner --config borrador/gitlab/<fecha>/config.toml` (la copia nueva, con el token tapado) |
    | `instancia` | `python -I bin/auditar-gitlab.py instancia --instancia <instancia> --versiones borrador/gitlab/versiones-<fecha>.json` (lo corre una persona: pide un token de administrador) |
+   | `como-codigo` | `python -I bin/gitlab-como-codigo.py --export borrador/gitlab/<fecha>/` (el chequeo de deriva pasa a OK) |
 
    Lo aplica una persona en GitLab; después el script se vuelve a correr: **quien cambia no certifica**. Si la
    configuración es código (`DEC-010`), el cambio va como Merge Request por [[desarrollo]].
@@ -136,5 +139,6 @@ confirma o lo descarta el verificador, con su motivo.
 |---|---|
 | La salida del script, los cambios exactos en curso, la lista de versiones vigentes | `borrador/gitlab/<fecha>/` (nunca se versiona) |
 | La ficha «GitLab del proyecto» (destino, plan, runners por alias, identidades, última auditoría) y `DEC-010` | El Cerebro, **sólo por `cerebro-curator`**, con el «sí» de la persona |
+| Lo que la configuración de GitLab debería tener (`gitlab-config.md`) y el mapeo de GitLab como tablero (`gitlab-tablero.md`) | El Cerebro, **sólo por `cerebro-curator`**, con el «sí» de la persona |
 | Los moldes de descripción de Merge Request y de CODEOWNERS ([assets/](assets/merge-request-default.md)), el pipeline | El repositorio de código, por [[desarrollo]] |
 | La configuración de GitLab misma | GitLab: la cambia una persona |

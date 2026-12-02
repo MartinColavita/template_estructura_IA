@@ -43,7 +43,8 @@ pida no se abre: se pregunta para qué es. La tabla final vive en [[red]].
 - **Kubernetes**: los Pods no están aislados hasta que una NetworkPolicy los elige. Por espacio de nombres va una
   política que niega todo por defecto (entrada y salida) y una por cada flujo permitido; si se cierra la salida, se
   permite el DNS del cluster (53, UDP y TCP) o deja de resolver. **Sin un plugin de red que las aplique, las
-  NetworkPolicy no hacen nada**: eso es `SIN DATOS` hasta que `DEC-007` diga cuál es.
+  NetworkPolicy no hacen nada**: eso es `SIN DATOS` hasta que `DEC-007` diga cuál es. En un cluster que ya corre lo cuenta
+  `bin/auditar-cluster.py` (`K8S-NETPOL`, que acepta la salida abierta sólo al DNS), y sin plugin a la vista da `SIN DATOS`.
 
 ## Exposición mínima
 

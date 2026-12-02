@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# Un push nuevo a la misma rama cancela la corrida anterior.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # Con `shell: bash` GitHub corre `bash --noprofile --norc -eo pipefail`; sin declararlo es `bash -e`, sin pipefail,
 # y un Doctor que explota antes del `| tee` dejaria el paso en verde (docs.github.com, workflow-syntax, defaults.run.shell).
 defaults:
@@ -21,6 +26,7 @@ defaults:
 jobs:
   espejos:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -41,6 +47,7 @@ jobs:
 
   pruebas:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     # identidad de git para las pruebas que commitean en carpetas temporales, sin tocar la configuracion global
     env:
       GIT_AUTHOR_NAME: ci
@@ -68,6 +75,7 @@ jobs:
 
   doctor:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
