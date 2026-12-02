@@ -144,6 +144,13 @@ def main():
     caso('registrar agrega la fila con fecha y porcentaje', '| 2026-12-02 |' in txt and '1/2' in txt, txt[-400:])
     caso('salida ASCII del resumen', all(ord(c) < 128 for c in m.resumen(res)))
 
+    # Una opcion desconocida o --help nunca lanza una medicion (gasta cuota).
+    import subprocess
+    for args, esperado in ((['--bogus'], 2), (['--help'], 0), (['--seco', '-x'], 2), (['--caso'], 2), (['--turnos'], 2),
+                           (['--turnos', 'x'], 2), (['--caso', '--seco'], 2)):
+        r = subprocess.run([sys.executable, '-I', '-B', SCRIPT] + args, capture_output=True, text=True, timeout=30)
+        caso('%s: sale %d sin medir' % (' '.join(args), esperado), r.returncode == esperado and 'Uso:' in r.stdout, r.stdout[-200:])
+
     ok = all(CASOS)
     print('OK' if ok else 'FALLA')
     return 0 if ok else 1

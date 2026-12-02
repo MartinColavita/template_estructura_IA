@@ -58,7 +58,7 @@ interrumpir a alguien.
 └─ infra/         client/, repository/, config/: las implementaciones
 ```
 
-Estructura completa: [[decisiones#DEC-002]].
+Estructura completa: [[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]].
 
 **Ningún módulo importa la `api` ni la `infra` de otro.** Si necesita otro módulo, lo llama
 sólo por su `application`. Es la regla que sostiene todo lo demás: mientras se respete, se

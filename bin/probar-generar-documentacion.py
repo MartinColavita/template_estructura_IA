@@ -79,6 +79,12 @@ def armar(raiz):
 
 def main():
     print('== generar-documentacion')
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('gendoc', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'generar-documentacion.py'))
+    gd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gd)
+    caso('wikilink con alias: muestra el alias (M-060)', gd.md_inline('[[cerebro-digital/fuentes|fuentes]]') == '<i>fuentes</i>'
+         and gd.md_inline('[[decisiones#DEC-002 - X|DEC-002]]') == '<i>DEC-002</i>' and gd.md_inline('[[decisiones#DEC-001]]') == '<i>decisiones</i>')
     tmp = tempfile.mkdtemp(prefix='probar-doc-')
     app = armar(tmp)
     rc, out = correr('--tipo', 'manual', '--raiz', tmp, '--modulo', 'm', '--salida', os.path.join(tmp, 'out', 'guia.html'))

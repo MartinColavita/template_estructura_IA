@@ -228,6 +228,25 @@ def _valores(args, bandera):
 
 
 def main(args):
+    # Una opcion desconocida (o --help) nunca arranca una medicion: gasta cuota.
+    conocidas, valor = {'--seco', '--registrar'}, {'--caso', '--turnos'}
+    i = 0
+    while i < len(args):
+        if args[i] in valor:
+            v = args[i + 1] if i + 1 < len(args) else ''
+            if not v or v.startswith('-') or (args[i] == '--turnos' and not v.isdigit()):
+                print('Uso: python -I bin/medir-invocacion.py [--seco] [--registrar] [--caso <seccion>]... [--turnos N]')
+                print('SIN DATOS -- %s sin valor valido (no se lanzo ninguna medicion)' % args[i])
+                return 2
+            i += 2
+            continue
+        if args[i] not in conocidas:
+            print('Uso: python -I bin/medir-invocacion.py [--seco] [--registrar] [--caso <seccion>]... [--turnos N]')
+            if args[i] not in ('-h', '--help'):
+                print('SIN DATOS -- opcion desconocida: %s (no se lanzo ninguna medicion)' % _ascii(args[i]))
+                return 2
+            return 0
+        i += 1
     ruta = os.path.join(RAIZ, CASOS)
     if not os.path.isfile(ruta):
         print('SIN DATOS -- no existe %s' % CASOS)

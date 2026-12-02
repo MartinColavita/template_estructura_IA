@@ -88,4 +88,4 @@ Saliendo directo a `dev.azure.com` (nube), la lectura de work items (`get_work_i
 
 ## Volver al índice
 
-[[00-index]]
+[[cerebro-digital/configuracion-ia/integracion-azure-mcp/00-index|00-index]]

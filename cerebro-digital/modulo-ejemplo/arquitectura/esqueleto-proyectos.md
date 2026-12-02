@@ -15,7 +15,7 @@ author: "equipo"
 > Plantilla. Es el documento que reciben, **por ruta absoluta**, los workers que programan: de acá
 > salen las convenciones que el verificador chequea una por una (C1 a C8 de
 > `configuracion-ia/orquestador-desarrollo.md`). Lo que esté `⚠` el verificador lo reporta
-> `SIN DATOS`, nunca OK. Se completa con [[decisiones#DEC-003]].
+> `SIN DATOS`, nunca OK. Se completa con [[decisiones#DEC-003 — Stack técnico del back, del front y del despliegue|DEC-003]].
 
 ## 1. Contexto y objetivos técnicos
 
@@ -30,7 +30,7 @@ tareas que corren en paralelo>. Contra esto se juzga la dimensión 4 de la revis
 
 | Repositorio | Carpeta donde se clona | Qué contiene | Estado |
 |---|---|---|---|
-| `<repo-back>` | `back/<repo-back>` | El back: módulos de dominio ([[decisiones#DEC-002]]) | ⚠ nombre a definir |
+| `<repo-back>` | `back/<repo-back>` | El back: módulos de dominio ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]) | ⚠ nombre a definir |
 | `<repo-front-1>` | `front/<repo-front-1>` | Una aplicación de front | ⚠ nombre a definir |
 | `<repo-infra>` | fuera de este repositorio | Configuración de despliegue | ⚠ a definir si existe |
 
@@ -50,7 +50,7 @@ de lint/test/build.>
 
 ### Estructura del back (módulos y capas)
 
-La estructura es la de [[decisiones#DEC-002]]: un paquete/carpeta por módulo de dominio con
+La estructura es la de [[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]: un paquete/carpeta por módulo de dominio con
 `api/`, `application/`, `domain/`, `exceptions/` e `infra/`, más `shared/`. Al materializarla:
 
 ```
@@ -121,4 +121,4 @@ pipeline (build, tests, cobertura, análisis estático, SAST, contrato, dependen
 
 ## Dudas y Preguntas
 
-- ⚠ Ver [[decisiones#DEC-003]] y `pendientes.md`.
+- ⚠ Ver [[decisiones#DEC-003 — Stack técnico del back, del front y del despliegue|DEC-003]] y `pendientes.md`.

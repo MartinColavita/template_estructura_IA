@@ -25,6 +25,6 @@ Casos resueltos **de pobre a profesional**: el "antes" (lo que llega mal escrito
 
 ## Ejemplos poblados en el historial
 
-Además de estos, el `historial/` acumula **registros `gold`** (los tickets que se marcan como modelo) que la IA imita — ver [[INDICE]]. Son la mejor referencia de estilo por tipo/módulo.
+Además de estos, el `historial/` acumula **registros `gold`** (los tickets que se marcan como modelo) que la IA imita — ver [[tablero/historial/INDICE|INDICE]]. Son la mejor referencia de estilo por tipo/módulo.
 
 > Para el flujo del **pipeline** (bajar una ficha del Cerebro Digital a un árbol de tickets con histórico), ver [[pipeline-doc-a-tickets]].

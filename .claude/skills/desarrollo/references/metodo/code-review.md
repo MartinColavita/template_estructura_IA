@@ -42,7 +42,7 @@ cosas obvias y ninguna profunda.
 
 Éstos no están en ninguna guía genérica — salen de cómo está armado este proyecto:
 
-Fuente: [[decisiones#DEC-002]] y `arquitectura/esqueleto-proyectos.md` del Cerebro.
+Fuente: [[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]] y `arquitectura/esqueleto-proyectos.md` del Cerebro.
 
 - **Ninguna clase importa la `api` ni la `infra` de otro módulo.** Si necesita otro módulo,
   lo llama sólo por su `application` (sus casos de uso); puede importar los tipos que esos
@@ -53,7 +53,7 @@ Fuente: [[decisiones#DEC-002]] y `arquitectura/esqueleto-proyectos.md` del Cereb
 - **Dentro del módulo, las dependencias van hacia el núcleo:** `api → application, domain` ·
   `application → domain` · `infra → application, domain` · `domain → (nada)`. Nadie depende
   de `api` ni de `infra`. `domain` sin framework, sin HTTP ni acceso a datos (qué mapeo de
-  persistencia admite la entidad lo fija [[decisiones#DEC-002]]).
+  persistencia admite la entidad lo fija [[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]).
 - **La lógica va en un caso de uso** (en `application`, uno por unidad), que recibe un
   **Command**, nunca un DTO de `api`. No hay «servicios» genéricos que junten varios casos de
   uso. La entidad persistida **es** el modelo de dominio: un mapper entre ella y otro modelo

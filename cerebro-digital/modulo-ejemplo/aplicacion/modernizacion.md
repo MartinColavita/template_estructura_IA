@@ -13,7 +13,7 @@ author: "equipo"
 # Modernización de la aplicación existente
 
 Sólo existe si el proyecto arrancó de una aplicación que ya funciona y `DEC-004` está confirmada
-([[decisiones#DEC-004]]). La escribe `cerebro-curator` con el "sí" de una persona; la leen
+([[decisiones#DEC-004 — Refactor o migración de la aplicación existente (si la hay)|DEC-004]]). La escribe `cerebro-curator` con el "sí" de una persona; la leen
 `bin/mapa-modernizacion.py ver` (avance) y `bin/mapa-modernizacion.py corte` (la barrera del corte).
 
 **Estados, en orden:** `pendiente` → `contrato` → `red` → `construido` → `paridad` → `cortado` → `apagado`

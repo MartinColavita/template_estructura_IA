@@ -15,7 +15,7 @@ author: "equipo"
 ## 📖 ¿De qué trata el proyecto? (Resumen de negocio)
 
 <completar: dos o tres oraciones en criollo. Qué hace el producto {{PRODUCTO}}, para quién y qué
-problema resuelve. El detalle va en [[contexto]].>
+problema resuelve. El detalle va en [[cerebro-digital/contexto|contexto]].>
 
 ---
 
@@ -48,7 +48,7 @@ Va inmediatamente después del contenido de esa regla/decisión puntual (no al f
 - **Reglas de negocio:** `RN-<MODULO>-nnn` (prefijo de 3-4 letras del módulo, p. ej. `RN-MOD-001`); nunca `RN-nnn` suelto, para que dos módulos no colisionen en el mismo número.
 - **Decisiones:** `DEC-nnn`, consecutivas en `arquitectura/decisiones.md` del módulo.
 - **Pendientes:** `P-nnn`, consecutivas en `pendientes.md` del módulo. Una ficha nunca repite el enunciado de una pregunta abierta: linkea `[[pendientes#P-nnn]]`.
-- **Fuentes:** `[DOC-nn]`, consecutivas en [[fuentes]].
+- **Fuentes:** `[DOC-nn]`, consecutivas en [[cerebro-digital/fuentes|fuentes]].
 - **Aprendizajes de la aplicación:** `AP-nnn`, consecutivos en `aplicacion/aprendizajes.md` del módulo; cada uno con su fuente y con lo que cambió.
 - **Deuda técnica:** `DT-nnn`, consecutivos en `aplicacion/deuda.md` del módulo; cada una con cuándo se paga.
 - **Runbooks:** `RB-nnn`, uno por archivo en `operacion/runbooks/` del módulo.

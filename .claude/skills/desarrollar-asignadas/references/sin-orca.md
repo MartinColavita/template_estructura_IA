@@ -330,7 +330,7 @@ todas.
 - **Ningún worktree sobre este repositorio**, y el núcleo no se escribe desde un worker.
 - **Nunca se inventa:** ni regla, ni `#ID`, ni estado, ni dependencia, ni repo destino.
 - **Sin PHI** en código, fixtures, commits, comentarios ni misiones.
-- Este repositorio no recibe código de la aplicación ([[decisiones#DEC-001]]).
+- Este repositorio no recibe código de la aplicación ([[decisiones#DEC-001 — El código de la aplicación no vive en este repositorio|DEC-001]]).
 
 ## Decisiones abiertas ⚠ — hasta cerrarlas, se resuelven como dice «Mientras tanto»
 

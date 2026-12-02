@@ -17,7 +17,7 @@ author: "equipo"
 > cargadas, lo que dependa de ella es `SIN DATOS`. **Sin direcciones ni nombres reales**: alias (los de [[inventario]]
 > y [[ambientes]]) y `<rango>`; los rangos de verdad viven en el código, por variable. La completa una persona, o
 > `cerebro-curator` con su «sí»; cada cambio, con su firma en [[log]]. La política (zonas, acceso administrativo,
-> TLS, DNS, salida) la fija [[decisiones#DEC-007]]; lo que esté `⚠` ahí, acá también. Cómo se diseña: la skill
+> TLS, DNS, salida) la fija [[decisiones#DEC-007 — Infraestructura, ambientes y entrega|DEC-007]]; lo que esté `⚠` ahí, acá también. Cómo se diseña: la skill
 > `arquitectura-e-infraestructura`; cómo se diagnostica lo que ya corre: la skill `operacion-de-servidores`; la
 > portada: [[networking/index]].
 

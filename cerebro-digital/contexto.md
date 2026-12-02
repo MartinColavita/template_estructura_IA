@@ -61,9 +61,9 @@ El sistema cubre el ciclo de vida completo de <la entidad central del negocio>:
 
 El proyecto utiliza **OKF (Open Knowledge Format)**: conocimiento representado como archivos
 markdown con frontmatter YAML. Este bundle en `cerebro-digital/` es la fuente única de verdad del
-dominio. Catálogo de `tipo`/`estado`, códigos y footer de trazabilidad: [[index]].
+dominio. Catálogo de `tipo`/`estado`, códigos y footer de trazabilidad: [[cerebro-digital/index|index]].
 
 ## Referencias
 
-- Documentos de origen: ver [[fuentes]].
+- Documentos de origen: ver [[cerebro-digital/fuentes|fuentes]].
 - Preguntas abiertas: ver `modulo-ejemplo/pendientes.md`.

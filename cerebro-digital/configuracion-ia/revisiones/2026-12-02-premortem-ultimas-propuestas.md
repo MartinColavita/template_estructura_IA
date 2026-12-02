@@ -5,8 +5,8 @@ estado: F-Draft
 modulo: general
 title: "Premortem: exportar GitLab, prueba de invocación real y enlaces de Obsidian"
 description: Escrito antes de construir en paralelo M-073, M-056 y M-060, las últimas propuestas abiertas, aprobadas por el dueño el 2026-12-02.
-tags: [revisiones, premortem, M-056, M-060, M-073]
-mejoras: [M-056, M-060, M-073]
+tags: [revisiones, premortem, M-056, M-060, M-073, M-076]
+mejoras: [M-056, M-060, M-073, M-076]
 last_updated: 2026-12-02
 author: "equipo"
 ---
@@ -15,7 +15,7 @@ author: "equipo"
 
 ## Qué se va a hacer
 
-- **Lote:** M-056, M-060, M-073.
+- **Lote:** M-056, M-060, M-073 y M-076 (sumada el 2026-12-02: salió de la medición de M-056).
 - **Objetivo, en una frase:** que la configuración de GitLab se exporte sin valores para medirla como código, que se
   pruebe qué skill invoca de verdad el modelo ante un pedido por función, y que los enlaces del Cerebro resuelvan en
   Obsidian.
@@ -35,6 +35,7 @@ author: "equipo"
 | 5 | La prueba de invocación da **OK sin datos** cuando el evento de la herramienta Skill no aparece (formato no documentado) | Alta | Alto | Cero eventos de Skill en la salida y veredicto OK |
 | 6 | Los enlaces de Obsidian se «arreglan» **sin probar** en Obsidian, o se cambian muchos archivos por algo que ya resolvía | Media | Medio | Un cambio masivo sin la salida del comando de Obsidian |
 | 7 | Tres agentes en el mismo árbol se **pisan** un archivo | Baja | Medio | `git diff` con cambios que nadie reporta |
+| 8 | M-076: reforzar la descripción de `desarrollo` **le roba pedidos** a otra puerta (seguridad, despliegue) o pasa el tope de la descripción | Media | Medio | El control de la Puerta (`--probar-modelo`) baja en otra sección |
 
 ## Qué se cambia en el diseño por cada causa
 
@@ -47,6 +48,7 @@ author: "equipo"
 | 5 | Sin evento de Skill en la salida, el veredicto es SIN DATOS, nunca OK | — |
 | 6 | Primero se mide con Obsidian (o se declara SIN DATOS); se cambia sólo lo que no resuelve | — |
 | 7 | Archivos repartidos por misión; el coordinador mira `git diff --stat` antes de integrar | — |
+| 8 | Se vuelve a medir `desarrollo` con `medir-invocacion.py` y además la sección vecina más expuesta; frase de bug concreta, no genérica | — |
 
 ## Cómo se va a medir
 

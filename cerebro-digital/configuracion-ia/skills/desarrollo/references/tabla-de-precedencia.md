@@ -8,7 +8,7 @@ siempre chocan:
 
 | Tema | El estándar externo dice | Nosotros decimos | Gana |
 |---|---|---|---|
-| Estructura de paquetes del back | <completar> | **Paquete por módulo de dominio** con 4 capas + `exceptions/` + `shared/` ([[decisiones#DEC-002]]); entre módulos sólo por la `application` del otro | **NOSOTROS** (salvo que el equipo cambie DEC-002) |
+| Estructura de paquetes del back | <completar> | **Paquete por módulo de dominio** con 4 capas + `exceptions/` + `shared/` ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]); entre módulos sólo por la `application` del otro | **NOSOTROS** (salvo que el equipo cambie DEC-002) |
 | Framework y estructura del front | <completar> | Lo que fije `DEC-003` | ⚠ a decidir |
 | Test primero | <completar> | Lo mismo, **más evidencia**: el test tiene que haber fallado **en su aserción**, y lo verifica un agente distinto del que escribió el código | **LOS DOS** (el nuestro es más exigente) |
 | Publicar en el repositorio del estándar | <completar> | Nada sale sin un "sí" explícito (G4) | **NOSOTROS** |

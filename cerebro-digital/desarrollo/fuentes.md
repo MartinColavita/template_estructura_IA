@@ -146,7 +146,7 @@ ejemplo, y su definición más floja de "test en rojo".
 1. **Tests:** la fuente pide «un test chico si hay lógica no trivial». Acá sigue el rojo por ítem,
    con evidencia y verificado por otro agente.
 2. **Abstracciones:** la fuente marca como sobrante una interfaz con una sola implementación. Acá las
-   interfaces que manda `C1` ([[decisiones#DEC-002]]) son estructura, no sobrante.
+   interfaces que manda `C1` ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]) son estructura, no sobrante.
 3. **Comentarios:** la fuente pide comentar sólo el porqué. Acá sigue el resumen de cada clase con la
    regla `[RN-…]` que implementa (`C4`), que es trazabilidad.
 4. **Niveles** (`lite`, `full`, `ultra`): no se tomaron. El alcance lo fija la Tarea (G1); discutir el

@@ -67,7 +67,7 @@ cada verde se para en el **primer escalón que alcanza**:
 
 Lo que la escalera no cruza:
 
-- **La estructura no es abstracción de más:** las interfaces de `C1` ([[decisiones#DEC-002]]) aunque
+- **La estructura no es abstracción de más:** las interfaces de `C1` ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]) aunque
   tengan una sola implementación, las capas y `exceptions/`, el resumen de clase de `C4`; en el front,
   lo que fije `arquitectura/frontend/`.
 - **Nunca se recorta** la validación en los bordes de confianza, el manejo de errores que evita perder

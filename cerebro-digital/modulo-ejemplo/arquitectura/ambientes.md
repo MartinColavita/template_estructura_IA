@@ -17,7 +17,7 @@ author: "equipo"
 > `python -I bin/gate-despliegue.py --ambiente <nombre> --version <versión>`.
 > Nace con **una fila de molde**: mientras no haya una fila cargada, el gate da `SIN DATOS` y no se prepara
 > nada. La completa una persona; cada fila que se suma o cambia es una decisión, con su firma en [[log]].
-> Qué plataforma se usa y dónde vive la aprobación de producción lo fija [[decisiones#DEC-007]].
+> Qué plataforma se usa y dónde vive la aprobación de producción lo fija [[decisiones#DEC-007 — Infraestructura, ambientes y entrega|DEC-007]].
 
 ## Los ambientes
 

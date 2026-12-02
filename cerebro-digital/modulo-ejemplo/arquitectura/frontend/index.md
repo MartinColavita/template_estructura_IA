@@ -29,7 +29,7 @@ author: "equipo"
 
 ## Stack
 
-⚠ Lo fija [[decisiones#DEC-003]]. Hasta entonces, ninguna skill asume un framework.
+⚠ Lo fija [[decisiones#DEC-003 — Stack técnico del back, del front y del despliegue|DEC-003]]. Hasta entonces, ninguna skill asume un framework.
 
 ## Estructura
 

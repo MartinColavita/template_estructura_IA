@@ -14,7 +14,7 @@
 | Lenguaje y framework | `<completar: lenguaje + framework del back>` |
 | Build | `<completar: herramienta de build y de gestión de dependencias>` |
 | Harness de test | `<completar: runner + librería de aserciones + cliente HTTP para los tests de endpoint>` |
-| Arquitectura | **Monolito modular: un módulo por dominio, con capas verificadas por un test de arquitectura** ([[decisiones#DEC-002]]). Esto lo fija el método, no el stack |
+| Arquitectura | **Monolito modular: un módulo por dominio, con capas verificadas por un test de arquitectura** ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]). Esto lo fija el método, no el stack |
 | Versión del lenguaje | `<completar: versión, y por qué ésa>` |
 | Versión del framework | `<completar: se fija mirando qué sirve el registro autorizado, no eligiendo un número de memoria>` |
 | Versiones de los plugins del build | `<completar: se fijan en el primer build y se pinnean; no se dejan flotando>` |
@@ -33,7 +33,7 @@ ejecución, librerías obligatorias— se toma tal cual y se anota en
 ```
 
 Detalle de cada capa y sus subcarpetas: [crear-endpoint.md](crear-endpoint.md) §«Paso 4» y
-[[decisiones#DEC-002]]. Qué módulos hay —y cuáles están en duda— lo dice el Cerebro del
+[[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]. Qué módulos hay —y cuáles están en duda— lo dice el Cerebro del
 proyecto, no este archivo.
 
 **Una Tarea modifica un solo módulo.** No importa la `api` ni la `infra` de otro: si necesita
@@ -47,7 +47,7 @@ otro módulo, lo llama sólo por su `application`.
 > Ojo con `api`: existe en los dos esquemas y significa cosas distintas. En el esquema por
 > capas es **un** paquete global; acá es **uno por módulo**.
 
-**Qué test para qué capa** ([[decisiones#DEC-002]]):
+**Qué test para qué capa** ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]):
 
 | Capa | Con qué se prueba |
 |---|---|

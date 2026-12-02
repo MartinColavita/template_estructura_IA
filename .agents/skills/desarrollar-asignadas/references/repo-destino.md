@@ -26,7 +26,7 @@ skill: se descubre en cada corrida, porque van a ir apareciendo más
 - `orca repo list --json`: qué repos ya están registrados en Orca y con
   qué `id`. El `--repo id:<id>` del paso 6 sale de acá.
 - **Excluir este repositorio** (el del Cerebro): es el del
-  conocimiento, no el del código ([[decisiones#DEC-001]]). Solo es
+  conocimiento, no el del código ([[decisiones#DEC-001 — El código de la aplicación no vive en este repositorio|DEC-001]]). Solo es
   destino si la tarjeta es explícitamente sobre el Cerebro o las skills.
 
 **3.2 Buscar la evidencia en la tarjeta**, en este orden:

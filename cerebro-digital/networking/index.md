@@ -66,7 +66,7 @@ real la aplica el pipeline. Los niveles no se copian acá, están escritos una v
 
 ## La decisión que lo fija
 
-[[decisiones#DEC-007]] — Infraestructura, ambientes y entrega: las zonas por ambiente, el acceso administrativo,
+[[decisiones#DEC-007 — Infraestructura, ambientes y entrega|DEC-007]] — Infraestructura, ambientes y entrega: las zonas por ambiente, el acceso administrativo,
 dónde termina TLS, quién administra el DNS y la salida a internet. Mientras un tema esté en `⚠`, lo que dependa de él
 es `SIN DATOS`.
 

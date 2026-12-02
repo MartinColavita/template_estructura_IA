@@ -16,7 +16,7 @@ author: "equipo"
 > **cita** esta ficha, no la copia. Nace **vacía, con una fila de molde** entre `<...>`: mientras una tabla no tenga
 > filas cargadas, lo que dependa de ella es `SIN DATOS`. La completa una persona, o `cerebro-curator` con su «sí»;
 > cada cambio, con su firma en [[log]]. La plataforma, la herramienta y el gestor de secretos los fija
-> [[decisiones#DEC-007]]; lo que esté `⚠` ahí, acá también. Cómo se diseña, se escribe y se audita:
+> [[decisiones#DEC-007 — Infraestructura, ambientes y entrega|DEC-007]]; lo que esté `⚠` ahí, acá también. Cómo se diseña, se escribe y se audita:
 > [[arquitectura-e-infraestructura]].
 
 ## Recursos por ambiente

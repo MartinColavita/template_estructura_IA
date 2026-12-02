@@ -108,7 +108,8 @@ def md_inline(s):
     s = html.escape(s)
     s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
     s = re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', s)
-    s = re.sub(r'\[\[([^\]|#]+)(#[^\]]+)?\]\]', r'<i>\1</i>', s)
+    # [[nota]], [[nota#encabezado]] y [[nota#encabezado|alias]] (M-060): se muestra el alias si lo hay.
+    s = re.sub(r'\[\[([^\]|#]+)(#[^\]|]+)?(?:\|([^\]]+))?\]\]', lambda m: '<i>%s</i>' % (m.group(3) or m.group(1)), s)
     s = re.sub(r'&lt;(completar[^&]*|[^&]{2,60})&gt;', r'<span class="completar">&lt;\1&gt;</span>', s)
     return s
 

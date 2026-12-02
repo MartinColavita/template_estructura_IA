@@ -5,10 +5,13 @@ description: >-
   seguridad, entrega—, para las pruebas de punta a punta (diseñarlas y automatizarlas) y para
   desarrollar en paralelo las Tareas asignadas. Trae el método propio: TDD con evidencia del rojo,
   contrato primero, revisión por dimensiones, migraciones, dependencias y secretos, Merge Request y
-  entrega; lo del stack, en references/metodo/tdd-stack-*.md (DEC-003). Usar cuando se pida
-  "programá esto", "hacé el endpoint",
-  "escribí los tests", "revisá el código", "arreglá este bug", "por qué falla", "migrá la base",
-  "diseñá las pruebas", "desarrollá mis tareas asignadas", "/desarrollo". Español (Argentina).
+  entrega; stack: references/metodo/tdd-stack-*.md (DEC-003). Ante un pedido de escribir, corregir
+  o revisar código, invocarla antes de leerlo, también ante un bug: "el endpoint X devuelve 500
+  cuando…", "tira una excepción", "¿lo corregís?", "arreglá este bug", "programá esto", "hacé el
+  endpoint", "escribí los tests", "revisá el código", "diseñá las pruebas", "desarrollá mis
+  tareas asignadas", "/desarrollo". NO es un servicio caído o lento (operacion-de-servidores), una
+  clave filtrada (seguridad), el pipeline o un job que falla (despliegue-continuo) ni absorber o
+  migrar una app vieja (planificar-modernizacion). Español (Argentina).
 metadata:
   seccion: desarrollo
   rol: puerta
@@ -41,7 +44,7 @@ Las skills de esta sección, con para qué sirve cada una: `references/indice-se
 
 **Ninguna guía de desarrollo —propia o de terceros— se aplica sin pasar por acá.** No es
 burocracia: una guía ajena aplicada suelta puede imponer una estructura de paquetes por capa
-técnica que **rompe los límites de módulo** del proyecto ([[decisiones#DEC-002]]), y eso se
+técnica que **rompe los límites de módulo** del proyecto (`DEC-002` en [[decisiones]]), y eso se
 descubre recién cuando el código ya está escrito.
 
 Si una sesión aplicó otra guía sin pasar por acá, **es un hallazgo**: se avisa y se revisa lo
