@@ -134,10 +134,10 @@ Qué conviene saber:
 
 - Un enlace a una skill por su nombre (`[[comentar-tarea]]`) **no resuelve** en Obsidian, porque el archivo de toda
   skill se llama `SKILL.md`; el grafo los oculta. Las skills, los scripts y las decisiones se ven en
-  `INFORME-ESQUELETO.html`. **Es convención, no error (M-060):** el enlace que lleva entre corchetes dobles el `name` de una skill (como
+  `INFORME-ESQUELETO.html`. **Es convención, no error:** el enlace que lleva entre corchetes dobles el `name` de una skill (como
   el de `comentar-tarea` de arriba) la nombra y lo
   resuelven los agentes, no Obsidian; ahí, un clic crea una nota vacía: no se clickea, se ignora. La medición de
-  enlaces de M-060 los cuenta aparte de los rotos de verdad.
+  enlaces los cuenta aparte de los rotos de verdad.
 - Los demás enlaces se escriben para que Obsidian los resuelva: con nombre repetido (`index`, `fuentes`, `INDICE`),
   la ruta desde la raíz (`[[cerebro-digital/index|index]]`); a una decisión, el encabezado completo
   (`[[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]`), porque los scripts

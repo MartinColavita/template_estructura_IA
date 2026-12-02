@@ -216,7 +216,7 @@ fronts, el Doctor no se entera de nada.
 
 | # | Sonda | Qué mira | Stack |
 |---|---|---|---|
-| 14 | **Repos conectados** `repos` | Qué repositorios están clonados hoy, con qué stack y qué slices. Corre **siempre**: es la que explica a las otras ocho | ambos |
+| 14 | **Repos conectados** `repos` | Qué repositorios están clonados hoy, con qué stack y qué slices. Corre **siempre**: es la que explica a las otras nueve | ambos |
 | 15 | **Límites del diseño** `limites` | En el back, las reglas de dependencia del monolito modular (DEC-002): adentro del módulo `api → application, domain` · `application → domain` · `infra → application, domain` · `domain →` nada · `exceptions/` la usan todas y solo depende de `shared.exceptions`. Entre módulos se llama a la `application` del otro y se usan sus tipos de `domain` y `exceptions`; entrar a su `api` o su `infra` es HALLAZGO. `shared` lo usa cualquiera y no depende de ningún módulo. En el front, que ningún slice entre a otro salvo por su `index` o su `api/` | ambos |
 | 16 | **Contrato vs. código** `contrato` | Que los endpoints del `openapi.yaml` y los del código digan lo mismo | back |
 | 17 | **La costura back ↔ front** `costura` | Que los mocks del front y los tests de API del back estén hablando del **mismo** `openapi.yaml`. Es el único punto donde los dos repositorios se tocan | ambos |
@@ -457,7 +457,7 @@ conocimiento funcional.
   estructura los reportan como **SIN DATOS**, con la etiqueta *"prometido: todavía sin código"* —
   gris, no rojo. Sin esa distinción la primera corrida sale toda roja y nadie vuelve a abrirla.
 - **Cuando exista código**, esas mismas sondas empiezan a devolver datos y **se encienden solas
-  las ocho de código**, sin instalar ni configurar nada.
+  las otras nueve sondas de código**, sin instalar ni configurar nada.
 
 ### Cuándo conviene correrlo
 

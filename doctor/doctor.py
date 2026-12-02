@@ -1191,14 +1191,17 @@ def sonda_referencias():
     claves = [f[0] + " | " + f[1] for f in filas]   # una skill puede tener varias rutas rotas
     filas = filas + sin_verificar
     estado = "OK" if not rotas else "HALLAZGO"
+    del_cerebro = sum(1 for p in fuentes if rel(p).startswith("cerebro-digital/"))
+    scoped = sum(1 for p in fuentes if rel(p).startswith(("back/", "front/")))
+    desglose = (" (" + str(del_cerebro) + " del Cerebro + " + str(scoped) + " scoped de back/ y front/)") if scoped else ""
     return res("Referencias a archivos", estado,
-        str(len(vistas)) + " ruta(s) citadas en " + str(len(fuentes)) + " skills. " +
+        str(len(vistas)) + " ruta(s) citadas en " + str(len(fuentes)) + " SKILL.md" + desglose + ". " +
         ("Todas resuelven." if not rotas else str(rotas) + " no existen.") +
         ("" if not sin_verificar else " " + str(len(sin_verificar)) + " son de skills "
          "declaradas externas en DEPENDENCIAS-EXTERNAS.md -de terceros- y quedan SIN DATOS: "
          "no estan en disco a proposito y esta sonda no puede verificar su origen.") +
         ("" if not salteadas else " No se miraron " + str(len(salteadas)) + " SKILL.md de skills "
-         "vendorizadas (" + ", ".join(sorted(set(rel(p).split("/skills/")[1].split("/")[0] for p in salteadas))) + "): "
+         "externas instaladas en el repo (" + ", ".join(sorted(set(rel(p).split("/skills/")[1].split("/")[0] for p in salteadas))) + "): "
          "son de terceros, declaradas en DEPENDENCIAS-EXTERNAS.md, y las vigila el detector de deriva."),
         (["Skill", "Ruta citada", "Detalle", "Estado"], filas) if filas else None,
         claves=claves,

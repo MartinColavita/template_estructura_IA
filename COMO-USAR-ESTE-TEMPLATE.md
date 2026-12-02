@@ -12,7 +12,7 @@ pone cada proyecto al instanciar.
 |---|---|
 | `AGENTS.md` con todas las reglas y barreras (GATEs de tablero, dedup, confirmación, nivel, borrado, tarjeta congelada, worktrees) y sus loaders `CLAUDE.md` / `GEMINI.md` / `opencode.json` | Fichas funcionales, reglas de negocio, decisiones de negocio, reuniones, mockups ni presentaciones del proyecto de origen |
 | El Cerebro Digital con su estructura (index, contexto, fuentes, roadmap, log, un módulo de ejemplo con sus seis pilares —funcional, metodología, arquitectura, la memoria de la aplicación (`aplicacion/`: mapa, aprendizajes `AP-nnn`, deuda `DT-nnn`), lo que corre (`operacion/`: inventario autorizado, runbooks, incidentes) y la seguridad (`seguridad/`)—, pendientes, extracciones de reunión, sistema de diseño) como **moldes a completar** | Lenguajes, frameworks, runners de tests ni herramientas de build: el stack es `DEC-003`, a definir |
-| Los agentes y las 38 skills (el número vivo lo cuenta `bin/verificar-skills.py` contra `AGENTS.md`), con sus espejos | El envoltorio de skills corporativas de un tercero, su detector de deriva y sus fichas de corrección (se explica cómo armarlo si hace falta: `DEPENDENCIAS-EXTERNAS.md` y G5 de `AGENTS.md`) |
+| Los agentes y las 38 skills (este número, como el de `AGENTS.md`, `README.md` e `INSTALACION.md`, lo controla `bin/verificar-skills.py` contra la fuente), con sus espejos | El envoltorio de skills corporativas de un tercero, su detector de deriva y sus fichas de corrección (se explica cómo armarlo si hace falta: `DEPENDENCIAS-EXTERNAS.md` y G5 de `AGENTS.md`) |
 | Las skills scoped de desarrollo de `back/` y `front/` (guiar-tdd, verificar-tdd, auditar-codigo, armar-swagger, consultar-cerebro, diagnosticar-repo) | Las skills de front atadas a un framework concreto (crear componentes, features del núcleo, testear componentes) |
 | El toolkit de tickets `tablero/` (método, plantillas, checklists, ejemplos neutros, histórico vacío, guías HTML) | El histórico de tickets ni los IDs del tablero de origen |
 | `bin/`: sincronización de espejos, integración semanal, enviar notas, auditorías mecánicas de tickets, modo lote, pruebas de reglas, verificación de sellos, política de sólo lectura del verificador, ruleset de OpenAPI, **instanciación del template**, **instalador** (`instalar.py`) y **verificador de la especificación de skills** (`verificar-skills.py`) | Scripts de acceso a servidores de la organización de origen |
@@ -81,7 +81,7 @@ Es lo mismo que hace `arrancar-proyecto`, por partes.
    python -I bin/instanciar.py --modo equipo --proyecto "Gestión de Reservas" --producto "ReservaWeb" --organizacion "Acme" --modulo reservas
    ```
 
-   **El tablero no tiene valor por defecto** (M-077): sin `--tablero`, en cualquier modo, `DEC-006` queda «⚠ tablero sin asignar» y nada se escribe en ningún tablero (tampoco en el local) hasta asignarlo. Con `--tablero jira|otro` va también `--clave PROY`. Para asignarlo o cambiarlo después: `python -I bin/asignar-tablero.py --tablero local|azure|gitlab|jira|otro [--azure-org … --azure-proyecto … --azure-team …] [--clave PROY]` muestra la vista previa y escribe sólo con `--confirmado`. Volver a correr el instanciador con otro `--tablero` frena y deriva a ese comando. Los placeholders de Azure se reemplazan sólo si el tablero es Azure.
+   **El tablero no tiene valor por defecto**: sin `--tablero`, en cualquier modo, `DEC-006` queda «⚠ tablero sin asignar» y nada se escribe en ningún tablero (tampoco en el local) hasta asignarlo. Con `--tablero jira|otro` va también `--clave PROY`. Para asignarlo o cambiarlo después: `python -I bin/asignar-tablero.py --tablero local|azure|gitlab|jira|otro [--azure-org … --azure-proyecto … --azure-team …] [--clave PROY]` muestra la vista previa y escribe sólo con `--confirmado`. Volver a correr el instanciador con otro `--tablero` frena y deriva a ese comando. Los placeholders de Azure se reemplazan sólo si el tablero es Azure.
 
    Reemplaza los placeholders en todos los archivos de texto, renombra `cerebro-digital/modulo-ejemplo/` al slug del módulo (y todas las referencias), regenera los espejos de skills y agentes, y te deja la lista de lo que sigue. Con `--dry-run` muestra qué haría sin tocar nada.
 
@@ -163,7 +163,7 @@ proyecto de origen (scaffolding de un framework concreto: lo genérico de ellas 
 un estándar corporativo con sus fichas de corrección y su detector de deriva (el mecanismo queda
 descripto en G3/G5 por si un proyecto lo necesita), y los archivos de método atados a un stack.
 
-**Solape resuelto (M-002):** `desarrollar-asignadas` absorbió a la skill de IntelliJ como modo sin Orca
+**Solape resuelto:** `desarrollar-asignadas` absorbió a la skill de IntelliJ como modo sin Orca
 (`references/sin-orca.md`): es una sola skill con dos lanzadores, y el texto compartido (la misión del worker y la
 del verificador) remite a `orquestador-desarrollo.md`. No hay nada que borrar según el entorno.
 

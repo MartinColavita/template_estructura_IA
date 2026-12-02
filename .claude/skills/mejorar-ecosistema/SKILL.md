@@ -33,6 +33,7 @@ nadie tiene, una decisión del Cerebro que el código contradice. Esta skill con
 - **Una propuesta no se repite** si ya fue rechazada con motivo; se cita la fila.
 - **No se proponen cambios al negocio por esta vía**: una regla de negocio nueva o cambiada sigue el flujo de curaduría (Vigilancia Semántica), no el de mejoras.
 - **Lo que es de la aplicación y no del ecosistema tampoco va acá**: un bug y su causa, una trampa del stack, una deuda aceptada son `AP-nnn` o `DT-nnn` en `<modulo>/aplicacion/`. Acá entra sólo lo que cambia cómo trabajan los agentes: reglas, skills, scripts, arquitectura.
+- **Una skill sin uso o redundante se propone sacar; nunca se saca sola.**
 - **Se propone de a una.** Diez propuestas juntas son una lista que nadie lee; una por vez es una decisión.
 - Todo en español (Argentina).
 

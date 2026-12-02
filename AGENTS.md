@@ -16,30 +16,22 @@
 
 ## 🤖 Agentes
 
-Cada agente tiene sus reglas y su DoD en `cerebro-digital/configuracion-ia/agentes/<agente>.md` (fuente única); el
-orquestador de desarrollo, en `cerebro-digital/configuracion-ia/orquestador-desarrollo.md`.
+Reglas y DoD de cada uno: `cerebro-digital/configuracion-ia/agentes/<agente>.md` y `orquestador-desarrollo.md`. Lo que no se negocia:
 
-| Agente | Qué hace | La regla que no se negocia |
-|---|---|---|
-| `orquestador-conocimiento` | Coordina el conocimiento (skill `cerebro-orquestador`) | El conocimiento de negocio que aparece en la conversación va a una Consulta Interactiva de Decisión por ítem (Guardar / Ignorar / Editar y Guardar), nunca como texto en la respuesta; en modo lote, al cierre |
-| `cerebro-analyst` | De `documentos/` a un borrador con «Dudas y Preguntas» | Nunca escribe en el Cerebro ni en el código: todo a `borrador/` |
-| `cerebro-curator` | Persiste en el Cerebro | Sólo lo que el humano validó, con frontmatter, wikilinks y firma en `log.md` |
-| `cerebro-architect` | De maqueta y requerimiento a especificación técnica (`cerebro-architect-ui`) | Ningún control de interfaz sin su regla de negocio |
-| `orquestador-desarrollo` | Despacha Tareas listas a workers en paralelo | Sólo Tareas con el DoR «lista para desarrollar» (contrato, SDD, Tests PRIMERO, Modos de falla; un `⚠` declarado no la saca); coordina, no programa; verifica otro agente (`DEC-005`); cada worktree pasa por el GATE de WORKTREE |
-| `orquestador-arquitectura` · `-despliegue` · `-operacion` · `-seguridad` · `-gitlab` | Su función, en una sesión propia; su rol es la puerta de la función | Coordina; sólo corre, a la vista, el comando N1 o N2 que la persona ya aprobó; los workers producen y verifican |
+- `orquestador-conocimiento`: el conocimiento de negocio de la conversación va a una Consulta Interactiva de Decisión por ítem (Guardar / Ignorar / Editar y Guardar), nunca como texto; en modo lote, al cierre.
+- `cerebro-analyst`: nunca escribe en el Cerebro ni en el código, todo a `borrador/`. `cerebro-curator`: sólo lo que el humano validó, con frontmatter, wikilinks y firma en `log.md`. `cerebro-architect`: ningún control de interfaz sin su regla de negocio.
+- `orquestador-desarrollo`: sólo Tareas «lista para desarrollar»; coordina, no programa; verifica otro agente; cada worktree pasa por el GATE de WORKTREE. Los de función (`-arquitectura`, `-despliegue`, `-operacion`, `-seguridad`, `-gitlab`): coordinan y sólo corren, a la vista, el N1 o N2 ya aprobado.
 
 ## 🎨 Skills que se cargan solas
 
-Por si su descripción no llega al modelo: una **presentación** → `cerebro-ppt-generator`; **diseñar una pantalla** →
-`disenar-con-stitch` (llama a `cerebro-mockup-design` y a `cerebro-architect-ui`); un **HTML o prototipo hecho a mano** →
-`cerebro-mockup-design`; una **transcripción de reunión** → `cerebro-meet-analyst`; un **diagrama técnico** →
-`arquitectura-e-infraestructura`, que lo dibuja con `archify` si está instalada y si no, en Mermaid;
-el **manual o la documentación de la aplicación** → `documentar-aplicacion`.
-
-**Por función**: **tickets** (redactar, cargar, bajar una ficha, lote, consultar, tomar, comentar, cerrar, auditar, estimar) → `tickets`; arquitectura, infraestructura o el diseño de la red → `arquitectura-e-infraestructura`; el pipeline (y su YAML) o un
-despliegue → `despliegue-continuo`; un servidor o «no llega, no resuelve» → `operacion-de-servidores`; seguridad → `seguridad`; **GitLab** (el
-proyecto, los ajustes de CI fuera del YAML, los runners, la instancia) → `gestion-de-gitlab`; arrancar un proyecto →
-`arrancar-proyecto`; una aplicación existente para modernizar → `planificar-modernizacion`.
+Por si su descripción no llega al modelo: presentación → `cerebro-ppt-generator`; diseñar una pantalla →
+`disenar-con-stitch` (con `cerebro-mockup-design` y `cerebro-architect-ui`); HTML o prototipo a mano →
+`cerebro-mockup-design`; transcripción de reunión → `cerebro-meet-analyst`; diagrama técnico →
+`arquitectura-e-infraestructura` (`archify` si está instalada; si no, Mermaid); manual o documentación de la aplicación → `documentar-aplicacion`.
+**Por función**: tickets (redactar, cargar, bajar una ficha, lote, consultar, tomar, comentar, cerrar, auditar, estimar) → `tickets`;
+arquitectura, infraestructura o el diseño de la red → `arquitectura-e-infraestructura`; pipeline (y su YAML) o despliegue → `despliegue-continuo`; un servidor
+o «no llega, no resuelve» → `operacion-de-servidores`; seguridad → `seguridad`; GitLab (proyecto, CI fuera del YAML, runners,
+instancia) → `gestion-de-gitlab`; arrancar un proyecto → `arrancar-proyecto`; modernizar una aplicación → `planificar-modernizacion`.
 
 ---
 
@@ -53,8 +45,8 @@ proyecto, los ajustes de CI fuera del YAML, los runners, la instancia) → `gest
 5. **UTF-8 sin BOM y neutralidad**: se escribe con la herramienta nativa de escritura del entorno, y en reglas y skills se la nombra así («herramienta nativa de lectura/escritura»), nunca por su nombre en un entorno, para que valga igual en los cuatro (cómo carga cada uno: `INSTALACION.md` §«Carga por herramienta»).
 6. **Orquestación obligatoria**: toda solicitud pasa por la skill `cerebro-orquestador` (en una sesión dedicada, `claude --agent orquestador-<función>`, la puerta de la función hace de orquestador), con su Plan de Ejecución inicial (en modo lote, dentro del mensaje de arranque). Los tickets son un sub-flujo que el orquestador enruta a la puerta `tickets`; sus skills aplican además «Redacción y carga de tickets» (abajo).
 7. **Todo en español (Argentina)**, en todas las herramientas y en toda misión que se delegue: un subagente no hereda el idioma de la conversación.
-8. **Autocorrección consultada**: lo que la IA detecte mal o mejorable del propio ecosistema se registra como propuesta en `cerebro-digital/configuracion-ia/mejoras.md` y se pregunta **de a una**, con el cambio exacto y su impacto (skill `mejorar-ecosistema`). **Nunca aplica por su cuenta** un cambio de arquitectura, skills o scripts: sólo lo aprobado, con su prueba en OK. Una skill sin uso o redundante se propone sacar, nunca se saca sola.
-8.1. **Quien construye no certifica**: todo cambio del ecosistema (reglas, skills, scripts de `bin/`) pasa por una **auditoría independiente** antes de darse por hecho: otro agente, contexto limpio, sólo lectura, que recibe el qué y el porqué, nunca la conclusión; sin subagentes (Gemini CLI, Antigravity), una sesión nueva con la misión pegada; sin ninguna de las dos, la fila de `mejoras.md` queda «sin auditoría independiente» (SIN DATOS), nunca «auditada». El código de la aplicación sigue con `DEC-005` y `DEC-006`. Un lote de mejoras **empieza con un premortem y cierra con un postmortem**, en `cerebro-digital/configuracion-ia/revisiones/` (método: skill `mejorar-ecosistema`; control: `bin/verificar-revisiones.py`).
+8. **Autocorrección consultada** (skill `mejorar-ecosistema`): una mejora del ecosistema va a `cerebro-digital/configuracion-ia/mejoras.md` y se propone **de a una**; **nunca se aplica sola** (tampoco sacar una skill), sólo lo aprobado, con su prueba en OK.
+8.1. **Quien construye no certifica**: todo cambio del ecosistema pasa por una **auditoría independiente** (otro agente, contexto limpio, sólo lectura, que recibe el qué y el porqué, nunca la conclusión; sin otro agente ni sesión nueva, la fila queda «sin auditoría independiente» (SIN DATOS), nunca «auditada»); un lote **empieza con un premortem y cierra con un postmortem** (`references/auditoria-y-revisiones.md` de esa skill; control: `bin/verificar-revisiones.py`).
 
 ---
 
@@ -124,29 +116,21 @@ abrir su Merge Request, que son del ciclo de desarrollo. El método, en la puert
 
 ## 🎫 Redacción y carga de tickets (el tablero de `DEC-006`)
 
-Reglas para cuando el asistente **redacta o carga tickets** (historias, tareas, bugs, habilitadores) en el tablero de
-`DEC-006`. Estado inicial / en curso / terminal / eliminado: en Azure `New` / `Active` / `Resolved`·`Closed` / `Removed`,
-y el comentario es `System.History`; en los demás, [[tablero-autorizado]]. Priman sobre cualquier atajo. El método y los moldes viven en `tablero/`
-(`conocimiento/`, `plantillas/`, `checklists/`); las skills del pipeline, en `cerebro-digital/configuracion-ia/skills/`;
-el MCP, en `cerebro-digital/configuracion-ia/integracion-azure-mcp/`.
+Al **redactar o cargar tickets** en el tablero de `DEC-006`; priman sobre cualquier atajo. Estado inicial / en curso /
+terminal / eliminado: en Azure `New` / `Active` / `Resolved`·`Closed` / `Removed`, y el comentario es `System.History`;
+en los demás, [[tablero-autorizado]]. Método y moldes: `tablero/`; el MCP: `cerebro-digital/configuracion-ia/integracion-azure-mcp/`.
 
 ### El método, en [[redaccion-de-tickets]]
 
-Las nueve reglas de oro, «Fuentes que deciden», el modo lote, las auditorías a pedido, la regla de cardinalidad y el
-pipeline viven en `tablero/conocimiento/redaccion-de-tickets.md`, y lo cargan las skills que redactan o derivan
-tickets. Acá quedan las dos reglas de oro que valen siempre, se redacte o no:
+Las nueve reglas de oro y el resto del método viven en `tablero/conocimiento/redaccion-de-tickets.md`. Acá, las dos
+que valen siempre:
 
 2. **PHI (dato real de una persona, incluidos los sensibles del dominio) = PROHIBIDO.** Marcadores: `<persona>`, `<documento>`, `<identificador>`, `<telefono>`, `<direccion>`, `<dato-sensible>` (y los que sume [[contexto-proyecto]]). Si el insumo trae PHI, se reemplaza y se avisa.
 3. **No inventar nunca.** Versión, ambiente, fecha, IDs, sprint, nombres y valores reales, y toda regla, comportamiento o estado que ninguna fuente defina («Fuentes que deciden», en [[redaccion-de-tickets]]), se preguntan. Se puede proponer, marcado `⚠`: estructura, título, criterios tentativos, estimación, tipo. Una tarjeta que no se leyó no se reconstruye: se pide. Una `[RN-…]` se cita sólo si existe en el Cerebro, con su archivo.
 
 ### Lo que se cuenta, lo cuenta un script
 
-Todo chequeo de **conteo o formato** lo hace un script de `bin/`, no el modelo: cuenta siempre igual, tarda segundos y
-no gasta tokens. Qué mira cada script: `bin/README.md`.
-
-1. **La skill corre el script sola**, antes de leer nada a mano. Sólo si no puede —la herramienta no tiene terminal, o el script pide el token de la persona— le dice a la persona **el comando exacto** a correr, y espera el resultado.
-2. **El modelo no reemplaza al script.** Lo que el script marca HALLAZGO no lo da por bueno el modelo. Un script que no corrió es **SIN DATOS**, no OK.
-3. **El modelo hace sólo lo que pide criterio**, que el script lista al final de su reporte («Lo que este script NO mira»), y confirma o descarta sus AVISOS.
+Lo que se cuenta (conteo o formato), lo cuenta un script de `bin/`, que la skill corre sola; el modelo no lo reemplaza ni da por bueno lo que marca HALLAZGO, y uno que no corrió es **SIN DATOS**, no OK. Detalle y qué mira cada uno: `bin/README.md`.
 
 ### Barreras al escribir en el tablero
 
@@ -174,13 +158,6 @@ Todo lo que es **código** entra por **una sola puerta**: [[desarrollo]] (el mé
 `verificar-tdd`, `auditar-codigo`, `armar-swagger`, `consultar-cerebro`, `diagnosticar-repo`) viven en `back/` y
 `front/`.
 
-Los **seis guardarraíles** (detalle en la skill `desarrollo`):
+Los **seis guardarraíles**, enteros en la skill `desarrollo` («Los seis guardarraíles»): G1 código y conocimiento no se mezclan (primero la Tarea, después el método); G2 punto de entrada único; G3 la precedencia está escrita (lo que choca y no está, se pregunta); G5 lo externo se declara (hash y deriva); no se copia ni se instala; sin servidor, SIN DATOS; G6 el lenguaje lo pone el repositorio (`sh` en CI y `Dockerfile`, sin preguntar); si con el del repo no se puede, se frena y se pregunta antes de escribir. Y entero:
 
-| # | Guardarraíl |
-|---|---|
-| G1 | **El código y el conocimiento no se mezclan.** En la zona gris, primero la Tarea (**qué**), después el método (**cómo**) |
-| G2 | **Punto de entrada único**: ninguna guía de desarrollo, propia o ajena, se aplica sin pasar por `desarrollo` |
-| G3 | **La precedencia está escrita, no se deduce**: un estándar corporativo se envuelve con una tabla de quién gana; lo que choca y no está, se pregunta |
-| G4 | **Nada sale del repositorio hacia afuera sin un «sí» explícito** sobre lo que se publica, en su propio turno |
-| G5 | **Lo externo se declara** en `DEPENDENCIAS-EXTERNAS.md`, con hash y detector de deriva; no se copia ni se instala, y sin servidor es `SIN DATOS` |
-| G6 | **El lenguaje lo pone el repositorio**, también en los tests de pipeline y scripts (`sh` en el CI y el `Dockerfile`, sin preguntar); si con el del repo no se puede, se pregunta antes de escribir. No aplica al repo del Cerebro, donde `bin/` es Python |
+- **G4. Nada sale del repositorio hacia afuera sin un «sí» explícito** sobre lo que se publica, en su propio turno.

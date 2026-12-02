@@ -66,7 +66,8 @@ FRASES_MUERTAS = ('solo para Orca', 'Solo en Orca', 'trabajar-con-intellij', 'Ta
 VENDIDAS = {'archify'}
 CONTEOS = (('AGENTS.md', r'\*\*([0-9]+) habilidades\*\*'),
            ('README.md', r'Skills del Ecosistema \(([0-9]+) habilid'),
-           ('INSTALACION.md', r'[Ll]as \*\*([0-9]+) skills\*\*'))
+           ('INSTALACION.md', r'[Ll]as \*\*([0-9]+) skills\*\*'),
+           ('COMO-USAR-ESTE-TEMPLATE.md', r'Los agentes y las ([0-9]+) skills'))
 LISTAS = ('README.md', 'cerebro-digital/index.md')
 ORQUESTADOR = 'cerebro-orquestador'
 RUTEO = ('AGENTS.md', RAICES[0] + '/' + ORQUESTADOR + '/SKILL.md')

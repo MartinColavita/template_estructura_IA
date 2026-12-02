@@ -97,7 +97,8 @@ def main():
     for n in ('una', 'otra'):
         skill(cuenta, n, '---\nname: %s\ndescription: x\n---\n' % n)
     docs = {'AGENTS.md': '**2 habilidades**\n', 'README.md': 'Skills del Ecosistema (2 habilidades): una, otra\n',
-            'INSTALACION.md': 'Las **2 skills**\n', os.path.join('cerebro-digital', 'index.md'): 'una y otra\n'}
+            'INSTALACION.md': 'Las **2 skills**\n', 'COMO-USAR-ESTE-TEMPLATE.md': '| Los agentes y las 2 skills |\n',
+            os.path.join('cerebro-digital', 'index.md'): 'una y otra\n'}
     for rel, texto in docs.items():
         with open(os.path.join(cuenta, rel), 'w', encoding='utf-8', newline='\n') as h:
             h.write(texto)
@@ -107,7 +108,7 @@ def main():
     rc, out = correr(cuenta, '--json')
     conteo = json.loads(out).get('conteo', [])
     caso('una skill nueva sin actualizar los documentos: HALLAZGO por cada numero y cada lista que no cierran',
-         rc == 1 and json.loads(out).get('veredicto') == 'HALLAZGO' and len(conteo) == 5
+         rc == 1 and json.loads(out).get('veredicto') == 'HALLAZGO' and len(conteo) == 6 and any(c.startswith('COMO-USAR-ESTE-TEMPLATE.md dice 2') for c in conteo)
          and all('tercera' in c for c in conteo if 'no nombra' in c), str(conteo))
     with open(os.path.join(cuenta, 'AGENTS.md'), 'w', encoding='utf-8', newline='\n') as h:
         h.write('Son tres habilidades.\n')

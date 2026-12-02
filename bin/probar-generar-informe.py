@@ -66,6 +66,12 @@ def main():
         caso('trae bitacora, pendientes y veredicto canonico', 'Bitácora' in t and 'DEC-003' in t and 'VEREDICTO-INICIO' in t)
         caso('sin dependencias externas (ni http en src/href de recursos)', not re.search(r'(src|href)="https?://', t))
         caso('en modo rapido lo dice y no inventa cifras', 'modo rápido' in t and 'no corrido' in t)
+        ini, fin = t.find('id="instalacion"'), t.find('</section>', t.find('id="instalacion"'))
+        sec = t[ini:fin]
+        caso('el arranque muestra el camino de hoy (arrancar-proyecto con sus opciones y --que-falta), no el bucle a mano',
+             ini >= 0 and 'bin/arrancar-proyecto.py' in sec and all(o in sec for o in ('--modo', '--tablero', '--forma', '--repos', '--pipeline', '--infra', '--que-falta'))
+             and 'for t in bin/probar-' not in sec and 'python -I bin/instanciar.py' not in sec.split('Mantenedor')[0], sec[:200])
+        caso('no dice que archify viaja vendorizada', 'vendoriz' not in t)
     shutil.rmtree(tmp, ignore_errors=True)
 
     # Cada fila del Doctor muestra el estado de SU sonda, aunque el README y el Doctor las listen en otro orden.
