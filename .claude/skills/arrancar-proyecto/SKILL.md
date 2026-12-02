@@ -42,8 +42,10 @@ se puede deducir no se pregunta: se propone y se marca «propuesto».
 4-bis. Sólo en modo solo: **¿firmás el modo desatendido (`DEC-005`)?** Se muestra la columna «Modo solo» de
    su tabla, leída del archivo y no de memoria: es lo que la IA hará sin preguntarte. **No va por defecto: se
    firma sólo si contestás que sí** (`--desatendido`); si no, cada paso te pide su «sí».
-5. **Tablero:** local (archivos del Cerebro; propuesto en modo solo), Azure DevOps, Jira u otro por
-   MCP. Si es Azure: organización, proyecto y team, tal cual se llaman.
+5. **Tablero:** local (archivos del Cerebro), Azure DevOps, GitLab Issues, Jira u otro por MCP, o
+   **después (sin asignar)**: nada se escribe en ningún tablero hasta asignarlo con `bin/asignar-tablero.py`
+   (propuesto: local en modo solo; en modo equipo, después, si no lo dijiste). Si es Azure: organización, proyecto y
+   team, tal cual se llaman; si es Jira u otro: la clave del proyecto. No se infiere: Azure no es el de por defecto.
 6. **Quién sos** (tu nombre firma las diferencias aceptadas y los cortes; propuesto: tu usuario de git).
 6-bis. **¿Con qué lo vas a hacer?** Back (lenguaje y framework), front, base de datos, build y tests
    (`DEC-003`; propuesto: lo que diga el proyecto existente si lo hay; **si todavía no sabés, queda vacío** y
@@ -69,10 +71,13 @@ Proponer y ejecutar son turnos distintos.
 
 ```bash
 python -I bin/arrancar-proyecto.py --proyecto "<nombre>" --producto "<producto>" --organizacion "<org>" --modulo <slug> \
-    --modo <solo|equipo> [--desatendido] --tablero <local|azure|jira|otro> --autor "<quién>" \
-    [--existente "<ruta>" --como <back|front> [--mover] [--importar-reglas]] \
-    [--azure-org <org> --azure-proyecto <proyecto> --azure-team <team>]
+    --modo <solo|equipo> [--desatendido] [--tablero <local|azure|gitlab|jira|otro>] --autor "<quién>" \
+    [--existente "<ruta>" --como <back|front|infra> [--mover] [--importar-reglas]] \
+    [--azure-org <org> --azure-proyecto <proyecto> --azure-team <team>] [--clave <PROY>]
 ```
+
+Sin `--tablero` («después»), `DEC-006` queda con el tablero sin asignar. Para asignarlo o cambiarlo más tarde:
+`python -I bin/asignar-tablero.py --tablero <...>` (vista previa; escribe sólo con `--confirmado`, que va con el «sí»).
 
 `--dry-run` muestra sin tocar: se usa si la persona duda.
 

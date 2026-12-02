@@ -80,7 +80,7 @@ va al plan. Cómo se mira y cómo se lanza: `references/lanzar-workers.md`.
    o uno por MCP, según `DEC-006`).
 2. **Armar el grafo de dependencias**: cada tarjeta, **libre** o **bloqueada** (con el `#ID` del que depende).
 3. **Repo destino por tarjeta**, descubierto en cada corrida con la evidencia de la tarjeta:
-   `references/repo-destino.md`.
+   `references/repo-destino.md` (app nueva: §3.4).
 
 4. **Mostrar el plan y confirmar.** Si `DEC-005` (modo desatendido) está **confirmada** en
    `decisiones.md`, las respuestas de este paso (base, motor, permisos, autorización de commits)
@@ -124,7 +124,7 @@ va al plan. Cómo se mira y cómo se lanza: `references/lanzar-workers.md`.
      `git -C <worktree> rev-list --count HEAD..origin/<base>`. Si es mayor
      que 0, se trae `origin/<base>` a la rama **con merge, nunca rebase** (ya
      se pusheó: no se reescribe historia), se resuelven los conflictos, se
-     corre la suite completa (el comando de la suite completa del stack) y,
+     corre la suite completa (su comando, según el stack) y,
      si hay `openapi.yaml`, Spectral, y se anota el **nuevo SHA de base** (el
      audit pasa a ser `<nuevo-sha-base>..<rama>`). Si el conflicto cambia
      comportamiento o la suite queda en rojo por lo traído, se frena y se
@@ -159,7 +159,7 @@ va al plan. Cómo se mira y cómo se lanza: `references/lanzar-workers.md`.
    contexto nuevo y en **sólo lectura**, sobre el **mismo worktree** de la
    Tarea. Así no se suman worktrees y entran tantas Tareas como deje el techo.
 
-   - Cómo se lanza (con la política de sólo lectura de Gemini) y se lee: `references/verificacion.md`.
+   - Cómo se lanza (Gemini en sólo lectura) y se lee: `references/verificacion.md`.
    - **Foto antes y después:** `git -C <worktree> status --porcelain` y
      `git rev-parse HEAD` del worktree y del repositorio del Cerebro. Si el
      verificador dejó algo cambiado, se frena y decide el humano.
@@ -199,4 +199,6 @@ va al plan. Cómo se mira y cómo se lanza: `references/lanzar-workers.md`.
 | `verificacion.md` | 6.2, cuando termina una Tarea |
 | `validacion-y-entrega.md` | 6.3, pregunta y respuesta |
 | `sin-orca.md` | Sin `ORCA_APP_VERSION`, todo el flujo |
-| `contexto-adicional.md` | Skills y fichas relacionadas |
+| `contexto-adicional.md` | Lo relacionado |
+
+**Qué sigue:** el Merge Request; desplegar lo prepara `despliegue-continuo`; despliega una persona.

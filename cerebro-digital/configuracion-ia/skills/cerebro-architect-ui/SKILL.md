@@ -97,3 +97,5 @@ que la materialice. Si sobra una RN sin UI, se reporta como hueco.
 
 **La corrección prioriza SIEMPRE la regla del OKF por sobre la maqueta.** Si la maqueta
 contradice una regla verificada, la que está mal es la maqueta.
+
+**Qué sigue:** la especificación se baja a tickets (puerta `tickets`) o, con la Tarea lista, a `desarrollo`.

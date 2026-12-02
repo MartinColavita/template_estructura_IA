@@ -120,6 +120,58 @@ def probar_firma(tmp, plantilla):
         r = instanciar(otro, '--modo', 'equipo', '--tablero', tb, '--autor', 'ana', *extra)
         caso('con %s, el Estado de DEC-006 se sigue reescribiendo' % tb, r.returncode == 0 and '**Confirmado al instanciar' in dec(otro)
              and 'tablero %s' % tb in dec(otro) and '**Se fija al instanciar**' not in dec(otro), (r.stdout + r.stderr)[-300:])
+    # M-077: sin --tablero, el tablero queda sin asignar en cualquier modo; reinstanciar con otro tablero frena
+    sin_asignar = '⚠ tablero sin asignar (se asigna con `bin/asignar-tablero.py`)'
+    org = '{{' + 'AZURE_ORG' + '}}'   # por partes: instanciar reemplaza el literal en todo el repo
+    for modo in ('equipo', 'solo'):
+        sa = mini('sin-tablero-' + modo)
+        escribir(sa, 'tablero/guard.md', 'org %s\n' % org)
+        r = subprocess.run([sys.executable, '-I', os.path.join(sa, 'bin', 'instanciar.py'), '--proyecto', 'X', '--producto', 'Y',
+                            '--organizacion', 'Z', '--modulo', 'm', '--modo', modo, '--autor', 'ana', '--sin-espejos'],
+                           capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=tmp)
+        g = open(os.path.join(sa, 'tablero', 'guard.md'), encoding='utf-8').read()
+        caso('modo %s sin --tablero: 0, DEC-006 sin asignar, sin datos de Azure y los placeholders intactos' % modo,
+             r.returncode == 0 and sin_asignar in dec(sa) and not re.search(r'Confirmado al instanciar \([^)]*\): modo \w+, tablero ', dec(sa))
+             and org in g and 'tablero-' not in g, (r.stdout + r.stderr)[-300:] + g)
+    # core.autocrlf=true: los .md con CRLF; DEC-003 y DEC-006 se reescriben igual y conservan el fin de linea
+    cr = mini('crlf')
+    p_cr = os.path.join(cr, 'cerebro-digital', 'modulo-ejemplo', 'arquitectura', 'decisiones.md')
+    with open(p_cr, 'rb') as h:
+        crudo = h.read().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+    with open(p_cr, 'wb') as h:
+        h.write(crudo)
+    r = instanciar(cr, '--modo', 'solo', '--autor', 'ana', '--stack-back', 'Python 3.12')
+    with open(os.path.join(cr, 'cerebro-digital', 'm', 'arquitectura', 'decisiones.md'), 'rb') as h:
+        b = h.read()
+    tx = b.decode('utf-8')
+    caso('con CRLF: DEC-003 y DEC-006 se reescriben y el archivo sigue en CRLF',
+         r.returncode == 0 and '**Confirmado al instanciar** para los temas' in tx and '**Confirmado al instanciar (' in tx
+         and '**Se fija al instanciar**' not in tx and b.count(b'\n') == b.count(b'\r\n'), (r.stdout + r.stderr)[-300:])
+    sa_cr = mini('crlf-sin-tablero')
+    p_cr = os.path.join(sa_cr, 'cerebro-digital', 'modulo-ejemplo', 'arquitectura', 'decisiones.md')
+    with open(p_cr, 'rb') as h:
+        crudo = h.read().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+    with open(p_cr, 'wb') as h:
+        h.write(crudo)
+    r = subprocess.run([sys.executable, '-I', os.path.join(sa_cr, 'bin', 'instanciar.py'), '--proyecto', 'X', '--producto', 'Y',
+                        '--organizacion', 'Z', '--modulo', 'm', '--modo', 'equipo', '--autor', 'ana', '--sin-espejos'],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=tmp)
+    caso('con CRLF y sin --tablero: DEC-006 queda sin asignar', r.returncode == 0 and sin_asignar in dec(sa_cr),
+         (r.stdout + r.stderr)[-300:])
+    ji = mini('tablero-jira')
+    r = instanciar(ji, '--modo', 'equipo', '--tablero', 'jira', '--autor', 'ana')
+    caso('--tablero jira sin --clave: sale 1', r.returncode == 1 and '--clave' in r.stdout, (r.stdout + r.stderr)[-300:])
+    r = instanciar(ji, '--modo', 'equipo', '--tablero', 'jira', '--clave', 'PROY', '--autor', 'ana')
+    caso('--tablero jira --clave PROY: DEC-006 lleva la clave', r.returncode == 0 and 'tablero jira (clave PROY)' in dec(ji),
+         (r.stdout + r.stderr)[-300:])
+    re_ = mini('reinstanciar-otro-tablero')
+    instanciar(re_, '--modo', 'equipo', '--autor', 'ana')
+    antes = dec(re_)
+    r = instanciar(re_, '--modo', 'equipo', '--tablero', 'gitlab', '--autor', 'ana')
+    caso('reinstanciar con un --tablero distinto al de DEC-006: sale 1, deriva a asignar-tablero y no cambia nada',
+         r.returncode == 1 and 'asignar-tablero' in r.stdout and dec(re_) == antes, (r.stdout + r.stderr)[-300:])
+    r = instanciar(re_, '--modo', 'equipo', '--tablero', 'local', '--autor', 'ana')
+    caso('reinstanciar con el mismo tablero (local) sigue en 0', r.returncode == 0, (r.stdout + r.stderr)[-300:])
     t = open(plantilla, encoding='utf-8').read()
     caso('el template trae DEC-005 sin firmar', 'Sin firmar' in t and 'Confirmado para el modo solo' not in t)
     sin = mini('sin-marca')
@@ -192,6 +244,21 @@ def main():
     caso('dice lo que sigue', 'LISTO' in out and 'modo documentar' in out)
     r = subprocess.run(base, capture_output=True, text=True, encoding='utf-8', errors='replace')
     caso('segunda corrida: idempotente (ya instanciado, ya repo, ya enchufado) y 0', r.returncode == 0 and 'ya estaba instanciado' in r.stdout and 'ya es un repositorio' in r.stdout and 'ya estaba enchufado' in r.stdout, (r.stdout + r.stderr)[-400:])
+    # M-077: ya instanciado (tablero sin asignar) y un --tablero distinto: FRENA; con DEC-006 irreconocible, tambien
+    ya_inst = [sys.executable, '-I', os.path.join(copia, 'bin', 'arrancar-proyecto.py'), '--proyecto', 'Gestion de Reservas', '--producto', 'ReservaWeb',
+               '--organizacion', 'Acme', '--modulo', 'reservas', '--modo', 'solo', '--tablero', 'local', '--sin-informe']
+    r = subprocess.run(ya_inst, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    caso('ya instanciado sin tablero y --tablero local: FRENA (1) y deriva a asignar-tablero',
+         r.returncode == 1 and 'asignar-tablero' in r.stdout, (r.stdout + r.stderr)[-300:])
+    if os.path.isfile(dec_reservas):
+        original = open(dec_reservas, encoding='utf-8').read()
+        with open(dec_reservas, 'w', encoding='utf-8', newline='\n') as h:
+            h.write(original.replace('**Confirmado al instanciar (', '**Fijado (', 1))
+        r = subprocess.run(ya_inst, capture_output=True, text=True, encoding='utf-8', errors='replace')
+        with open(dec_reservas, 'w', encoding='utf-8', newline='\n') as h:
+            h.write(original)
+        caso('ya instanciado con la linea de DEC-006 irreconocible y --tablero: FRENA (1), no sigue callado',
+             r.returncode == 1 and 'DEC-006' in r.stdout, (r.stdout + r.stderr)[-300:])
     r = subprocess.run([sys.executable, '-I', os.path.join(copia, 'bin', 'arrancar-proyecto.py'), '--proyecto', 'X', '--producto', 'Y', '--organizacion', 'Z', '--modulo', 'otro', '--modo', 'equipo', '--tablero', 'azure', '--sin-informe'],
                        capture_output=True, text=True, encoding='utf-8', errors='replace')
     r2 = subprocess.run([sys.executable, '-I', os.path.join(copia, 'bin', 'instanciar.py'), '--proyecto', 'X', '--producto', 'Y', '--organizacion', 'Z', '--modulo', 'otro', '--modo', 'equipo', '--desatendido', '--tablero', 'local', '--dry-run'],

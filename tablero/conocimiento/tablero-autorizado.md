@@ -13,6 +13,13 @@ last_updated: 2026-08-28
 
 El PAT de Azure DevOps da acceso a **toda la organización** (no se puede acotar por proyecto en el token). Por eso la restricción de "en qué tablero puede operar el agente" vive **acá, en el skill**, no en el token.
 
+## Tablero sin asignar (`DEC-006`)
+
+Si `DEC-006` dice «⚠ tablero sin asignar», **no hay tablero autorizado**: no se escribe en ninguno (tampoco en el
+local, que lo frena `bin/tablero-local.py`), y un placeholder `{{AZURE_…}}` sin reemplazar más abajo es eso mismo,
+no un destino. Leer o redactar sí; para cargar, primero se asigna con `bin/asignar-tablero.py` (vista previa; escribe
+con `--confirmado`).
+
 ## Tablero local (modo solo, `DEC-006`)
 
 Si el proyecto fijó el **tablero local**, el único tablero autorizado es la carpeta

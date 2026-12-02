@@ -191,6 +191,44 @@ def main():
         codigo.CTX = ctx_viejo
         shutil.rmtree(tmp3, ignore_errors=True)
 
+    # La sonda de repos cuenta infra/ entre las carpetas de repos (M-080): antes decia "0 de 2" (back/, front/) y
+    # el repositorio de infraestructura, que se clona en infra/<repo>, no aparecia nunca.
+    tmp4 = tempfile.mkdtemp(prefix='probar-doctor-infra-')
+    try:
+        for d in ('back', 'front'):
+            os.makedirs(os.path.join(tmp4, d, '.claude', 'skills'))
+        os.makedirs(os.path.join(tmp4, 'infra'))
+        with open(os.path.join(tmp4, 'infra', 'README.md'), 'w', encoding='utf-8') as h:
+            h.write('# infra\n')
+        codigo.CTX = {'root': tmp4.replace('\\', '/'), 'alcance': None, 'res': doctor.res, 'leer': doctor.leer,
+                      'rel': doctor.rel, 'git': doctor.git, 'cierre': ''}
+        r = codigo.sonda_repos()
+        fila = [f for f in r['tabla'][1] if f[0] == 'infra/']
+        caso('repos: infra/ con solo su README aparece como SIN DATOS (no HALLAZGO) y cuenta en el total',
+             fila and fila[0][-1] == 'SIN DATOS' and r['estado'] != 'HALLAZGO' and 'de 3 carpeta' in r['resumen'],
+             r['estado'] + ' ' + r['resumen'][:80] + ' ' + str(r.get('tabla')))
+        os.makedirs(os.path.join(tmp4, 'infra', 'mi-infra'))
+        r = codigo.sonda_repos()
+        fila = [f for f in r['tabla'][1] if f[0].startswith('infra/')]
+        caso('repos: infra/<d> vacia: SIN DATOS (no OK)', fila and fila[0][-1] == 'SIN DATOS', str(fila))
+        with open(os.path.join(tmp4, 'infra', 'mi-infra', 'main.tf'), 'w', encoding='utf-8') as h:
+            h.write('terraform {}\n')
+        r = codigo.sonda_repos()
+        fila = [f for f in r['tabla'][1] if f[0].startswith('infra/')]
+        caso('repos: infra/<d> con main.tf pero sin .git: SIN DATOS (no es un repositorio clonado)',
+             fila and fila[0][-1] == 'SIN DATOS', str(fila))
+        with open(os.path.join(tmp4, 'infra', 'mi-infra', '.git'), 'w', encoding='utf-8') as h:
+            h.write('gitdir: ../../.git/worktrees/mi-infra\n')    # .git como archivo: worktree o submodulo
+        r = codigo.sonda_repos()
+        fila = [f for f in r['tabla'][1] if f[0].startswith('infra/')]
+        caso('repos: infra/<repo> con .git aparece OK', fila and fila[0][-1] == 'OK', str(fila))
+        caso('repos: el resumen habla de repositorio, no de codigo', 'con su repositorio' in r['resumen'], r['resumen'][:80])
+        caso('repos: infra/ no se suma a las unidades que miden las sondas de codigo',
+             not [u for u in codigo.unidades() if u['slot'] == 'infra'])
+    finally:
+        codigo.CTX = ctx_viejo
+        shutil.rmtree(tmp4, ignore_errors=True)
+
     fallas = [n for n, ok, _ in ESPERADOS if not ok]
     print()
     print('%s -- %d de %d casos dieron lo esperado.' % ('OK' if not fallas else 'FALLA', len(ESPERADOS) - len(fallas), len(ESPERADOS)))

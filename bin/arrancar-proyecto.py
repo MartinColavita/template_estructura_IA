@@ -3,7 +3,7 @@
 
     python -I bin/arrancar-proyecto.py --proyecto "Mi proyecto" --producto "Mi app" --organizacion "Yo" --modulo mi-proyecto \
         --modo solo --tablero local [--autor martin] \
-        [--existente <ruta de la carpeta con codigo> --como back [--mover] [--importar-reglas]] \
+        [--existente <ruta de la carpeta con codigo> --como back|front|infra [--mover] [--importar-reglas]] \
         [--azure-org X --azure-proyecto Y --azure-team Z] [--sin-informe] [--dry-run]
 
 Tres estados, nunca dos:  0 = proyecto arrancado   1 = FRENA (un paso fallo; se dice cual y como seguir)   2 = SIN DATOS (esto no es un template, o instanciar no pudo regenerar los espejos)
@@ -47,7 +47,8 @@ def main():
     ap.add_argument('--organizacion', required=True)
     ap.add_argument('--modulo', required=True)
     ap.add_argument('--modo', choices=['solo', 'equipo'], required=True)
-    ap.add_argument('--tablero', choices=['local', 'azure', 'gitlab', 'jira', 'otro'], default='')
+    ap.add_argument('--tablero', choices=['local', 'azure', 'gitlab', 'jira', 'otro'], default='', help='sin --tablero queda sin asignar (bin/asignar-tablero.py)')
+    ap.add_argument('--clave', default='', help='clave del proyecto en jira u otro tablero')
     ap.add_argument('--autor', default='')
     ap.add_argument('--desatendido', action='store_true', help='modo solo: quien arranca firma DEC-005 (modo desatendido)')
     ap.add_argument('--stack-back', default=''); ap.add_argument('--stack-front', default=''); ap.add_argument('--stack-base', default=''); ap.add_argument('--stack-build', default='')
@@ -56,7 +57,7 @@ def main():
     ap.add_argument('--azure-proyecto', default='')
     ap.add_argument('--azure-team', default='')
     ap.add_argument('--existente', default='', help='carpeta con codigo que ya existe, para enchufarla')
-    ap.add_argument('--como', choices=['back', 'front'], default='back')
+    ap.add_argument('--como', choices=['back', 'front', 'infra'], default='back')
     ap.add_argument('--mover', action='store_true')
     ap.add_argument('--importar-reglas', action='store_true')
     ap.add_argument('--sin-informe', action='store_true')
@@ -66,7 +67,7 @@ def main():
         print('SIN DATOS -- %s no es una copia del template (falta cerebro-digital/ o bin/instanciar.py).' % RAIZ)
         return SIN_DATOS
     py = sys.executable
-    tablero = a.tablero or ('local' if a.modo == 'solo' else 'azure')
+    tablero = a.tablero or 'sin asignar'   # M-077: sin default; se asigna despues con bin/asignar-tablero.py
     print('ARRANCAR "%s" en %s  (modo %s, tablero %s%s)%s' % (a.proyecto, RAIZ, a.modo, tablero, (', enchufando ' + a.existente) if a.existente else '', '  (dry-run)' if a.dry_run else ''))
 
     # 1. instanciar (idempotente: si ya esta instanciado, el script lo dice)
@@ -75,12 +76,33 @@ def main():
         ya = ('{{' + 'PROYECTO' + '}}').encode() not in h.read()   # armado por partes: el instanciador reemplaza el literal
     if ya and os.path.isdir(os.path.join(RAIZ, 'cerebro-digital', a.modulo)):
         print('--- [1/5] instanciar: ya estaba instanciado (modulo %s); se saltea' % a.modulo)
+        if a.tablero:
+            # M-077: un --tablero distinto al de DEC-006 no se aplica en silencio: se asigna con asignar-tablero.py
+            import importlib.util
+            spec = importlib.util.spec_from_file_location('instanciar', os.path.join(RAIZ, 'bin', 'instanciar.py'))
+            inst = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(inst)
+            m = inst.estado_dec006(inst.leer(os.path.join(RAIZ, 'cerebro-digital', a.modulo, 'arquitectura', 'decisiones.md'))[0] or '')
+            if m is None:
+                print('FRENA -- pediste --tablero %s y no reconozco la linea de Estado de DEC-006 en cerebro-digital/%s/'
+                      'arquitectura/decisiones.md: no se puede saber que tablero tiene. Revisala a mano y asignalo con  '
+                      'python -I bin/asignar-tablero.py --tablero %s ...' % (a.tablero, a.modulo, a.tablero))
+                return FRENA
+            if (m.group('tablero') or '').strip() != inst.describir_tablero(a.tablero, a.clave.strip()).strip():
+                print('FRENA -- DEC-006 dice tablero %s y pediste --tablero %s: no se cambia aca. Usa  python -I '
+                      'bin/asignar-tablero.py --tablero %s ...  (vista previa; escribe con --confirmado).'
+                      % (m.group('tablero') or 'sin asignar', a.tablero, a.tablero))
+                return FRENA
         if a.desatendido:
             print('    AVISO -- --desatendido NO se aplico: DEC-005 sigue como esta en decisiones.md. Para firmarla: '
                   'python -I bin/instanciar.py <los mismos datos> --modo solo --desatendido --autor "<vos>"')
     else:
         args = [py, '-I', os.path.join(RAIZ, 'bin', 'instanciar.py'), '--proyecto', a.proyecto, '--producto', a.producto,
-                '--organizacion', a.organizacion, '--modulo', a.modulo, '--modo', a.modo, '--tablero', tablero]
+                '--organizacion', a.organizacion, '--modulo', a.modulo, '--modo', a.modo]
+        if a.tablero:
+            args += ['--tablero', a.tablero]
+        if a.clave:
+            args += ['--clave', a.clave]
         for k in ('stack_back', 'stack_front', 'stack_base', 'stack_build', 'comando_tests_back', 'comando_tests_front', 'stack_e2e'):
             if getattr(a, k):
                 args += ['--' + k.replace('_', '-'), getattr(a, k)]
@@ -157,7 +179,11 @@ def main():
 
     print('')
     print('LISTO. Lo que sigue (lo decide una persona):')
-    if a.existente:
+    if a.existente and a.como == 'infra':
+        n = os.path.basename(a.existente.rstrip('\\/'))
+        print('  - auditar el codigo de infraestructura:  python -I bin/auditar-iac.py --repo infra/%s' % n)
+        print('  - "revisa la infraestructura de infra/%s" (puerta arquitectura-e-infraestructura; plan y apply los corre el pipeline, nunca la IA)' % n)
+    elif a.existente:
         print('  - "absorbe la app de %s/%s en modo documentar": lee borrador/adopcion/, cada item entra al Cerebro con tu si' % (a.como, os.path.basename(a.existente.rstrip('\\/'))))
     print('  - DEC-003 (el stack) en lo que no se dijo al arrancar, y las guias tdd-stack-*.md')
     print('  - la primera ficha funcional: cerebro-digital/%s/funcional/plantilla-ficha-flujo.md' % a.modulo)

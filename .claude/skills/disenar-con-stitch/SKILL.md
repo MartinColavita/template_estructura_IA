@@ -73,3 +73,5 @@ cada una: `references/indice-seccion.md` (lo genera `bin/puerta-skills.py`); lee
 - **No escribe código del front** ni copia el HTML de Stitch al repo: eso es una Tarea con TDD.
 - La API key vive en una variable de entorno; nunca en un archivo ni en el chat.
 - Todo en español (Argentina).
+
+**Qué sigue:** la pantalla promovida se baja a tickets por la puerta `tickets` ([[sincronizar-backlog]]).

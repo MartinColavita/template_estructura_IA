@@ -37,7 +37,8 @@ el **manual o la documentación de la aplicación** → `documentar-aplicacion`.
 
 **Por función**: **tickets** (redactar, cargar, bajar una ficha, lote, consultar, tomar, comentar, cerrar, auditar, estimar) → `tickets`; arquitectura, infraestructura o el diseño de la red → `arquitectura-e-infraestructura`; el pipeline (y su YAML) o un
 despliegue → `despliegue-continuo`; un servidor o «no llega, no resuelve» → `operacion-de-servidores`; seguridad → `seguridad`; **GitLab** (el
-proyecto, los ajustes de CI fuera del YAML, los runners, la instancia) → `gestion-de-gitlab`.
+proyecto, los ajustes de CI fuera del YAML, los runners, la instancia) → `gestion-de-gitlab`; arrancar un proyecto →
+`arrancar-proyecto`; una aplicación existente para modernizar → `planificar-modernizacion`.
 
 ---
 

@@ -27,7 +27,7 @@ El mismo esqueleto sirve para un desarrollo personal y para un equipo, y los flu
 
 | | Modo solo | Modo equipo |
 |---|---|---|
-| Tablero | Local: `cerebro-digital/<modulo>/backlog/` con `bin/tablero-local.py` (sin MCP, sin tokens) | Azure DevOps, GitLab Issues, Jira u otro del mercado por su MCP (`--tablero azure|gitlab|jira|otro`; con `gitlab`, el destino es el de `arquitectura/gitlab.md`; la tabla de herramientas por función traduce) |
+| Tablero | Local: `cerebro-digital/<modulo>/backlog/` con `bin/tablero-local.py` (sin MCP, sin tokens) | Azure DevOps, GitLab Issues, Jira u otro del mercado por su MCP (`--tablero azure|gitlab|jira|otro`; sin `--tablero`, sin asignar hasta `bin/asignar-tablero.py`; con `gitlab`, el destino es el de `arquitectura/gitlab.md`; la tabla de herramientas por función traduce) |
 | Conocimiento | Directo a `develop`, por `cerebro-curator` con tu «sí» | Igual; si hay un segundo dev, cada uno en su rama y lo integra un Merge Request que revisa el otro |
 | Verificación | Otro agente del mismo motor, contexto limpio (DEC-005) | El otro motor |
 | Confirmaciones | Las que deje DEC-005 si la firmaste al arrancar; sin firma, todas | Todas las de los GATEs |
@@ -42,7 +42,10 @@ Nada se borra al elegir: las skills del otro modo quedan disponibles por si el p
    ```bash
    python -I bin/instanciar.py --modo solo --tablero local --proyecto "Gestión de Reservas" --producto "ReservaWeb" --organizacion "Acme" --modulo reservas
    python -I bin/instanciar.py --modo equipo --tablero azure --proyecto "Gestión de Reservas" --producto "ReservaWeb" --organizacion "Acme" --modulo reservas --azure-org acme-devops --azure-proyecto "Reservas" --azure-team "Reservas Team"
+   python -I bin/instanciar.py --modo equipo --proyecto "Gestión de Reservas" --producto "ReservaWeb" --organizacion "Acme" --modulo reservas
    ```
+
+   **El tablero no tiene valor por defecto** (M-077): sin `--tablero`, en cualquier modo, `DEC-006` queda «⚠ tablero sin asignar» y nada se escribe en ningún tablero (tampoco en el local) hasta asignarlo. Con `--tablero jira|otro` va también `--clave PROY`. Para asignarlo o cambiarlo después: `python -I bin/asignar-tablero.py --tablero local|azure|gitlab|jira|otro [--azure-org … --azure-proyecto … --azure-team …] [--clave PROY]` muestra la vista previa y escribe sólo con `--confirmado`. Volver a correr el instanciador con otro `--tablero` frena y deriva a ese comando. Los placeholders de Azure se reemplazan sólo si el tablero es Azure.
 
    Reemplaza los placeholders en todos los archivos de texto, renombra `cerebro-digital/modulo-ejemplo/` al slug del módulo (y todas las referencias), regenera los espejos de skills y agentes, y te deja la lista de lo que sigue. Con `--dry-run` muestra qué haría sin tocar nada.
 

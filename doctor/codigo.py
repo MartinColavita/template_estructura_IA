@@ -353,6 +353,29 @@ def sonda_repos():
                               u["stack"],
                               str(len(sl)) + " slice(s): " + (", ".join(sorted(sl)) or "-"),
                               "OK"])
+    # infra/ (M-080): el repositorio de infraestructura se clona en infra/<repo>, igual que back/ y front/,
+    # pero NO es un slot de codigo: no tiene espejo de skills de desarrollo y las sondas de codigo (capas,
+    # slices, costura back-front) no aplican a Terraform o manifiestos. Se cuenta aca, aparte de unidades(),
+    # para que el total diga las tres carpetas sin despertar sondas que medirian otra cosa.
+    filas_infra = []
+    if not CTX.get("alcance") and "infra" not in ss and os.path.isdir(CTX["root"] + "/infra"):
+        repos_infra = [d for d in _dirs(CTX["root"] + "/infra")
+                       if d not in BASURA and not d.startswith(".")]
+        if not repos_infra:
+            filas_infra.append(["infra/", "solo el README", "-",
+                                "todavia no se clono el repositorio de infraestructura aca",
+                                "SIN DATOS"])
+        for d in repos_infra:
+            # OK solo con un repositorio clonado de verdad: .git como carpeta, o como archivo
+            # (worktree o submodulo). Una carpeta suelta, vacia o con archivos sueltos, no lo es.
+            if os.path.exists(CTX["root"] + "/infra/" + d + "/.git"):
+                filas_infra.append(["infra/" + d + "/", "repositorio de infraestructura", "iac",
+                                    "no lo miden las sondas de codigo: lo audita "
+                                    "bin/auditar-iac.py --repo infra/" + d, "OK"])
+            else:
+                filas_infra.append(["infra/" + d + "/", "carpeta sin .git", "-",
+                                    "no es un repositorio clonado: clonalo con git clone "
+                                    "<url> infra/" + d, "SIN DATOS"])
     if not ss:
         return _res("Repos de codigo conectados", "SIN DATOS",
                     "No se encontro ninguna carpeta preparada para alojar un repositorio "
@@ -373,13 +396,19 @@ def sonda_repos():
                 "dependencias sin usar, puerta de seguridad, puerta de calidad y "
                 "practicas y patrones")
     con_codigo = [f for f in filas if f[4] == "OK"]
-    estado = "OK" if len(con_codigo) == len(filas) else "SIN DATOS"
-    resumen = (str(len(con_codigo)) + " de " + str(len(filas)) + " carpeta(s) con codigo. ")
-    if estado == "OK":
+    codigo_completo = len(con_codigo) == len(filas)
+    todas = filas + filas_infra
+    con_algo = [f for f in todas if f[4] == "OK"]
+    estado = "OK" if len(con_algo) == len(todas) else "SIN DATOS"
+    resumen = (str(len(con_algo)) + " de " + str(len(todas)) + " carpeta(s) con su repositorio. ")
+    if codigo_completo:
         resumen += "Las nueve sondas de codigo corren sobre todas."
     else:
         resumen += ("Mientras falte codigo, estas nueve sondas quedan dormidas: " +
                     DORMIDAS + ".")
+    if any(f[4] == "SIN DATOS" for f in filas_infra):
+        resumen += " infra/ todavia no tiene su repositorio de infraestructura."
+    filas = todas
     return _res("Repos de codigo conectados", estado, resumen,
         (["Carpeta", "Contenido", "Stack", "Detalle", "Estado"], filas),
         significa="El backend y cada front viven en su PROPIO repositorio de git, y se "

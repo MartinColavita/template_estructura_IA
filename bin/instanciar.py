@@ -8,6 +8,7 @@
     python -I bin/instanciar.py ... --dry-run      (muestra que haria, no toca nada)
     python -I bin/instanciar.py ... --sin-espejos  (no regenera .claude/ ni .agents/)
     python -I bin/instanciar.py --modo solo --tablero local --proyecto ... (sin Azure: el tablero son archivos del Cerebro)
+    python -I bin/instanciar.py --modo equipo --proyecto ...   (sin --tablero: queda SIN ASIGNAR; bin/asignar-tablero.py lo asigna)
     python -I bin/instanciar.py --modo solo --desatendido ...  (quien instancia firma DEC-005, el modo desatendido)
 
 QUE HACE, en orden:
@@ -53,6 +54,100 @@ ESPEJOS = (
     (os.path.join('cerebro-digital', 'configuracion-ia', 'agentes'),
      (os.path.join('.agents', 'agents'), os.path.join('.claude', 'agents'))),
 )
+
+
+# DEC-006, linea de Estado (M-077). Con tablero:   **Confirmado al instanciar (F): modo M, tablero T, autor A.**
+# Sin tablero:   **Confirmado al instanciar (F): modo M, autor A.** <SIN_ASIGNAR>.   La lee y la reescribe
+# bin/asignar-tablero.py; bin/tablero-local.py frena si encuentra SIN_ASIGNAR.
+SIN_ASIGNAR = chr(0x26a0) + ' tablero sin asignar (se asigna con `bin/asignar-tablero.py`)'
+RE_ESTADO_DEC006 = re.compile(r'\*\*Confirmado al instanciar \((?P<fecha>[^)]*)\): modo (?P<modo>solo|equipo), '
+                              r'(?:tablero (?P<tablero>[^\r\n]+?), )?autor (?P<autor>[^\r\n]*?)\.\*\*'
+                              r'(?P<sin> ' + re.escape(SIN_ASIGNAR) + r'\.)?')
+
+
+def validar_dato_tablero(nombre, valor):
+    """None si el dato del tablero (org, proyecto, team, clave) sirve; si no, el motivo. Se valida ANTES de escribir:
+    un placeholder dejaria el GATE apuntando a nada, y un salto de linea o un backtick inyectarian texto en los .md."""
+    v = valor.strip()
+    if not v:
+        return '%s no puede estar vacio' % nombre
+    for malo, porque in (('{{', 'un placeholder'), ('}}', 'un placeholder'), ('%7b', 'un placeholder codificado'),
+                         ('%7d', 'un placeholder codificado'), ('`', 'un backtick'), ('\r', 'un salto de linea'),
+                         ('\n', 'un salto de linea')):
+        if malo in v.lower():
+            return '%s trae %s: va el valor real, en una sola linea' % (nombre, porque)
+    return None
+
+
+def validar_clave(clave):
+    if validar_dato_tablero('--clave', clave) or not re.fullmatch(r'[A-Z][A-Z0-9]*', clave.strip()):
+        return '--clave tiene que ser la clave del proyecto (mayusculas y numeros, p. ej. PROY)'
+    return None
+
+
+def describir_tablero(tablero, clave=''):
+    if tablero == 'gitlab':   # el destino no se pide: es el de la ficha, que ya rige el GATE de GITLAB
+        return 'gitlab (GitLab Issues; destino autorizado: arquitectura/gitlab.md)'
+    if tablero in ('jira', 'otro'):
+        return '%s (clave %s)' % (tablero, clave)
+    return tablero
+
+
+def linea_estado(fecha, modo, desc, autor):
+    """desc vacio = sin asignar."""
+    if not desc:
+        return '**Confirmado al instanciar (%s): modo %s, autor %s.** %s.' % (fecha, modo, autor, SIN_ASIGNAR)
+    return '**Confirmado al instanciar (%s): modo %s, tablero %s, autor %s.**' % (fecha, modo, desc, autor)
+
+
+def seccion_dec006(texto):
+    if '## DEC-006' not in texto:
+        return ''
+    return re.split(r'\r?\n## ', texto.split('## DEC-006', 1)[1], maxsplit=1)[0]
+
+
+def estado_dec006(texto):
+    """El match de la linea de Estado de DEC-006, o None si no esta o no se reconoce."""
+    return RE_ESTADO_DEC006.search(seccion_dec006(texto))
+
+
+def tablero_de_estado(m):
+    """'sin-asignar', o el nombre corto (local, azure, gitlab, jira, otro)."""
+    if not m.group('tablero'):
+        return 'sin-asignar'
+    return m.group('tablero').split()[0]
+
+
+def reemplazar_pie_dec006(texto, pie):
+    """Reemplaza la ultima linea '_Ult. modif.: ..._' de la seccion DEC-006 por pie (conserva el fin de linea)."""
+    i = texto.find('## DEC-006')
+    if i < 0:
+        return texto
+    fin = re.search(r'\r?\n## ', texto[i + 1:])
+    j = (i + 1 + fin.start()) if fin else len(texto)
+    seccion = texto[i:j]
+    pies = list(re.finditer(r'(?m)^_Últ\. modif\.:[^\r\n]*', seccion))
+    if not pies:
+        return texto
+    u = pies[-1]
+    return texto[:i] + seccion[:u.start()] + pie + seccion[u.end():] + texto[j:]
+
+
+def pares_azure(org, proyecto, team):
+    ph = lambda n: '{' + '{' + n + '}' + '}'   # por partes: este archivo no se reemplaza, pero asi no confunde a nadie
+    return [(ph('AZURE_ORG'), org), (ph('AZURE_PROYECTO'), proyecto), (ph('AZURE_TEAM'), team),
+            # la URL del tablero lleva los espacios codificados
+            ('%7B%7BAZURE_PROYECTO%7D%7D', proyecto.replace(' ', '%20')),
+            ('%7B%7BAZURE_TEAM%7D%7D', team.replace(' ', '%20'))]
+
+
+def archivos_con(pares):
+    out = []
+    for ruta in archivos_de_texto():
+        texto, _ = leer(ruta)
+        if texto is not None and any(v in texto for v, _ in pares):
+            out.append(ruta)
+    return out
 
 
 def es_texto(ruta):
@@ -161,7 +256,8 @@ def main():
     ap.add_argument('--organizacion', required=True, help='nombre de la organizacion, p. ej. "Acme"')
     ap.add_argument('--modulo', required=True, help='slug del modulo del Cerebro (minusculas, numeros y guiones), p. ej. reservas')
     ap.add_argument('--modo', choices=['solo', 'equipo'], required=True, help='solo (desarrollo personal) o equipo; se pregunta en cada proyecto (DEC-006)')
-    ap.add_argument('--tablero', choices=['local', 'azure', 'gitlab', 'jira', 'otro'], default='', help='local (archivos en el Cerebro), azure (MCP), gitlab (GitLab Issues, destino de arquitectura/gitlab.md), jira u otro tablero por MCP; por defecto local en modo solo y azure en modo equipo')
+    ap.add_argument('--tablero', choices=['local', 'azure', 'gitlab', 'jira', 'otro'], default='', help='local (archivos en el Cerebro), azure (MCP), gitlab (GitLab Issues, destino de arquitectura/gitlab.md), jira u otro tablero por MCP; sin --tablero queda SIN ASIGNAR en cualquier modo (se asigna despues con bin/asignar-tablero.py)')
+    ap.add_argument('--clave', default='', help='clave del proyecto en jira u otro tablero (PROY); obligatoria con --tablero jira|otro')
     ap.add_argument('--autor', default='', help='quien instancia: queda en DEC-006 y es el nombre que firma aceptadas y cortes; por defecto git config user.name')
     ap.add_argument('--desatendido', action='store_true', help='solo con --modo solo: quien instancia firma DEC-005 (modo desatendido); sin esto queda sin firmar')
     ap.add_argument('--stack-back', default='', help='lenguaje y framework del back (DEC-003), p. ej. "Python 3.12 + FastAPI"; vacio = se decide antes de la primera Tarea')
@@ -187,16 +283,32 @@ def main():
     if a.desatendido and a.modo != 'solo':
         print('ERROR: --desatendido firma la columna del modo solo de DEC-005; en modo equipo la decide el equipo.')
         return 1
-    tablero = a.tablero or ('local' if a.modo == 'solo' else 'azure')
-    if tablero == 'azure':
+    # M-077: sin --tablero no hay default (ni local ni azure): queda sin asignar y nada escribe en un tablero
+    if a.tablero == 'azure':
         for nombre, valor in (('--azure-org', a.azure_org), ('--azure-proyecto', a.azure_proyecto), ('--azure-team', a.azure_team)):
-            if not valor.strip():
-                print('ERROR: con --tablero azure, %s no puede estar vacio.' % nombre)
+            motivo = validar_dato_tablero(nombre, valor)
+            if motivo:
+                print('ERROR: con --tablero azure, %s. No se toco nada.' % motivo)
                 return 1
+    if a.tablero in ('jira', 'otro') and validar_clave(a.clave):
+        print('ERROR: con --tablero %s, %s. No se toco nada.' % (a.tablero, validar_clave(a.clave)))
+        return 1
+    # ya instanciado: el tablero se cambia con asignar-tablero.py, nunca aca (antes informaba un cambio que no hacia)
+    tablero_previo = None
+    dec_previo = os.path.join(RAIZ, 'cerebro-digital', a.modulo, 'arquitectura', 'decisiones.md')
+    if os.path.isfile(dec_previo):
+        m_prev = estado_dec006(leer(dec_previo)[0] or '')
+        if m_prev is not None:
+            tablero_previo = m_prev
+            if a.tablero and (m_prev.group('tablero') or '') != describir_tablero(a.tablero, a.clave.strip()):
+                print('ERROR: este proyecto ya esta instanciado y DEC-006 dice tablero %s; --tablero %s no lo cambia. Para '
+                      'asignarlo o cambiarlo:  python -I bin/asignar-tablero.py --tablero %s ...  (vista previa; escribe con '
+                      '--confirmado). No se toco nada.' % (m_prev.group('tablero') or 'sin asignar', a.tablero, a.tablero))
+                return 1
+    if tablero_previo is not None and not a.tablero:
+        tablero = tablero_previo.group('tablero') or 'sin asignar'
     else:
-        a.azure_org, a.azure_proyecto, a.azure_team = ('tablero-' + tablero,) * 3
-    if tablero == 'gitlab':   # el destino no se pide: es el de la ficha, que ya rige el GATE de GITLAB
-        tablero = 'gitlab (GitLab Issues; destino autorizado: arquitectura/gitlab.md)'
+        tablero = describir_tablero(a.tablero, a.clave.strip()) if a.tablero else 'sin asignar'
     autor = a.autor.strip()
     if not autor:
         try:
@@ -227,13 +339,10 @@ def main():
     print('Instanciando el template en %s%s' % (RAIZ, modo))
 
     # 1. placeholders
-    pares = [
-        ('{{PROYECTO}}', a.proyecto), ('{{PRODUCTO}}', a.producto), ('{{ORGANIZACION}}', a.organizacion),
-        ('{{AZURE_ORG}}', a.azure_org), ('{{AZURE_PROYECTO}}', a.azure_proyecto), ('{{AZURE_TEAM}}', a.azure_team),
-        # la URL del tablero lleva los espacios codificados
-        ('%7B%7BAZURE_PROYECTO%7D%7D', a.azure_proyecto.replace(' ', '%20')),
-        ('%7B%7BAZURE_TEAM%7D%7D', a.azure_team.replace(' ', '%20')),
-    ]
+    pares = [('{{PROYECTO}}', a.proyecto), ('{{PRODUCTO}}', a.producto), ('{{ORGANIZACION}}', a.organizacion)]
+    if a.tablero == 'azure':
+        # M-077: solo con Azure; con otro tablero (o sin asignar) quedan como placeholders, nunca con un destino falso
+        pares += pares_azure(a.azure_org.strip(), a.azure_proyecto.strip(), a.azure_team.strip())
     n = reemplazar_en_todo(pares, a.dry_run)
     print('[1/4] placeholders reemplazados en %d archivo(s)' % n)
 
@@ -267,8 +376,8 @@ def main():
             # \r?\n: en un clon con core.autocrlf=true el archivo tiene CRLF y un literal con \n no lo encontraba
             texto = re.sub(r'\*\*Se fija al instanciar\*\* con `bin/instanciar\.py --modo solo\|equipo --tablero local\|azure(?:\|gitlab)?` y queda\r?\nescrito acá\. '
                            + chr(0x26a0) + ' ' + re.escape(marca),
-                           lambda m: '**Confirmado al instanciar (%s): modo %s, tablero %s, autor %s.**' % (
-                               datetime.date.today().isoformat(), a.modo, tablero, autor), texto, count=1)
+                           lambda m: linea_estado(datetime.date.today().isoformat(), a.modo,
+                                                  '' if tablero == 'sin asignar' else tablero, autor), texto, count=1)
             texto = texto.replace(marca, 'modo %s, tablero %s' % (a.modo, tablero))
         sin_firma = re.search(MARCA_SIN_FIRMA, texto)
         if a.desatendido and sin_firma:
@@ -293,8 +402,9 @@ def main():
                     texto = texto.replace(fila_vieja, '| %s | %s | Confirmado al instanciar (%s) |' % (tema, valor.strip(), datetime.date.today().isoformat()), 1)
                     fijados += 1
         if fijados:
-            texto = texto.replace('**Estado:** ⚠ **A definir por el equipo.** Hasta que exista, toda skill que dependa del stack\nreporta `SIN DATOS` en lo que no pueda verificar.',
-                                  '**Estado:** **Confirmado al instanciar** para los temas marcados abajo; el resto ⚠ a definir antes de la primera Tarea que lo necesite (hasta entonces reporta `SIN DATOS`).', 1)
+            # \r?\n: con core.autocrlf=true el archivo tiene CRLF y un literal con \n no lo encontraba
+            texto = re.sub(r'\*\*Estado:\*\* ⚠ \*\*A definir por el equipo\.\*\* Hasta que exista, toda skill que dependa del stack\r?\nreporta `SIN DATOS` en lo que no pueda verificar\.',
+                           lambda m: '**Estado:** **Confirmado al instanciar** para los temas marcados abajo; el resto ⚠ a definir antes de la primera Tarea que lo necesite (hasta entonces reporta `SIN DATOS`).', texto, count=1)
         if not a.dry_run:
             escribir(dec, texto, bom)
     # 2-quater. las guias del stack: la fila del stack y el comando de la suite, si se dijeron
@@ -352,8 +462,10 @@ def main():
         print('  - el tablero es cerebro-digital/%s/backlog/ (bin/tablero-local.py); el toolkit de Azure queda disponible por si se cambia' % a.modulo)
     elif tablero.startswith('gitlab'):
         print('  - tablero GitLab Issues: completar el destino autorizado de arquitectura/gitlab.md y el mapeo de arquitectura/gitlab-tablero.md')
-    elif tablero in ('jira', 'otro'):
+    elif tablero.split()[0] in ('jira', 'otro'):
         print('  - tablero %s por MCP: completar su columna en la tabla de herramientas por funcion (integracion-azure-mcp/00-index.md) y el guard en tablero-autorizado.md' % tablero)
+    elif tablero == 'sin asignar':
+        print('  - tablero SIN ASIGNAR: nada se escribe en ningun tablero (tampoco el local) hasta  python -I bin/asignar-tablero.py --tablero local|azure|gitlab|jira|otro  (vista previa; escribe con --confirmado)')
     print('  - git init (o clonar el remoto vacio) y  python -I bin/instalar.py  (hook, agentes, espejos, spec de skills)')
     print('  - cerebro-digital/contexto.md y fuentes.md')
     print('  - tablero/conocimiento/contexto-proyecto.md (slices, etiquetas, proceso)')

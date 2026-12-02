@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """Enchufa un proyecto que YA existe (una carpeta en el Escritorio, con o sin Claude Code) a este nucleo, en un comando.
 
-    python -I bin/adoptar-proyecto.py <ruta-del-proyecto> [--como back|front] [--enlazar|--mover] [--importar-reglas] [--destino <carpeta>] [--dry-run]
+    python -I bin/adoptar-proyecto.py <ruta-del-proyecto> [--como back|front|infra] [--enlazar|--mover] [--importar-reglas] [--destino <carpeta>] [--dry-run]
 
 Tres estados, nunca dos:  0 = enchufado   1 = FRENA (ya existe el destino, o la ruta no sirve)   2 = SIN DATOS (esto no es un nucleo)
 
 POR QUE EXISTE. "Tengo una carpeta con mi proyecto y quiero sumarle el template" tenia cinco pasos a mano y
 dos formas de hacerlo mal (mover el repo adentro del repo del Cerebro y versionarlo, o copiar reglas al
 CLAUDE.md del proyecto a ojo). Esto hace lo mecanico, en orden, y deja un informe:
-  1. Enlaza (por defecto) o mueve la carpeta del proyecto a back/<nombre> o front/<nombre> del nucleo. Enlazar
+  1. Enlaza (por defecto) o mueve la carpeta del proyecto a back/<nombre>, front/<nombre> o infra/<nombre> del nucleo. Enlazar
      = la carpeta sigue donde estaba (un enlace de directorio: junction en Windows, symlink en el resto); el
      nucleo la ve adentro y .gitignore ya la ignora. Nada del proyecto se versiona en el nucleo.
   2. Corre relevar-config-ia.py (que configuracion de IA trae), inventariar-codigo.py y radiografiar-codigo.py
@@ -52,7 +52,7 @@ def enlazar(origen, destino):
 def main():
     ap = argparse.ArgumentParser(description='Enchufa un proyecto existente al nucleo.')
     ap.add_argument('ruta')
-    ap.add_argument('--como', choices=['back', 'front'], default='back')
+    ap.add_argument('--como', choices=['back', 'front', 'infra'], default='back')
     ap.add_argument('--mover', action='store_true', help='mover la carpeta en vez de enlazarla')
     ap.add_argument('--importar-reglas', action='store_true', help='agregar al CLAUDE.md del proyecto la linea que importa AGENTS.md del nucleo')
     ap.add_argument('--destino', default='', help='carpeta destino (por defecto <nucleo>/<como>/<nombre>)')
@@ -143,7 +143,12 @@ def main():
 
     # 4. que sigue
     print('[4/4] lo que sigue:')
-    if sin_codigo:
+    if a.como == 'infra':
+        # Infraestructura como codigo: no es una app que se absorbe al Cerebro con absorber-aplicacion; la
+        # mira la puerta arquitectura-e-infraestructura y la audita auditar-iac (GATE de INFRAESTRUCTURA).
+        print('  - auditar el codigo de infraestructura:  python -I bin/auditar-iac.py --repo infra/%s' % nombre)
+        print('  - abrir Claude Code parado en el nucleo (%s) y pedir: "revisa la infraestructura de infra/%s" (puerta arquitectura-e-infraestructura; plan y apply los corre el pipeline, nunca la IA)' % (RAIZ, nombre))
+    elif sin_codigo:
         print('  - este proyecto todavia NO tiene codigo (solo documentacion): no se absorbe como app. Pedir: "procesa los documentos de %s/%s" (curaduria por cerebro-orquestador; ADR -> DEC heredadas; .feature -> Escenarios); inventario y radiografia recien cuando haya codigo' % (a.como, nombre))
     else:
         print('  - abrir Claude Code parado en el nucleo (%s) y pedir: "absorbe la app de %s/%s en modo documentar"' % (RAIZ, a.como, nombre))

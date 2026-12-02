@@ -60,6 +60,7 @@ TURNOS = '3'
 def leer_eventos(texto):
     """{'skills': [nombres invocados, en orden], 'malformados': n, 'contaminado': [..], 'resultado': subtype}."""
     out = {'skills': [], 'malformados': 0, 'contaminado': [], 'resultado': None, 'secuencia': []}
+    pos = {}  # tool_use_id -> indice en la secuencia, para marcar los intentos denegados
     for linea in (texto or '').splitlines():
         linea = linea.strip()
         if not linea:
@@ -83,6 +84,9 @@ def leer_eventos(texto):
             if isinstance(c, dict) and c.get('type') == 'tool_result':
                 if ARCHIVO_CORPUS.search(json.dumps(c.get('content'), ensure_ascii=False).replace('\\\\', '/')):
                     out['contaminado'].append('salida de herramienta')
+                i = pos.pop(c.get('tool_use_id'), None)
+                if c.get('is_error') is True and i is not None and not out['secuencia'][i].startswith('Skill:'):
+                    out['secuencia'][i] += '(denegado)'
                 continue
             if not isinstance(c, dict) or c.get('type') != 'tool_use':
                 continue
@@ -90,6 +94,8 @@ def leer_eventos(texto):
             if CARPETA_CORPUS in json.dumps(entrada, ensure_ascii=False).replace('\\\\', '/'):
                 out['contaminado'].append(str(c.get('name')))
             if c.get('name') != 'Skill':
+                if isinstance(c.get('id'), str):
+                    pos[c['id']] = len(out['secuencia'])
                 out['secuencia'].append(str(c.get('name')))
                 continue
             nombre = entrada.get('skill') if isinstance(entrada, dict) else None

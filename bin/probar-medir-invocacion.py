@@ -106,6 +106,12 @@ def main():
     ev = m.leer_eventos(real)
     caso('secuencia y subtype', ev['secuencia'] == ['Skill:cerebro-orquestador', 'Skill:seguridad'] and
          ev['resultado'] == 'error_max_turns', str(ev))
+    # un intento denegado (tool_result con is_error) no cuenta como corrido
+    negado = json.dumps({'type': 'user', 'message': {'role': 'user', 'content': [
+        {'type': 'tool_result', 'tool_use_id': 'toolu_1', 'is_error': True, 'content': 'permiso denegado'}]}})
+    ev = m.leer_eventos('\n'.join([INIT, uso('Bash', {'command': 'ls'}), negado,
+                                   uso('Skill', {'skill': 'seguridad'}), FIN]))
+    caso('intento denegado -> Bash(denegado)', ev['secuencia'] == ['Bash(denegado)', 'Skill:seguridad'], str(ev['secuencia']))
     # contaminacion por lo que DEVUELVE una herramienta
     ev = m.leer_eventos('\n'.join([INIT, uso('Glob', {'pattern': '**/*.md'}),
                                    salida('cerebro-digital/configuracion-ia/puerta-de-skills/invocacion.md'),

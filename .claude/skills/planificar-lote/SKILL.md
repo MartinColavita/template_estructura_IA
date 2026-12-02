@@ -150,7 +150,6 @@ reintentar un alta se busca por título que no se haya creado igual: un reintent
 
 ## Contexto adicional
 
-- Cardinalidad y traza del árbol: [[sincronizar-backlog]] · [[organizacion-y-trazabilidad]]
-- Un ítem por vez: [[redactar-tarea]] · [[cargar-a-azure]]
-- Auditorías: [[auditar-historia]] · [[auditar-tarea]] · [[analizar-tareas]]
-- Sellos y comentarios: [[comentar-tarea]]
+[[sincronizar-backlog]] · [[organizacion-y-trazabilidad]] · [[redactar-tarea]] · [[cargar-a-azure]] · [[auditar-historia]] · [[auditar-tarea]] · [[analizar-tareas]] · [[comentar-tarea]]
+
+**Qué sigue:** desarrollarlas, [[desarrollar-asignadas]] o [[tomar-tarea]].

@@ -77,6 +77,36 @@ def dec005_firmada(dir_tablero):
     return '**Confirmado para el modo solo (' in seccion
 
 
+def _dec006_bloquea(p):
+    """None si el archivo no existe o no tiene DEC-006; si no, True cuando bloquea la escritura: el tablero esta sin
+    asignar, o la linea de Estado no se reconoce (no se puede saber). El template sin instanciar (su marca
+    '<se fija al instanciar>') no bloquea: todavia no hay proyecto que haya decidido nada."""
+    try:
+        with open(p, encoding='utf-8-sig') as h:
+            t = h.read()
+    except OSError:
+        return None
+    if '## DEC-006' not in t:
+        return None
+    seccion = re.split(r'\r?\n## ', t.split('## DEC-006', 1)[1], maxsplit=1)[0]
+    if 'tablero sin asignar (se asigna con `bin/asignar-tablero.py`)' in seccion:
+        return True
+    if '<se fija al instanciar>' in seccion:
+        return False
+    return '**Confirmado al instanciar (' not in seccion
+
+
+def tablero_sin_asignar(dir_tablero):
+    """True si no se puede escribir porque DEC-006 dice que el tablero esta sin asignar (M-077), o no se puede saber.
+    Primero el decisiones.md del modulo dueno de la carpeta; si la carpeta no esta al lado de uno (otra ruta, una
+    subcarpeta), falla cerrado: mira los de todos los modulos de cerebro-digital/ y bloquea si alguno bloquea. Un repo
+    sin ningun decisiones.md con DEC-006 (una carpeta temporal, una copia minima) no tiene DEC que mirar: no bloquea."""
+    propio = _dec006_bloquea(os.path.join(os.path.dirname(dir_tablero), 'arquitectura', 'decisiones.md'))
+    if propio is not None:
+        return propio
+    return any(_dec006_bloquea(p) for p in glob.glob(os.path.join(RAIZ, 'cerebro-digital', '*', 'arquitectura', 'decisiones.md')))
+
+
 def leer(p):
     with open(p, 'r', encoding='utf-8-sig', errors='replace') as h:
         return h.read()
@@ -165,6 +195,11 @@ def main():
     if dir_ is None:
         print('SIN DATOS -- no puedo ubicar el tablero: pasa --tablero <carpeta> (hay cero o varios modulos en cerebro-digital/).')
         return SIN_DATOS
+    if a.accion in ('crear', 'tomar', 'estado', 'comentar', 'vincular', 'editar') and tablero_sin_asignar(dir_):
+        print('FRENA -- DEC-006 dice que el tablero esta sin asignar: no se escribe en ningun tablero, tampoco en el local. '
+              'Se asigna con  python -I bin/asignar-tablero.py --tablero local  (vista previa; escribe con --confirmado). '
+              'No se escribio nada.')
+        return FRENA
     if a.accion != 'crear' and not os.path.isdir(dir_):
         print('SIN DATOS -- no existe el tablero %s (se crea con el primer "crear").' % dir_)
         return SIN_DATOS

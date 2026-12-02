@@ -54,6 +54,13 @@ def main():
     rc, out = correr(app, '--destino', destino, '--salida', salida, '--importar-reglas')
     texto = open(os.path.join(app, 'CLAUDE.md'), encoding='utf-8').read()
     caso('--importar-reglas agrega la linea @.../AGENTS.md al CLAUDE.md', rc == 0 and '/AGENTS.md' in texto and texto.count('AGENTS.md') == 1, texto[-200:])
+    # M-080: el repositorio de infraestructura se enchufa en infra/<repo>, y lo que sigue es la puerta de
+    # arquitectura-e-infraestructura con auditar-iac, no absorber-aplicacion.
+    iac = os.path.join(tmp, 'mi-infra')
+    escribir(iac, 'main.tf', 'terraform {}\n')
+    rc, out = correr(iac, '--como', 'infra', '--salida', salida, '--dry-run')
+    caso('--como infra: el destino es infra/<repo> del nucleo', rc == 0 and os.path.join('infra', 'mi-infra') in out, out[:300])
+    caso('--como infra: lo que sigue es auditar-iac, no absorber la app', 'auditar-iac.py --repo infra/mi-infra' in out and 'absorbe la app' not in out, out[-600:])
     rc, out = correr(os.path.join(tmp, 'no-existe'), '--destino', os.path.join(tmp, 'x'))
     caso('ruta inexistente: FRENA (1)', rc == 1)
     try:

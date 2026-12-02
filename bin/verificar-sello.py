@@ -313,6 +313,11 @@ def correr(argv, autorizacion, leer_item=leer_item, leer_updates=leer_updates):
 
 
 def main():
+    if "{" + "{" in ORG_URL or "{" + "{" in PROYECTO:
+        # M-077: sin tablero Azure asignado (DEC-006) los placeholders siguen ahi: no hay a quien preguntar
+        print("SIN DATOS -- el tablero Azure no esta asignado (DEC-006): no hay organizacion ni proyecto a consultar.")
+        print("  Se asigna con  python -I bin/asignar-tablero.py --tablero azure ...  Esto NO es vigente.")
+        return SIN_DATOS
     try:
         estado, lineas = correr(sys.argv[1:], "")
     except SinDatos as e:
