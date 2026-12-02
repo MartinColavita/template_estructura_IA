@@ -1,0 +1,14 @@
+# Actualizaciones de las acciones del CI de GitHub del propio template (M-072).
+# Dependabot respeta el pin por hash: propone "uses: x@<sha-nuevo> # vX.Y.Z".
+# Cada PR lo revisa y lo mergea una persona; la IA no mergea.
+# La imagen de .gitlab-ci.yml la cubre renovate.json (Renovate no toca github-actions: una herramienta por ecosistema).
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 3

@@ -9,7 +9,8 @@
     python bin/tablero-local.py comentar 12 --texto "..." [--autor yo]
     python bin/tablero-local.py vincular 12 15 [--relacion Related|Parent]
     python bin/tablero-local.py buscar "texto" [--etiqueta x] [--abiertos] [--json]       (deduplicacion por objetivo)
-    python bin/tablero-local.py editar 12 --campo titulo|etiqueta|iteracion --valor "..."
+    python bin/tablero-local.py editar 12 --campo titulo|etiqueta|iteracion|asignado --valor "..."
+    (un salto de linea en un campo del encabezado, en --quien o en --autor: FRENA sin escribir nada)
 
 Tres estados, nunca dos:  0 = hecho   1 = FRENA (una barrera; se dice cual)   2 = SIN DATOS (no hay tablero o no existe el item)
 
@@ -152,6 +153,14 @@ def main():
     ed = sub.add_parser('editar'); ed.add_argument('id', type=int); ed.add_argument('--campo', choices=('titulo', 'etiqueta', 'iteracion', 'asignado'), required=True); ed.add_argument('--valor', required=True); ed.add_argument('--json', action='store_true')
     a = ap.parse_args()
 
+    # M-074: el encabezado es clave: valor por linea; un salto en un campo inyectaria una clave (p. ej. estado).
+    for campo in ('titulo', 'etiqueta', 'asignado', 'iteracion', 'quien', 'valor', 'autor'):
+        v = getattr(a, campo, None)
+        if isinstance(v, str) and ('\n' in v or '\r' in v):
+            print('FRENA -- --%s trae un salto de linea (\\n o \\r): podria inyectar una clave en el encabezado. '
+                  'No se escribio nada; pasalo en una sola linea.' % campo)
+            return FRENA
+
     dir_ = tablero(a.tablero)
     if dir_ is None:
         print('SIN DATOS -- no puedo ubicar el tablero: pasa --tablero <carpeta> (hay cero o varios modulos en cerebro-digital/).')
@@ -238,7 +247,7 @@ def main():
         salida(a, {'id': a.id, 'antes': anterior, 'ahora': a.nuevo}, '#%d: %s -> %s' % (a.id, anterior, a.nuevo))
         return OK
     if a.accion == 'comentar':
-        linea = '- %s (%s): %s' % (hoy(), a.autor, a.texto.strip().replace('\n', ' '))
+        linea = '- %s (%s): %s' % (hoy(), a.autor, re.sub(r'[\r\n]+', ' ', a.texto.strip()))
         if '## Comentarios' not in cuerpo:
             cuerpo = cuerpo.rstrip('\n') + '\n\n## Comentarios\n'
         cuerpo = cuerpo.rstrip('\n') + '\n' + linea + '\n'

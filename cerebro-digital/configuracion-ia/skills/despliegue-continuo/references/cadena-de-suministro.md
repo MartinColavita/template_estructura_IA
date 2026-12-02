@@ -45,6 +45,19 @@ la extensión del lockfile. GitHub permite además **exigir** el fijado por pol�
 - **Cada propuesta es un Merge Request más**: pasa por el método de [[desarrollo]] y por
   `bin/verificar-pipeline.py`. Ninguna se mergea sola.
 
+### El template se lo aplica a sí mismo
+
+- `.github/dependabot.yml`: las acciones de `.github/workflows/` (fijadas por SHA con `# vX`), semanal, 7 días de
+  espera (`cooldown`), contra `develop`, hasta 3 PR abiertos; eso vale para las actualizaciones de versión: las
+  de seguridad van a la rama por defecto, sin espera y con su propio límite. Mantiene el pin por hash.
+- `renovate.json` (opcional, para GitLab): sólo la imagen `image:` de `.gitlab-ci.yml`, por digest (`pinDigests`),
+  con 7 días de espera; `enabledManagers: ["gitlabci"]` le deja las acciones a Dependabot, así cada ecosistema
+  tiene una sola herramienta. **No corre solo**: necesita la app de Renovate instalada o un runner que la dispare.
+  Con `config:recommended` abre además un issue «Dependency Dashboard» con lo pendiente.
+- **Ninguno de los dos actúa hasta que su archivo llega a la rama por defecto (`main`)**: los dos leen la
+  configuración de ahí, aunque propongan contra `develop`.
+- Cada PR o MR de actualización lo revisa y lo mergea **una persona**; la IA no mergea.
+
 ## SBOM: qué hay adentro
 
 - Un **SBOM** (la lista de componentes del artefacto) se genera **en el pipeline**, de la imagen o de la carpeta

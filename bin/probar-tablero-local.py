@@ -95,6 +95,36 @@ def main():
     correr(tb, 'estado', '4', 'Active')
     rc, out = correr(tb, 'estado', '4', 'Resolved')
     caso('Resolved de una Tarea en un proyecto de equipo (DEC-006): FRENA aunque DEC-005 diga firmada', rc == 1, out[:300])
+    # M-074: un salto de linea en un campo del encabezado inyectaria una clave; se rechaza sin escribir nada.
+    for nombre_salto, salto in (('\\n', '\n'), ('\\r', '\r'), ('\\r\\n', '\r\n')):
+        inyeccion = 'x' + salto + 'estado: Closed'
+        antes = sorted(os.listdir(tb))
+        for campo in ('--titulo', '--etiqueta', '--iteracion', '--asignado'):
+            args = ['crear', '--tipo', 'Tarea', '--titulo', 'ok']
+            if campo == '--titulo':
+                args[-1] = inyeccion
+            else:
+                args += [campo, inyeccion]
+            rc, out = correr(tb, *args)
+            caso('crear %s con %s: rechaza (1) sin escribir' % (campo, nombre_salto), rc == 1 and 'salto de linea' in out and sorted(os.listdir(tb)) == antes, out[:200])
+        with open(os.path.join(tb, [f for f in antes if f.startswith('0002')][0]), encoding='utf-8') as h:
+            original = h.read()
+        for campo in ('titulo', 'etiqueta', 'iteracion', 'asignado'):
+            rc, out = correr(tb, 'editar', '2', '--campo', campo, '--valor', inyeccion)
+            caso('editar %s con %s: rechaza (1)' % (campo, nombre_salto), rc == 1 and 'salto de linea' in out, out[:200])
+        rc, out = correr(tb, 'tomar', '2', '--quien', inyeccion)
+        caso('tomar --quien con %s: rechaza (1)' % nombre_salto, rc == 1 and 'salto de linea' in out, out[:200])
+        with open(os.path.join(tb, [f for f in antes if f.startswith('0002')][0]), encoding='utf-8') as h:
+            caso('editar/tomar con %s: el archivo queda igual' % nombre_salto, h.read() == original)
+        rc, out = correr(tb, 'comentar', '2', '--texto', 'a', '--autor', inyeccion)
+        caso('comentar --autor con %s: rechaza (1)' % nombre_salto, rc == 1 and 'salto de linea' in out, out[:200])
+        with open(os.path.join(tb, [f for f in antes if f.startswith('0002')][0]), encoding='utf-8') as h:
+            caso('comentar --autor con %s: el archivo queda igual' % nombre_salto, h.read() == original)
+    # comentar --texto con saltos: se aplana a una linea y conserva los espacios internos
+    rc, out = correr(tb, 'comentar', '2', '--texto', 'uno'+chr(13)+chr(10)+'dos'+chr(13)+'tres  '+chr(9)+'cuatro'+chr(10)+'cinco', '--autor', 'yo')
+    with open(os.path.join(tb, [f for f in antes if f.startswith('0002')][0]), encoding='utf-8') as h:
+        txt = h.read()
+    caso('comentar --texto con CR y LF: una sola linea, espacios internos intactos', rc == 0 and ('uno dos tres  '+chr(9)+'cuatro cinco') in txt, txt[-200:])
     shutil.rmtree(tmp, ignore_errors=True)
     fallas = [n for n, ok, _ in ESPERADOS if not ok]
     print()
