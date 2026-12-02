@@ -37,7 +37,7 @@ def correr(args, token=None, prefijo=None):
         env['GITLAB_TOKEN'] = token
     cmd = prefijo if prefijo else [sys.executable, '-I', SCRIPT]
     args = list(args)
-    if RAIZ_PRUEBA and args and args[0] in ('proyecto', 'grupo', 'instancia') and '--raiz' not in args:
+    if RAIZ_PRUEBA and args and args[0] in ('proyecto', 'grupo', 'instancia', 'exportar') and '--raiz' not in args:
         args += ['--raiz', RAIZ_PRUEBA[0]]
     r = subprocess.run(cmd + args, capture_output=True, text=True, encoding='utf-8', errors='replace',
                        env=env, timeout=120)
@@ -503,6 +503,213 @@ def texto(tmp):
     caso('texto ausente: SIN DATOS (2)', rc == 2, out[:300])
 
 
+# ---------------------------------------------------------------- exportar (M-073)
+
+COMO_CODIGO = os.path.join(AQUI, 'gitlab-como-codigo.py')
+SI = 's' + chr(0xED)
+
+# Un "GitLab" de mentira: reemplaza OpenerDirector.open, anota metodo y URL de cada pedido y responde desde un JSON
+# {camino sin query: cuerpo}. Lo que no esta, 404. Ningun pedido sale a la red.
+FALSO = '''import json, runpy, sys, urllib.error, urllib.request
+LOG, RESP, SCRIPT = sys.argv[1], sys.argv[2], sys.argv[3]
+sys.argv = [SCRIPT] + sys.argv[4:]
+with open(RESP, 'r', encoding='utf-8') as h:
+    CUERPOS = json.load(h)
+class R(object):
+    def __init__(self, b):
+        self.b, self.headers = b, {}
+    def read(self):
+        return self.b
+    def __enter__(self):
+        return self
+    def __exit__(self, *a):
+        return False
+def abrir(self, req, *a, **k):
+    with open(LOG, 'a', encoding='utf-8') as h:
+        h.write(req.get_method() + ' ' + req.full_url + chr(10))
+    camino = req.full_url.split('/api/v4/', 1)[-1].split('?', 1)[0]
+    if camino in CUERPOS:
+        return R(json.dumps(CUERPOS[camino]).encode('utf-8'))
+    raise urllib.error.HTTPError(req.full_url, 404, 'no', {}, None)
+urllib.request.OpenerDirector.open = abrir
+runpy.run_path(SCRIPT, run_name='__main__')
+'''
+
+TOKEN_FALSO = 'glpat-PLANTADOabcdefghijklmnopq'
+
+
+def crudo_export():
+    """Lo que devolveria la API, con valores de variables, tokens y nombres de personas plantados."""
+    return {
+        'proyecto': {'id': 7, 'path_with_namespace': 'grupo-a/app', 'web_url': INST + '/grupo-a/app', 'default_branch': 'main',
+                     'visibility': 'private', 'only_allow_merge_if_pipeline_succeeds': True, 'autoclose_referenced_issues': False,
+                     'ci_pipeline_variables_minimum_override_role': 'no_one_allowed', 'merge_method': 'ff',
+                     'runners_token': 'RUNNERS-TOKEN-PLANTADO', 'import_url': 'https://u:VALOR-PLANTADO@x.example.com/r.git',
+                     'owner': {'name': 'Nombre-De-Persona-Plantado'}},
+        'aprobaciones': {'merge_requests_author_approval': False, 'merge_requests_disable_committers_approval': True,
+                         'approvers': [{'user': {'name': 'Nombre-De-Persona-Plantado'}}]},
+        'ramas_protegidas': [{'name': 'main', 'allow_force_push': False, 'code_owner_approval_required': True,
+                              'push_access_levels': [{'access_level': 0, 'access_level_description': 'Nombre-De-Persona-Plantado'}],
+                              'merge_access_levels': [{'access_level': 40, 'access_level_description': 'Maintainers'}]}],
+        'tags_protegidos': [{'name': 'v*', 'create_access_levels': [{'access_level': 40}]}],
+        'reglas_de_aprobacion': [{'id': 1, 'name': 'equipo', 'rule_type': 'regular', 'approvals_required': 1,
+                                  'eligible_approvers': [{'name': 'Nombre-De-Persona-Plantado'}]}],
+        'ambientes_protegidos': [{'name': 'produccion', 'required_approval_count': 1,
+                                  'deploy_access_levels': [{'access_level': 40, 'access_level_description': 'Nombre-De-Persona-Plantado'}]}],
+        'variables': [{'key': 'CLAVE_DEPLOY', 'value': 'VALOR-PLANTADO', 'protected': True, 'masked': True,
+                       'environment_scope': 'produccion', 'variable_type': 'env_var', 'raw': False},
+                      {'key': 'TOKEN_GITLAB', 'value': TOKEN_FALSO, 'protected': True, 'masked': False,
+                       'environment_scope': '*'}],
+    }
+
+
+def declarativo_export(tmp, nombre, aprobaciones_main='1'):
+    filas = [('Destino', ('Instancia', 'Ruta del proyecto'), [('`%s`' % INST, '`grupo-a/app`')]),
+             ('Ajustes del proyecto', ('Atributo (de la API)', 'Valor'), [
+                 ('`only_allow_merge_if_pipeline_succeeds`', '`true`'), ('`default_branch`', '`main`'),
+                 ('`merge_method`', '`ff`'), ('`merge_requests_author_approval`', 'false')]),
+             ('Ramas protegidas', ('Rama', 'Empujan', 'Mergean', 'Force push', 'CODEOWNERS'),
+              [('`main`', 'No one', 'Maintainers', 'no', SI)]),
+             ('Tags protegidos', ('Tag', 'Crean'), [('`v*`', 'Maintainers')]),
+             ('Reglas de aprobaci' + chr(0xF3) + 'n', ('Regla', 'Aprobaciones requeridas'), [('`equipo`', aprobaciones_main)]),
+             ('Ambientes protegidos', ('Ambiente', 'Despliegan', 'Aprobaciones requeridas'), [('`produccion`', 'Maintainers', '1')]),
+             ('Variables', ('Variable', 'Protegida', 'Enmascarada', 'Ambiente'),
+              [('`CLAVE_DEPLOY`', SI, SI, '`produccion`'), ('`TOKEN_GITLAB`', SI, 'no', '`*`')])]
+    lineas = ['---', 'id: gitlab-config', '---', '', '# Configuracion de GitLab como codigo', '']
+    for titulo, enc, fs in filas:
+        lineas += ['## ' + titulo, '', '| ' + ' | '.join(enc) + ' |', '|' + '---|' * len(enc)]
+        lineas += ['| ' + ' | '.join(f) + ' |' for f in fs] + ['']
+    ruta = os.path.join(tmp, nombre)
+    escribir(ruta, '\n'.join(lineas))
+    return ruta
+
+
+def archivos_de(d):
+    res = {}
+    for base, _, nombres in os.walk(d):
+        for n in nombres:
+            with open(os.path.join(base, n), 'r', encoding='utf-8', errors='replace') as h:
+                res[os.path.relpath(os.path.join(base, n), d)] = h.read()
+    return res
+
+
+def falso(tmp, nombre, crudo, args, token=TOKEN_FALSO):
+    """Corre auditar-gitlab.py contra el GitLab de mentira: (rc, salida, pedidos anotados)."""
+    ruta = os.path.join(tmp, nombre + '-falso.py')
+    escribir(ruta, FALSO)
+    log = os.path.join(tmp, nombre + '.log')
+    escribir(log, '')
+    base = 'projects/grupo-a%2Fapp'
+    sufijo = {'proyecto': '', 'aprobaciones': '/approvals', 'ramas_protegidas': '/protected_branches',
+              'tags_protegidos': '/protected_tags', 'reglas_de_aprobacion': '/approval_rules',
+              'ambientes_protegidos': '/protected_environments', 'variables': '/variables'}
+    cuerpos = dict((base + sufijo[k], v) for k, v in crudo.items())
+    resp = os.path.join(tmp, nombre + '-resp.json')
+    escribir(resp, json.dumps(cuerpos))
+    rc, out = correr(args, token=token, prefijo=[sys.executable, '-I', ruta, log, resp, SCRIPT])
+    with open(log, 'r', encoding='utf-8') as h:
+        pedidos = [l for l in h.read().split('\n') if l.strip()]
+    return rc, out, pedidos
+
+
+def exportar(tmp):
+    print('== exportar (M-073)')
+    fp = ficha(tmp, [fila(plan='Premium')], 'x-premium.md')
+    ff = ficha(tmp, [fila(plan='Free')], 'x-free.md')
+    salida = lambda n: os.path.join(tmp, 'borrador', 'gitlab', n)
+    base = ['exportar', '--instancia', INST, '--ruta', 'grupo-a/app']
+
+    # (a) lista blanca: ni el value, ni el token, ni nombres de personas llegan al disco
+    crudo = carpeta(tmp, 'x-crudo', crudo_export())
+    rc, out = correr(base + ['--ficha', fp, '--desde', crudo, '--salida', salida('a')])
+    guardado = archivos_de(salida('a')) if os.path.isdir(salida('a')) else {}
+    caso('exportar desde respuestas grabadas: OK (0) y guarda las siete claves',
+         rc == 0 and sorted(guardado) == sorted(k + '.json' for k in crudo_export()), '%d %s %s' % (rc, sorted(guardado), out[:400]))
+    todo = '\n'.join(guardado.values())
+    caso('(a) ningun value, token ni nombre plantado aparece en ningun archivo guardado', bool(guardado) and limpio(todo),
+         [p for p in PLANTADOS if p in todo])
+    caso('(a) ni la palabra "value" queda en variables.json', '"value"' not in guardado.get('variables.json', '"value"'))
+    caso('(a) la salida tampoco trae secretos', limpio(out), out[:300])
+    caso('(a) guarda path_with_namespace, web_url, name de las reglas y deploy_access_levels',
+         '"path_with_namespace"' in todo and '"web_url"' in todo and '"equipo"' in todo and '"deploy_access_levels"' in todo,
+         todo[:400])
+    caso('salida ASCII', all(ord(c) < 128 for c in out))
+    # (a) contra el GitLab de mentira, con token: tampoco
+    rc, out, pedidos = falso(tmp, 'x-api', crudo_export(), base + ['--ficha', fp, '--salida', salida('api')])
+    guardado = archivos_de(salida('api')) if os.path.isdir(salida('api')) else {}
+    caso('(a) contra la API de mentira: OK (0), siete archivos, sin value ni token en disco ni en la salida',
+         rc == 0 and len(guardado) == 7 and limpio('\n'.join(guardado.values())) and limpio(out), '%d %s' % (rc, out[:400]))
+    # (e) solo GET, y solo dentro del proyecto autorizado
+    caso('(e) todos los pedidos son GET', bool(pedidos) and all(p.startswith('GET ') for p in pedidos), str(pedidos))
+    caso('(e) todos los pedidos son a la instancia y al proyecto autorizados',
+         bool(pedidos) and all(p.split(' ', 1)[1].startswith(INST + '/api/v4/projects/grupo-a%2Fapp') for p in pedidos), str(pedidos))
+
+    # (b) destino no autorizado: FRENA, no exporta y no pide nada
+    rc, out, pedidos = falso(tmp, 'x-fuera', crudo_export(),
+                             ['exportar', '--instancia', INST, '--ruta', 'grupo-b/app', '--ficha', fp, '--salida', salida('b')])
+    caso('(b) destino no autorizado: FRENA (1), sin pedidos y sin carpeta',
+         rc == 1 and 'FRENA' in out and not pedidos and not os.path.exists(salida('b')), '%d %s %s' % (rc, pedidos, out[:300]))
+    rc, out = correr(['exportar', '--instancia', INST, '--ruta', 'grupo-a/app', '--ficha', FICHA_REAL, '--raiz', RAIZ,
+                      '--desde', crudo, '--salida', salida('b2')])
+    caso('(b) con la ficha del template (solo el molde): SIN DATOS (2) y sin carpeta',
+         rc == 2 and not os.path.exists(salida('b2')), out[:300])
+    rc, out = correr(base + ['--ficha', fp, '--desde', crudo, '--salida', os.path.join(tmp, 'fuera-de-borrador')])
+    caso('la salida fuera de <raiz>/borrador/: SIN DATOS (2) y no escribe',
+         rc == 2 and not os.path.exists(os.path.join(tmp, 'fuera-de-borrador')), out[:300])
+
+    if os.name == 'nt':
+        letra = 'Y' if os.path.splitdrive(tmp)[0].upper() == 'Z:' else 'Z'
+        for otra, que in ((letra + ':\\borrador\\gitlab\\x', 'otra unidad'), ('\\\\server\\share\\x', 'ruta de red')):
+            rc, out = correr(base + ['--ficha', fp, '--desde', crudo, '--salida', otra])
+            caso('la salida en %s: SIN DATOS (2) con el motivo, no "error del script"' % que,
+                 rc == 2 and 'borrador' in out and 'error del script' not in out, out[:300])
+
+    # (d) sin token, sin red: SIN DATOS, nunca OK, sin carpeta
+    rc, out = correr(base + ['--ficha', fp, '--salida', salida('d1')])
+    caso('(d) sin GITLAB_TOKEN: SIN DATOS (2) y no escribe', rc == 2 and 'GITLAB_TOKEN' in out and not os.path.exists(salida('d1')),
+         out[:300])
+    local = ficha(tmp, [fila(inst='https://127.0.0.1:9')], 'x-local.md')
+    rc, out = correr(['exportar', '--instancia', 'https://127.0.0.1:9', '--ruta', 'grupo-a/app', '--ficha', local,
+                      '--salida', salida('d2')], token=TOKEN_FALSO)
+    caso('(d) sin red: SIN DATOS (2), el token no aparece y no escribe',
+         rc == 2 and limpio(out) and not os.path.exists(salida('d2')), out[:300])
+    parcial = crudo_export()
+    parcial.pop('variables')
+    rc, out = correr(base + ['--ficha', fp, '--desde', carpeta(tmp, 'x-parcial', parcial, errores={'variables': 403}),
+                             '--salida', salida('d3')])
+    caso('(d) un 403 en variables: SIN DATOS (2), no OK, y variables.json no se escribe',
+         rc == 2 and '403' in out and 'una persona con su rol' in out and not os.path.exists(os.path.join(salida('d3'), 'variables.json')), out[:400])
+    otro = crudo_export()
+    otro['proyecto']['path_with_namespace'] = 'grupo-a/otra'
+    rc, out = correr(base + ['--ficha', fp, '--desde', carpeta(tmp, 'x-otro', otro), '--salida', salida('d4')])
+    caso('la API dice que es otro proyecto: SIN DATOS (2) y no escribe', rc == 2 and not os.path.exists(salida('d4')), out[:300])
+    rc, out = correr(base + ['--ficha', ff, '--desde', crudo, '--salida', salida('free'), '--json'])
+    d = json.loads(out) if out.strip().startswith('{') else {}
+    caso('Free: lo de Premium no se pide ni se guarda, y sale 0',
+         rc == 0 and not any(os.path.exists(os.path.join(salida('free'), k + '.json'))
+                             for k in ('aprobaciones', 'reglas_de_aprobacion', 'ambientes_protegidos')), out[:400])
+    caso('--json: ASCII, dice las claves guardadas', all(ord(c) < 128 for c in out) and 'proyecto' in d.get('guardadas', []), out[:300])
+
+    # (c) ida y vuelta: lo exportado lo lee gitlab-como-codigo.py y da el mismo veredicto que la carpeta a mano
+    for nombre, aprob, esperado in (('igual', '1', 0), ('deriva', '2', 1)):
+        dec = declarativo_export(tmp, 'x-dec-%s.md' % nombre, aprob)
+        r1 = subprocess.run([sys.executable, '-I', COMO_CODIGO, '--declarado', dec, '--export', crudo, '--json'],
+                            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
+        r2 = subprocess.run([sys.executable, '-I', COMO_CODIGO, '--declarado', dec, '--export', salida('a'), '--json'],
+                            capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
+        try:
+            e1 = dict((c['id'], c['estado']) for c in json.loads(r1.stdout)['chequeos'] if c['id'] != 'export-con-valores')
+            e2 = dict((c['id'], c['estado']) for c in json.loads(r2.stdout)['chequeos'])
+        except (ValueError, KeyError):
+            e1, e2 = {}, None
+        caso('(c) ida y vuelta (%s): gitlab-como-codigo sale %d con lo exportado y con la carpeta a mano, mismos chequeos'
+             % (nombre, esperado), r1.returncode == esperado and r2.returncode == esperado and e1 == e2 and bool(e1),
+             '%d/%d %s' % (r1.returncode, r2.returncode, r2.stdout[:500]))
+    r3 = subprocess.run([sys.executable, '-I', COMO_CODIGO, '--declarado', declarativo_export(tmp, 'x-dec-v.md'),
+                         '--export', salida('a'), '--json'], capture_output=True, text=True, encoding='utf-8', errors='replace')
+    caso('(c) lo exportado no dispara el AVISO de export con valores', 'export-con-valores' not in r3.stdout, r3.stdout[:300])
+
+
 def main():
     tmp = tempfile.mkdtemp(prefix='probar-gitlab-')
     RAIZ_PRUEBA.append(tmp)
@@ -514,6 +721,7 @@ def main():
         instancia(tmp)
         runner(tmp)
         texto(tmp)
+        exportar(tmp)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     fallas = [n for n, ok, _ in CASOS if not ok]

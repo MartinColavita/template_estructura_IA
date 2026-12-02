@@ -7,6 +7,9 @@ escribirlo en GitLab. SOLO LECTURA.
     python -I bin/auditar-gitlab.py instancia --instancia https://<host> [--versiones <archivo>] [--hasta 19.5] [--desde <carpeta>]
     python -I bin/auditar-gitlab.py runner    --config <copia-local-de-config.toml>
     python -I bin/auditar-gitlab.py texto     <archivo>
+    python -I bin/auditar-gitlab.py exportar  --instancia https://<host> --ruta <grupo>/<proyecto> [--salida borrador/...] [--desde <carpeta>]
+              guarda la configuracion del proyecto (solo GET, lista blanca, variables SIN value) en borrador/gitlab/<fecha>/,
+              en el formato que lee bin/gitlab-como-codigo.py --export. Nada fuera de borrador/; nada si no esta autorizado.
     opciones: --json  |  --ficha <ruta> o --modulo <slug> (por defecto, la unica cerebro-digital/*/arquitectura/gitlab.md;
               una --ficha fuera de <raiz>/cerebro-digital/ no autoriza nada: SIN DATOS)
     El token sale de la variable de entorno GITLAB_TOKEN: nunca de un argumento, y no se imprime nunca.
@@ -26,7 +29,8 @@ de registro. Este script lee siempre igual, por lista blanca de campos, y dice q
 QUE NO HACE. Solo pide GET a la API v4, con urllib, y no sigue redirecciones (el token no viaja a otro lado).
 Antes de cualquier pedido compara la instancia y la ruta, exacto, con la tabla "Destino autorizado" de la ficha
 "GitLab del proyecto": si no estan, FRENA sin pedir nada; sin ficha o con solo el molde, SIN DATOS. Nunca lee
-valores de variables, archivos seguros, estado de Terraform ni logs de jobs; nunca guarda la respuesta cruda;
+valores de variables, archivos seguros, estado de Terraform ni logs de jobs; nunca guarda la respuesta cruda
+(exportar guarda solo lo que pasa la lista blanca, y solo en borrador/);
 no baja nada de internet (la lista de versiones vigentes la recibe por --versiones). No cambia nada en GitLab.
 Solo biblioteca estandar; el modo runner pide Python 3.11 o mas (tomllib). ASCII puro en este archivo.
 """
@@ -87,6 +91,8 @@ LISTA_BLANCA = {
                ('allow_force_push', ('allowed_to_push', NIVELES), ('allowed_to_merge', NIVELES)))),
     'grupo_push_rule': ('prevent_secrets',),
     'metadata': ('version',),
+    # solo para el modo exportar (M-073): lo que lee bin/gitlab-como-codigo.py --export, y nada mas
+    'variables': ('key', 'protected', 'masked', 'environment_scope'),
     'ajustes': ('signup_enabled', 'require_admin_approval_after_user_signup', 'require_two_factor_authentication',
                 'admin_mode', 'default_project_visibility', 'require_personal_access_token_expiry',
                 'allow_runner_registration_token', 'allow_local_requests_from_web_hooks_and_services'),
@@ -117,6 +123,13 @@ NO_MIRA = {
                   'los respaldos ni si se pueden restaurar', 'el ingreso por un proveedor externo (SSO) que exija 2FA'),
     'runner': ('si el runner esta protegido, bloqueado a un proyecto o corre jobs sin etiqueta: eso vive en GitLab, no en '
                'config.toml', 'el host del runner (operacion-de-servidores y seguridad)'),
+    'exportar': ('si la configuracion es buena (modo proyecto) o la que se decidio (bin/gitlab-como-codigo.py --export '
+                 '<carpeta>)', 'valores de variables, tokens ni nombres de personas: no pasan la lista blanca, salvo lo que alguien haya '
+                 'escrito en el nombre de una regla o una rama (texto libre: se guarda)',
+                 'variables y ambientes protegidos con el token de la IA (Developer): se administran con rol Maintainer; si la '
+                 'API responde 403 quedan SIN DATOS y los exporta una persona con su rol',
+                 'CODEOWNERS, push rules, job token, runners ni deploy keys: no se exportan',
+                 'si la foto sigue al dia: es de cuando se corrio'),
     'texto': ('si el texto es correcto o le sirve a quien lo lee', 'nombres, direcciones y diagnosticos: los lee el auditor',
               'una clave sin formato conocido (una contrasena suelta): la mira quien escribe'),
 }
@@ -249,12 +262,12 @@ class Fuente(object):
         self.instancia, self.desde, self.token = instancia, desde, token
         self.abridor = urllib.request.build_opener(_SinRedirecciones())
 
-    def leer(self, clave, camino):
+    def leer(self, clave, camino, spec=None):
         """(codigo, cuerpo ya filtrado por la lista blanca, hay_mas). codigo 0: sin conexion; -1: ilegible."""
         codigo, cuerpo, mas = self._desde(clave) if self.desde else self._api(camino)
         if codigo != 200:
             return codigo, None, False
-        return 200, (filtrar(cuerpo, LISTA_BLANCA[clave]) if cuerpo is not None else None), mas
+        return 200, (filtrar(cuerpo, spec or LISTA_BLANCA[clave]) if cuerpo is not None else None), mas
 
     def _desde(self, clave):
         base = os.path.join(self.desde, clave)
@@ -871,6 +884,109 @@ def modo_texto(ruta, inf):
     return ''
 
 
+# ---------------------------------------------------------------- exportar (la configuracion, para gitlab-como-codigo.py)
+
+# Lista blanca del exporte: la del modo proyecto, mas lo que compara bin/gitlab-como-codigo.py (path_with_namespace,
+# web_url, el name de las reglas, deploy_access_levels y las variables SIN value). Lista blanca, nunca negra: lo que
+# no esta aca no llega al disco.
+EXPORTE = (
+    ('proyecto', '', 'free', ('path_with_namespace', 'web_url') + LISTA_BLANCA['proyecto'] +
+     ('remove_source_branch_after_merge', 'merge_method', 'squash_option')),
+    ('aprobaciones', '/approvals', 'premium', LISTA_BLANCA['aprobaciones']),
+    ('ramas_protegidas', '/protected_branches?per_page=100', 'free', LISTA_BLANCA['ramas_protegidas']),
+    ('tags_protegidos', '/protected_tags?per_page=100', 'free', LISTA_BLANCA['tags_protegidos']),
+    ('reglas_de_aprobacion', '/approval_rules?per_page=100', 'premium', ('name',) + LISTA_BLANCA['reglas_de_aprobacion']),
+    ('ambientes_protegidos', '/protected_environments?per_page=100', 'premium',
+     LISTA_BLANCA['ambientes_protegidos'] + (('deploy_access_levels', NIVELES),)),
+    ('variables', '/variables?per_page=100', 'free', LISTA_BLANCA['variables']),
+)
+
+
+def con_forma_de_secreto(texto):
+    return any(secretos.formatos(l) for l in texto.split('\n'))
+
+
+def modo_exportar(fuente, inf, ruta, instancia, salida):
+    """Pide (solo GET) cada clave del exporte, la filtra por lista blanca y la guarda en <salida>/<clave>.json, en el
+    formato de bin/gitlab-como-codigo.py --export. Nada se escribe si el proyecto no responde o es otro."""
+    base = 'projects/' + urllib.parse.quote(ruta, safe='')
+    textos = {}
+    for clave, sufijo, pide, spec in EXPORTE:
+        if pide != 'free':
+            if inf.plan is None:
+                inf.anotar(clave, E_SD, 'la ficha no declara el plan, y esto pide %s: no se pide' % NOMBRE_PLAN[pide], pide)
+                continue
+            if PLANES.index(inf.plan) < PLANES.index(pide):
+                inf.anotar(clave, E_PLAN, 'pide %s y el plan es %s: no se pide ni se guarda' % (
+                    NOMBRE_PLAN[pide], NOMBRE_PLAN[inf.plan]), pide)
+                continue
+        codigo, cuerpo, mas = fuente.leer(clave, base + sufijo, spec)
+        tipo = dict if clave in ('proyecto', 'aprobaciones') else list
+        if codigo != 200:
+            motivo = motivo_http(codigo)
+            if clave in ('variables', 'ambientes_protegidos') and codigo == 403:
+                motivo += (' (se administran con rol Maintainer y la identidad de la IA no pasa de Developer: este dato '
+                           'lo exporta una persona con su rol; si no, queda SIN DATOS)')
+        elif mas:
+            motivo = 'mas de 100 elementos: se guardaria solo una parte'
+        elif not isinstance(cuerpo, tipo):
+            motivo = 'la respuesta no tiene la forma esperada'
+        else:
+            motivo = ''
+        if clave == 'proyecto':
+            if not motivo and (cuerpo.get('path_with_namespace') != ruta or
+                               not str(cuerpo.get('web_url') or '').startswith(instancia + '/')):
+                motivo = 'la API devolvio otro proyecto (%s): no se guarda nada' % cuerpo.get('path_with_namespace')
+            if motivo:
+                return motivo
+        if motivo:
+            inf.anotar(clave, E_SD, motivo + ': no se guarda', pide)
+            continue
+        texto = json.dumps(cuerpo, ensure_ascii=True, indent=1, sort_keys=True)
+        if con_forma_de_secreto(texto):
+            inf.anotar(clave, E_HALL, 'despues de la lista blanca queda algo con forma de token (un nombre con un secreto '
+                       'pegado?): no se guarda y no se muestra', pide)
+            continue
+        textos[clave] = texto
+        inf.anotar(clave, E_OK, 'guardada (%s)' % ('%d elementos' % len(cuerpo) if isinstance(cuerpo, list) else 'objeto'), pide)
+    os.makedirs(salida, exist_ok=True)
+    for clave, texto in textos.items():
+        with open(os.path.join(salida, clave + '.json'), 'w', encoding='ascii', newline='\n') as h:
+            h.write(texto + '\n')
+    inf.extra['carpeta'] = salida
+    inf.extra['guardadas'] = sorted(textos)
+    return ''
+
+
+def salida_de_exporte(raiz, pedida):
+    """(carpeta, motivo). Solo adentro de <raiz>/borrador/ (no se versiona); por defecto borrador/gitlab/<fecha>/,
+    con -2, -3... si ya existe. Una carpeta pedida que ya tiene archivos no se pisa."""
+    borrador = os.path.realpath(os.path.join(raiz, 'borrador'))
+    if pedida:
+        fuera = 'la salida %s no esta adentro de %s: el exporte va solo a borrador/ (no se versiona)' % (pedida, borrador)
+
+        def adentro(x):
+            try:      # otra unidad o una ruta de red: commonpath lanza ValueError en Windows
+                return os.path.commonpath([x, borrador]) == borrador and x != borrador
+            except ValueError:
+                return False
+        d = os.path.abspath(pedida)
+        if not adentro(d):          # primero sin realpath: una ruta de red no se llega a tocar
+            return None, fuera
+        d = os.path.realpath(d)
+        if not adentro(d):
+            return None, fuera
+        if os.path.isdir(d) and os.listdir(d):
+            return None, 'la carpeta %s ya tiene archivos: no se pisa (pasar otra --salida)' % pedida
+        return d, ''
+    d = base = os.path.join(borrador, 'gitlab', datetime.date.today().isoformat())
+    n = 1
+    while os.path.exists(d):
+        n += 1
+        d = '%s-%d' % (base, n)
+    return d, ''
+
+
 # ---------------------------------------------------------------- salida
 
 def estado_final(chequeos):
@@ -911,6 +1027,8 @@ def cerrar(a, inf, destino, motivo, frena=False):
                                                                   destino['plan'] or 'SIN DECLARAR', destino['ficha']))
     for c in inf.chequeos:
         print('  %-24s %-32s %s' % (c['estado'], c['id'], c['detalle']))
+    if 'carpeta' in inf.extra:
+        print('  Carpeta: %s (borrador/, no se versiona; se compara con bin/gitlab-como-codigo.py --export)' % inf.extra['carpeta'])
     print('  Resumen: %d OK, %d HALLAZGO, %d SIN DATOS, %d AVISO%s' % (
         cuenta[E_OK], cuenta[E_HALL], cuenta[E_SD], cuenta[E_AVISO],
         '' if destino is None else '; %d no disponibles en el plan (no cuentan como OK)' % cuenta[E_PLAN]))
@@ -940,6 +1058,9 @@ def main():
     sub = ap.add_subparsers(dest='modo')
     for nombre in ('proyecto', 'grupo'):
         sub.add_parser(nombre, parents=[comun, destino]).add_argument('--ruta', default='')
+    p = sub.add_parser('exportar', parents=[comun, destino])
+    p.add_argument('--ruta', default='')
+    p.add_argument('--salida', default='', help='carpeta adentro de borrador/ (por defecto borrador/gitlab/<fecha>/)')
     p = sub.add_parser('instancia', parents=[comun, destino])
     p.add_argument('--versiones', default='', help='JSON con la lista de versiones vigentes (fecha, vigentes, ultimo_parche, paradas)')
     p.add_argument('--hasta', default='', help='version X.Y a la que se quiere llegar (por defecto, la ultima vigente)')
@@ -947,7 +1068,7 @@ def main():
     sub.add_parser('texto', parents=[comun]).add_argument('archivo', nargs='?', default='')
     a = ap.parse_args()
     if not a.modo:
-        print('SIN DATOS -- falta el modo: proyecto, grupo, instancia, runner o texto.')
+        print('SIN DATOS -- falta el modo: proyecto, grupo, instancia, runner, texto o exportar.')
         return SIN_DATOS
     if a.modo in ('runner', 'texto'):
         inf = Informe(None)
@@ -970,6 +1091,11 @@ def main():
     if a.modo == 'instancia' and (inventario.plano(fila['ofrecimiento']) == 'gitlab.com' or fila['instancia'] == 'https://gitlab.com'):
         return cerrar(a, None, dest, 'la instancia es GitLab.com: la version y los ajustes los administra GitLab; este modo '
                                      'es para una instancia propia')
+    salida = ''
+    if a.modo == 'exportar':
+        salida, motivo = salida_de_exporte(os.path.abspath(a.raiz), a.salida)
+        if motivo:
+            return cerrar(a, None, dest, motivo)
     if a.desde:
         if not os.path.isdir(a.desde):
             return cerrar(a, None, dest, 'no existe la carpeta de respuestas %s' % a.desde)
@@ -985,6 +1111,8 @@ def main():
         motivo = modo_proyecto(fuente, inf, a.ruta)
     elif a.modo == 'grupo':
         motivo = modo_grupo(fuente, inf, a.ruta)
+    elif a.modo == 'exportar':
+        motivo = modo_exportar(fuente, inf, a.ruta, fila['instancia'], salida)
     else:
         motivo = modo_instancia(fuente, inf, fila, a.versiones, a.hasta)
     return cerrar(a, inf, dest, motivo)
