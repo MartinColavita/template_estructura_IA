@@ -42,6 +42,7 @@ espejos:
     - diff -r cerebro-digital/configuracion-ia/skills .agents/skills
     - diff -r cerebro-digital/configuracion-ia/skills .claude/skills
     - python -B bin/verificar-skills.py
+    - python -B bin/verificar-revisiones.py || test $? -ne 1   # regla 8.1: un HALLAZGO frena; SIN DATOS no
     - python -B bin/verificar-staged.py --todo   # BOM y caracteres de control: la misma guarda del hook
     - if [ -d back/.claude/skills ]; then diff -r back/.claude/skills back/.agents/skills; fi
     - if [ -d front/.claude/skills ]; then diff -r front/.claude/skills front/.agents/skills; fi

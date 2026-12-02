@@ -29,6 +29,7 @@ nadie tiene, una decisión del Cerebro que el código contradice. Esta skill con
 
 - **Nunca se aplica una propuesta sin su "sí" explícito**, ni por lote, ni porque "es obvia", ni porque ya se aprobó una parecida.
 - **Nunca se cambia una skill o un script sin la prueba que lo cubra en OK.**
+- **Quien construye no certifica**: nada se da por aplicado sin la auditoría de otro agente (o de una sesión nueva), con su veredicto en la fila; un lote abre con premortem y cierra con postmortem (`AGENTS.md` 8.1).
 - **Una propuesta no se repite** si ya fue rechazada con motivo; se cita la fila.
 - **No se proponen cambios al negocio por esta vía**: una regla de negocio nueva o cambiada sigue el flujo de curaduría (Vigilancia Semántica), no el de mejoras.
 - **Lo que es de la aplicación y no del ecosistema tampoco va acá**: un bug y su causa, una trampa del stack, una deuda aceptada son `AP-nnn` o `DT-nnn` en `<modulo>/aplicacion/`. Acá entra sólo lo que cambia cómo trabajan los agentes: reglas, skills, scripts, arquitectura.
@@ -75,19 +76,7 @@ puede querer decir «todavía no llegó esa etapa», y eso lo sabe la persona, n
 
 ## La tendencia, cada sesión (sin hacer nada)
 
-Al cerrar una sesión de Claude Code, el hook `SessionEnd` corre `bin/registrar-sesion.py`: deja **una línea de conteos** en el
-archivo `sesiones.jsonl` de `configuracion-ia/` (skills usadas, veredictos con sus bloqueantes y SIN DATOS, fricciones
-reportadas por los agentes, Tareas terminadas y fallidas, preguntas que frenaron, errores de script, duración). Nunca
-texto, nunca datos de personas. Al abrir la siguiente, el hook `SessionStart` muestra la frase de `bin/tendencia.py`:
-
-```
-[tendencia] Ultimas 5 sesion(es): MEJOR que las 5 anteriores. Mejora: bloqueantes por veredicto 0,4 -> 0,0; fricciones por sesion 6,0 -> 2,0.
-```
-
-**Cuando dice PEOR**, esta skill mira qué cambió entre las sesiones buenas y las malas (qué skills se usaron, qué
-veredictos, qué fricciones) y propone **un** ajuste, como siempre: la persona decide, nada se aplica solo. Lo único que
-se escribe sin preguntar es la línea de métricas. Los hooks viajan en el `settings.json` de la carpeta `.claude/` (sin secretos) y
-`bin/instalar.py` avisa si faltan. Detalle completo: `python bin/tendencia.py` (sin `--breve`).
+Los hooks `SessionEnd` (`bin/registrar-sesion.py`) y `SessionStart` (`bin/tendencia.py`) dicen al abrir cada sesión si el ecosistema viene MEJOR o PEOR. **Cuando dice PEOR**, se propone **un** ajuste: `references/ritual-mensual.md` §«La tendencia».
 
 ## El ritual mensual
 
@@ -130,19 +119,15 @@ Opciones fijas: **Aplicar** · **Rechazar** (con motivo) · **Editar y aplicar**
 ## Cómo se aplica (sólo lo aprobado)
 
 1. Se aplica **exactamente** lo mostrado; si al aplicarlo aparece algo distinto, se vuelve a preguntar.
-2. Se corre lo que verifica ese cambio (el `probar-*.py`, el Doctor en la sonda que corresponda, el hook).
-3. Se actualiza la fila del registro a `aplicada`, con el commit o la entrada de `log.md`.
+2. Se corre lo que verifica ese cambio (el `probar-*.py`, el Doctor en la sonda que corresponda, el hook) y pasa por **una auditoría** de otro agente con contexto limpio.
+3. Se actualiza la fila del registro a `aplicada AAAA-MM-DD · auditada (<veredicto>)`, con el commit o la entrada de `log.md`.
 4. Si el cambio es una skill o un script, se avisa en el resumen de cierre: **cambia cómo trabajan los agentes desde ahora.**
 
-Antes y después de aplicar:
-
-- **Antes de escribir una regla, se busca dónde vive ya el tema** y se elige una sola fuente; el resto, punteros (`M-009`).
-- **Lo que se afirma de una herramienta externa** (permisos, flags, comportamiento) se verifica en su documentación oficial y se cita.
-- **Antes de publicar, dos revisiones por otro agente con contexto limpio**: corrección, y sobregiro y redundancia.
-- **Un archivo generado** (`INFORME-ESQUELETO.html`) se regenera con su script; nunca a mano.
+Cómo se pide la auditoría, cómo se anota, qué se mira antes y después de aplicar, y los moldes de premortem y postmortem: `references/auditoria-y-revisiones.md`.
 
 ## Cuándo leer cada referencia
 
 | Referencia | Cuándo |
 |---|---|
-| `references/ritual-mensual.md` | En la revisión mensual del ecosistema, o cuando la persona pide revisarlo entero |
+| `references/ritual-mensual.md` | En la revisión mensual, cuando la persona pide revisarlo entero, o cuando la tendencia dice PEOR |
+| `references/auditoria-y-revisiones.md` | Al pedir una auditoría; al abrir o cerrar un lote |

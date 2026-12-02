@@ -40,6 +40,8 @@ jobs:
           diff -r cerebro-digital/configuracion-ia/skills .claude/skills
           if [ -d back/.claude/skills ]; then diff -r back/.claude/skills back/.agents/skills; fi
           if [ -d front/.claude/skills ]; then diff -r front/.claude/skills front/.agents/skills; fi
+      - name: 'Auditoria independiente, premortem y postmortem (regla 8.1), un HALLAZGO frena'
+        run: python -B bin/verificar-revisiones.py || test $? -ne 1
       - name: Especificacion de skills, y conteos y listas declarados
         run: python -B bin/verificar-skills.py
       - name: BOM y caracteres de control (la misma guarda del hook, sobre todo lo versionado)
