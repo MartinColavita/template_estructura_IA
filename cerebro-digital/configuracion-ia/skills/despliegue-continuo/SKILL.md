@@ -57,6 +57,7 @@ no en un archivo que la IA edita.
 | «volvé a la versión anterior», «hacé rollback» | El mismo plan, al revés | [desplegar.md](references/desplegar.md) | `bin/gate-despliegue.py` | **GATE de DESPLIEGUE** |
 | «¿qué migraciones trae la versión?», «¿esta migración rompe?», «borrá la columna» | Clasificar el rango: expandir, contraer o mixta | [desplegar.md](references/desplegar.md) | `bin/clasificar-migraciones.py` | Contraer: dos «sí» en turnos distintos |
 | «fijá las acciones», «armá el SBOM», «firmá la imagen», «configurá las actualizaciones automáticas» | Fijado, SBOM, firma o atestación, actualizaciones con espera | [cadena-de-suministro.md](references/cadena-de-suministro.md) | `bin/verificar-pipeline.py` (P2) | Publicar un artefacto o un tag es G4 |
+| «¿cuántas veces desplegamos?», «métricas DORA», «¿cuánto tardamos en llegar a producción?», «¿cuántos despliegues fallan?» | Medir la entrega en un ambiente y una ventana, con su banda | [desplegar.md](references/desplegar.md) | `bin/metricas-dora.py` | Libre: lee archivos locales y git |
 
 **Desempate.** Si el pedido nombra un repositorio y su pipeline, es armar o revisar; si nombra un ambiente y una
 versión, es desplegar. «Arreglá el deploy» a secas se pregunta: ¿cambiar cómo se despliega (el pipeline) o

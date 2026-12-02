@@ -111,6 +111,33 @@ Se fija por servicio en `DEC-007`. El script no la elige.
 - *«Esta migración borra la columna `<campo>`. La versión que dejó de usarla está en Producción desde hace dos
   semanas. Borrarla no se deshace. ¿La incluyo en este despliegue?»* (y en otro turno, la segunda confirmación).
 
+## Medir la entrega (métricas DORA)
+
+Las cuatro métricas de un ambiente, con la ventana que se pida (90 días por defecto):
+
+    python -I bin/metricas-dora.py --ambiente <nombre-exacto> --despliegues borrador/despliegue/despliegues.json \
+        --repo back/<repo> [--incidentes borrador/despliegue/incidentes.csv] [--desde AAAA-MM-DD --hasta AAAA-MM-DD] \
+        [--zona -03:00]
+
+- El archivo de despliegues lo **exporta una persona** de la plataforma, con su acceso y en sólo lectura (el
+  script no llama a ninguna API). Va a `borrador/despliegue/`, que no se versiona. El formato mínimo (fecha,
+  ambiente, sha, resultado, con los alias de cada plataforma) está en el encabezado del script:
+
+  | Plataforma | Qué se exporta | Cómo se cruza con el sha |
+  |---|---|---|
+  | GitHub | `gh api --paginate "repos/<dueño>/<repo>/deployments?environment=<Ambiente>"` (sha, environment, created_at) | El resultado está en el último estado de cada despliegue: `gh api "repos/<dueño>/<repo>/deployments/<id>/statuses"` (`state`); se arma una fila por id con la fecha del estado final |
+  | GitLab | `GET /projects/<id>/deployments?environment=<Ambiente>&order_by=finished_at` (o `glab api`) | Viene en el mismo objeto (`sha`, `environment.name`, `status`, `finished_at`): el JSON va tal cual |
+  | Azure DevOps | `GET _apis/distributedtask/environments/<id>/environmentdeploymentrecords` (finishTime, result, owner.id) | No trae el sha: `GET _apis/build/builds/<owner.id>`, campo `sourceVersion` |
+
+- Un archivo sin filas, o que no cubre la ventana, es `SIN DATOS` (el reporte dice qué período cubre); «cero
+  despliegues» sólo vale si el archivo cubre la ventana.
+- Las fechas sin zona se toman en la de `--zona`; sin ella, en UTC, con tolerancia contra la fecha del commit, y se
+  avisa. Una fecha sin hora, también se avisa.
+- Sin ese archivo, lo que depende de él es `SIN DATOS`: no se estima con tags ni con merges. Si se pide igual,
+  `--aproximar-con-tags`, y el reporte lo dice; nunca da OK.
+- Es una **medición**: OK quiere decir que se pudieron medir las cuatro, no que estén bien. No es una meta por
+  persona ni por equipo.
+
 ## Cómo entra en el veredicto
 
 | Estado | Cuándo |
