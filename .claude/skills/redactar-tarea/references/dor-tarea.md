@@ -46,3 +46,12 @@ de front que **implementa un Escenario de la Historia** —aunque no tenga capa
 un comportamiento que el back solo cubre a medias, y sin la tabla ese Escenario queda sin
 dueño del lado del usuario. Lo que la Tarea de front **no** define es contrato propio:
 consume el de las Tareas de backend.
+
+## Los dos chequeos de coherencia, antes de dar la Tarea por lista (§3.1)
+
+- Si el Alcance técnico dice «Requiere test de integración: **sí**», tiene que haber
+  **un test de integración en la lista, una subtarea que lo escriba y un ítem en el DoD**.
+  Declararlo y no pedirlo deja que el dev cierre con puros dobles.
+- **El campo Esfuerzo original nunca queda nulo en silencio**: si no hay estimación, va **0**
+  en el campo **y** la pregunta en «Datos a confirmar». Un campo vacío no se distingue de
+  «nadie lo miró» y no suma al sprint.

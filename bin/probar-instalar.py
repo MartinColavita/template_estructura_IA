@@ -78,6 +78,14 @@ def main():
         rc, out = instalar(tmp, '--dry-run')
         caso('dry-run no materializa los agentes', rc == 0 and not os.path.isdir(os.path.join(tmp, '.claude', 'agents')), out[-300:])
 
+        # M-084: Archify no viaja en el template; --con-archify la instala global con npx (en dry-run, solo lo anuncia)
+        rc, out = instalar(tmp, '--dry-run', '--con-archify')
+        caso('--con-archify en dry-run: anuncia la instalacion global con npx (o pide Node si no hay npx)',
+             ('npx -y skills add tt-a1i/archify -g -y --copy' in out and rc == 0) or ('no encuentro npx' in out and rc == 1), out[-300:])
+        caso('--con-archify no deja una copia de Archify en el repo', not os.path.isdir(os.path.join(tmp, 'cerebro-digital', 'configuracion-ia', 'skills', 'archify')))
+        rc, out = instalar(tmp, '--help')
+        caso('el help de --con-archify dice que no viaja en el template', 'no viaja en el template' in out, out[-300:])
+
         verificador = os.path.join(tmp, 'bin', 'verificar-skills.py')
         shutil.copy(verificador, verificador + '.bak')
         escribir(tmp, 'bin/verificar-skills.py', 'import sys\nprint("SIN DATOS -- error del script: algo exploto")\nsys.exit(2)\n')

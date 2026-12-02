@@ -20,9 +20,6 @@ decisiones) y **dónde y sobre qué corre** (la infraestructura, escrita como c�
 misma: clasifica el pedido por su **objeto**, carga **una** referencia y coordina a quien produce y a quien verifica.
 La IA **escribe y verifica**; lo que toca la nube lo corre el pipeline y lo aprueba una persona.
 
-Las skills de esta sección, con para qué sirve cada una: `references/indice-seccion.md` (lo genera
-`bin/puerta-skills.py`); leelo cuando el pedido no nombra la skill.
-
 **Todos los comandos se corren parados en la raíz del repositorio del Cerebro.**
 
 ## Qué NO es
@@ -35,7 +32,9 @@ Las skills de esta sección, con para qué sirve cada una: `references/indice-se
 - **Lo que ya corre** (salud de un servidor, mantenimiento, una caída) es de [[operacion-de-servidores]].
 - **Escanear imágenes y vulnerabilidades** es de [[seguridad]]. `bin/auditar-iac.py` mira los **archivos** de
   infraestructura del repositorio, no lo que corre.
-- **Presentar** un diagrama como página es de [[archify]]: lo que entra al Cerebro es el Mermaid.
+- **Presentar** un diagrama como página es de `archify` si está instalada (`bin/instalar.py --con-archify`); si no,
+  un Mermaid (`sequenceDiagram`/`stateDiagram`) escrito desde la evidencia; módulos y ER con
+  `radiografiar-codigo.py --mermaid`. Lo que entra al Cerebro es el Mermaid.
 - **Radiografiar una aplicación que ya existe** es de [[absorber-aplicacion]]; acá se usa lo que encontró.
 
 ## Antes de empezar

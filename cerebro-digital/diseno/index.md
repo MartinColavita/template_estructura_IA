@@ -35,7 +35,7 @@ vive en las skills y las maquetas, en `borrador/` y `entregables/`.
 **No cubre:**
 
 - El código del front: el HTML exportado es referencia, no se pega → [[cerebro-digital/desarrollo/index|Desarrollo]].
-- Los diagramas técnicos → la skill `archify`. Las presentaciones → la skill `cerebro-ppt-generator`.
+- Los diagramas técnicos → la skill `archify` si está instalada (`bin/instalar.py --con-archify`); si no, un Mermaid (`sequenceDiagram`/`stateDiagram`) escrito desde la evidencia; módulos y ER con `radiografiar-codigo.py --mermaid`. Las presentaciones → la skill `cerebro-ppt-generator`.
 - Las reglas de negocio de la pantalla: viven en la ficha del módulo → [[cerebro-digital/conocimiento/index|Conocimiento]].
 
 ## Cómo se le pide

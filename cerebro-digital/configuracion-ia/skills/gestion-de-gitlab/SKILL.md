@@ -98,16 +98,12 @@ GATE de GITLAB, y los de SERVIDOR y DESPLIEGUE) y valen aunque no se cargue esta
    DESPUÉS:      <el valor que tiene que quedar>
    Quién:        <el rol que puede aplicarlo: Maintainer, Owner o administrador>
    Vuelta atrás: <cómo se deshace>
-   Verifica:     <el comando del modo, de abajo>  (el chequeo pasa a OK)
+   Verifica:     <el comando del modo>  (el chequeo pasa a OK)
    ```
 
-   | Modo | Verifica |
-   |---|---|
-   | `proyecto` | `python -I bin/auditar-gitlab.py proyecto --instancia <instancia> --ruta <grupo/proyecto>` |
-   | `grupo` | `python -I bin/auditar-gitlab.py grupo --instancia <instancia> --ruta <grupo>` |
-   | `runner` | `python -I bin/auditar-gitlab.py runner --config borrador/gitlab/<fecha>/config.toml` (la copia nueva, con el token tapado) |
-   | `instancia` | `python -I bin/auditar-gitlab.py instancia --instancia <instancia> --versiones borrador/gitlab/versiones-<fecha>.json` (lo corre una persona: pide un token de administrador) |
-   | `como-codigo` | `python -I bin/auditar-gitlab.py exportar --instancia <instancia> --ruta <ruta>` y `python -I bin/gitlab-como-codigo.py --export <la carpeta que informa>` (el chequeo de deriva pasa a OK; las variables y los ambientes protegidos se administran con rol Maintainer y la identidad de la IA no pasa de Developer: o los exporta una persona con su rol, o quedan SIN DATOS, nunca OK) |
+   El comando de cada modo (`proyecto`, `grupo`, `runner`, `instancia`, `como-codigo`), en
+   [verificar-el-cambio.md](references/verificar-el-cambio.md). Las variables y los ambientes protegidos exigen rol
+   Maintainer: o los exporta una persona, o quedan SIN DATOS, nunca OK.
 
    Lo aplica una persona en GitLab; después el script se vuelve a correr: **quien cambia no certifica**. Si la
    configuración es código (`DEC-010`), el cambio va como Merge Request por [[desarrollo]].
@@ -135,10 +131,6 @@ confirma o lo descarta el verificador, con su motivo.
 
 ## Qué queda dónde
 
-| Qué | Dónde |
-|---|---|
-| La salida del script, los cambios exactos en curso, la lista de versiones vigentes | `borrador/gitlab/<fecha>/` (nunca se versiona) |
-| La ficha «GitLab del proyecto» (destino, plan, runners por alias, identidades, última auditoría) y `DEC-010` | El Cerebro, **sólo por `cerebro-curator`**, con el «sí» de la persona |
-| Lo que la configuración de GitLab debería tener (`gitlab-config.md`) y el mapeo de GitLab como tablero (`gitlab-tablero.md`) | El Cerebro, **sólo por `cerebro-curator`**, con el «sí» de la persona |
-| Los moldes de descripción de Merge Request y de CODEOWNERS ([assets/](assets/merge-request-default.md)), el pipeline | El repositorio de código, por [[desarrollo]] |
-| La configuración de GitLab misma | GitLab: la cambia una persona |
+Lo de trabajo (salida del script, cambios exactos, versiones) va a `borrador/gitlab/<fecha>/`, nunca se versiona;
+la ficha, `DEC-010`, `gitlab-config.md` y `gitlab-tablero.md`, al Cerebro **sólo por `cerebro-curator`** con el «sí»;
+la configuración de GitLab la cambia una persona. La tabla entera: [que-queda-donde.md](references/que-queda-donde.md).

@@ -75,13 +75,13 @@ regenerarlo después de cambiar skills, scripts o decisiones.
 | `modulo-ejemplo/extraccion-reuniones/` | Insumo crudo de reuniones, sin consolidar |
 | `diseno/diseno-sistema.md` | Tokens y componentes visuales del producto |
 
-## 🛠️ Skills del Ecosistema (39 habilidades)
+## 🛠️ Skills del Ecosistema (38 habilidades)
 
 Registradas en `cerebro-digital/configuracion-ia/skills/` (fuente canónica) y reflejadas en los
 espejos versionados `.claude/skills/` y `.agents/skills/`: **9 del Cerebro Digital** + **14 del
 pipeline del tablero** (el de `DEC-006`: local, Azure DevOps, GitLab Issues o Jira) + **10 de desarrollo, QA y evolución** + **5 puertas
-de función** (arquitectura e infraestructura, despliegue continuo, operación de servidores, seguridad, GitLab) + **1
-externa vendorizada** (Archify).
+de función** (arquitectura e infraestructura, despliegue continuo, operación de servidores, seguridad, GitLab). Archify
+(externa) se instala a pedido: `python -I bin/instalar.py --con-archify`.
 
 ### Cerebro Digital (9)
 
@@ -136,9 +136,9 @@ Una skill por función, que es además el rol de su orquestador (`claude --agent
 - `seguridad`: escanear la aplicación (`bin/escanear-seguridad.py`), modelar amenazas, probar un ambiente que corre (`bin/escanear-ambiente.py`), auditar y endurecer un servidor (`bin/auditar-host.py`, `bin/escanear-imagenes.py`), priorizar vulnerabilidades (`bin/priorizar-vulnerabilidades.py`) y atender un incidente de seguridad (`bin/juntar-evidencia.py`). Evalúa y propone; no arregla sola.
 - `gestion-de-gitlab`: GitLab como plataforma, en GitLab.com o en una instancia propia: la configuración del proyecto y del grupo, su CI, sus runners, la instancia y el camino hasta los servidores, auditados en sólo lectura con `bin/auditar-gitlab.py`. Prepara el cambio exacto; lo aplica una persona.
 
-### Externa, vendorizada (1)
+### Externa, a pedido (no viaja)
 
-- `archify`: diagramas de arquitectura, flujo, secuencia, ERD y estados como HTML interactivo, con evidencia opcional del código; Apache-2.0, versión 3.2, requiere Node. Vendorizada con su licencia (sin `examples/`); detalle y cómo se actualiza en `DEPENDENCIAS-EXTERNAS.md`. Lo que entra al Cerebro sigue siendo el Mermaid de `radiografiar-codigo.py`.
+- `archify`: diagramas de arquitectura, flujo, secuencia, ERD y estados como HTML interactivo, con evidencia opcional del código; Apache-2.0, versión 3.2, requiere Node. No viaja en el template: se instala a pedido con `python -I bin/instalar.py --con-archify` (trae su licencia); detalle en `DEPENDENCIAS-EXTERNAS.md`. Lo que entra al Cerebro sigue siendo el Mermaid de `radiografiar-codigo.py`.
 
 **Carga por herramienta:** en **opencode** las reglas se leen del `AGENTS.md` nativo y las skills se auto-descubren de `.agents/skills/` y `.claude/skills/`; en **Claude Code**, `CLAUDE.md` importa las reglas con `@AGENTS.md` y las skills se auto-descubren de `.claude/skills/`; en **Antigravity**, `AGENTS.md` nativo y `.agents/skills/`; en **Gemini CLI**, `GEMINI.md` importa `@AGENTS.md` y las skills salen de `.agents/skills/`. Los dos espejos los mantiene idénticos a la fuente el hook pre-commit (`.githooks/`). Los **agentes** no viajan en el clone: los materializa `python -I bin/instalar.py` — ver `INSTALACION.md`.
 

@@ -261,15 +261,17 @@ control, que no se usa para ajustar, está en `frases-control.md`.
 
 ## externa
 
-`archify` no trae `metadata.seccion` (es la única skill de terceros); va acá aparte.
+Hasta M-084 estas frases esperaban `archify`; desde entonces no viaja en el template (se instala a pedido con
+`bin/instalar.py --con-archify`) y la Puerta no la ve: el pedido de un diagrama entra por la puerta de su función,
+que la usa si está instalada y si no, el Mermaid.
 
 | Pedido | Skill esperada |
 |---|---|
-| haceme un diagrama de secuencia del login | archify |
-| dibujá la arquitectura del sistema en un HTML interactivo | archify |
-| armá un ERD de las tablas de reintegros | archify |
-| Quiero una página que muestre con cajas y flechas cómo viaja un pedido desde el front hasta la base, para mostrarla en pantalla | archify |
-| Draw a sequence diagram of the checkout API calls as a standalone HTML page | archify |
+| haceme un diagrama de secuencia del login | arquitectura-e-infraestructura |
+| dibujá la arquitectura del sistema en un HTML interactivo | arquitectura-e-infraestructura |
+| armá un ERD de las tablas de reintegros | arquitectura-e-infraestructura |
+| Quiero una página que muestre con cajas y flechas cómo viaja un pedido desde el front hasta la base, para mostrarla en pantalla | arquitectura-e-infraestructura |
+| Draw a sequence diagram of the checkout API calls as a standalone HTML page | arquitectura-e-infraestructura |
 
 ## Ex control (primera versión, 27/11)
 
@@ -353,8 +355,8 @@ Fueron el juego de control hasta que se midieron con el modelo el 27/11: desde e
 | ¿estamos expuestos? | seguridad |
 | Antes de abrirle el proyecto al segundo dev quiero saber cómo está la configuración en GitLab: protección de main y develop, aprobaciones de Merge Request, el job token y qué runners puede usar; armá el cambio exacto para que lo aplique yo | gestion-de-gitlab |
 | ¿el runner está bien? | gestion-de-gitlab |
-| Para la charla técnica del viernes necesito un dibujo interactivo, con tema claro y oscuro, de cómo se comunican el front, el back, la cola y la base, sacado del código real del repo y que se pueda exportar a SVG | archify |
-| diagramita del login | archify |
+| Para la charla técnica del viernes necesito un dibujo interactivo, con tema claro y oscuro, de cómo se comunican el front, el back, la cola y la base, sacado del código real del repo y que se pueda exportar a SVG | arquitectura-e-infraestructura |
+| diagramita del login | arquitectura-e-infraestructura |
 
 ## Ex control (segunda versión, escrita a ciegas, 27/11)
 
@@ -399,7 +401,7 @@ Fue el juego de control de la medición del 27/11 (sección 89/89, skill 75/89 s
 | We need a plan to strangle the old monolith piece by piece. Where do we start? | planificar-modernizacion |
 | Necesito la arquitectura para el sistema nuevo de turnos: back, front, base y colas. ¿Qué proponés? | arquitectura-e-infraestructura |
 | Dockerizá la aplicación del back así la levantamos igual en todos lados. | arquitectura-e-infraestructura |
-| Armame un diagrama de cómo se comunican los microservicios con la base y el broker. | archify |
+| Armame un diagrama de cómo se comunican los microservicios con la base y el broker. | arquitectura-e-infraestructura |
 | ¿Qué conviene para este proyecto, PostgreSQL o SQL Server? Tené en cuenta que el cliente ya tiene licencias. | arquitectura-e-infraestructura |
 | Escribí el Terraform para levantar el ambiente de pruebas en la nube. | arquitectura-e-infraestructura |
 | ¿Cómo segmentamos la red entre la DMZ y los servidores de base de datos? | arquitectura-e-infraestructura |

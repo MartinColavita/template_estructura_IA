@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prueba de bin/arrancar-proyecto.py sobre una COPIA temporal del template (sin archify ni espejos, para que sea rapida)
+"""Prueba de bin/arrancar-proyecto.py sobre una COPIA temporal del template (sin espejos, para que sea rapida)
 y un proyecto existente de mentira. Necesita git.
 Se corre:  python -B bin/probar-arrancar-proyecto.py   -> OK o FALLA, con el detalle de cada caso."""
 
@@ -395,14 +395,8 @@ def main():
         return 2
     tmp = tempfile.mkdtemp(prefix='probar-arrancar-')
     copia = os.path.join(tmp, 'nucleo')
-    shutil.copytree(RAIZ, copia, ignore=shutil.ignore_patterns('.git', 'archify', 'borrador', 'salida', '__pycache__', 'INFORME-ESQUELETO.html'))
-    # archify pesa 5 MB y aca no se usa: va solo su SKILL.md, para que la copia tenga las skills que anuncian AGENTS.md,
-    # el README e INSTALACION.md (verificar-skills cuenta las carpetas contra esos numeros)
-    archify = os.path.join('cerebro-digital', 'configuracion-ia', 'skills', 'archify', 'SKILL.md')
-    for base in (os.path.join('cerebro-digital', 'configuracion-ia', 'skills'), os.path.join('.claude', 'skills'),
-                 os.path.join('.agents', 'skills')):
-        os.makedirs(os.path.join(copia, base, 'archify'), exist_ok=True)
-        shutil.copy2(os.path.join(RAIZ, archify), os.path.join(copia, base, 'archify', 'SKILL.md'))
+    # archify ya no viaja en el template (M-084): la copia lleva las mismas skills que anuncian AGENTS.md y el README
+    shutil.copytree(RAIZ, copia, ignore=shutil.ignore_patterns('.git', 'borrador', 'salida', '__pycache__', 'INFORME-ESQUELETO.html'))
     app = os.path.join(tmp, 'mi-app')
     escribir(app, 'CLAUDE.md', '# mi-app\n\n```bash\nnpm test\n```\n')
     escribir(app, 'src/server.js', "const app = require('express')();\napp.get('/salud', (q, r) => r.send('ok'));\n")

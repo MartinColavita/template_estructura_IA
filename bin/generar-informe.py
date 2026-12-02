@@ -39,7 +39,7 @@ GRUPOS = [
     ('Desarrollo, QA y evolución', ['arrancar-proyecto', 'desarrollo', 'absorber-aplicacion', 'planificar-modernizacion', 'caracterizar-comportamiento', 'modernizar-slice', 'disenar-pruebas', 'automatizar-e2e', 'mejorar-ecosistema', 'documentar-aplicacion']),
     ('Puertas de función', ['arquitectura-e-infraestructura', 'despliegue-continuo', 'operacion-de-servidores',
                             'seguridad', 'gestion-de-gitlab']),
-    ('Externa, vendorizada', ['archify']),
+    ('Externa, a pedido (bin/instalar.py --con-archify; no viaja en el template)', ['archify']),
 ]
 ESCRIBEN_EN_EL_TABLERO = {'sincronizar-backlog', 'planificar-lote', 'cargar-a-azure', 'tomar-tarea', 'comentar-tarea', 'desarrollar-asignadas'}
 NUEVAS_HOY = {'arquitectura-e-infraestructura', 'despliegue-continuo', 'operacion-de-servidores', 'seguridad',
@@ -189,6 +189,21 @@ def sondas_readme():
             filas.append((int(m.group(1)), m.group(2), re.sub(r'\s*\|\s*(back|front|ambos)\s*$', '', m.group(4)),
                           m.group(3)))
     return filas
+
+
+def agrupar(sks):
+    """[(titulo, skills presentes)] de GRUPOS, sin los grupos vacios (archify no viaja: M-084), mas las sin grupo."""
+    agrupadas = []
+    vistos = set()
+    for titulo, lista in GRUPOS:
+        presentes = [n for n in lista if n in sks]
+        vistos.update(presentes)
+        if presentes:
+            agrupadas.append((titulo, presentes))
+    sobrantes = [n for n in sks if n not in vistos]
+    if sobrantes:
+        agrupadas.append(('Sin grupo asignado (revisar el informe)', sobrantes))
+    return agrupadas
 
 
 def sonda_de_hoy(sid, sondas_hoy):
@@ -396,15 +411,7 @@ def generar(rapido):
     metodos = sorted(os.path.basename(p) for p in glob.glob(os.path.join(MET, '*.md')))
     total_casos = sum(int(re.match(r'(\d+)', d).group(1)) for _, e, d in pruebas if e == 'OK' and re.match(r'\d+', d))
     suites_ok = sum(1 for _, e, _ in pruebas if e == 'OK')
-    agrupadas = []
-    vistos = set()
-    for titulo, lista in GRUPOS:
-        presentes = [n for n in lista if n in sks]
-        vistos.update(presentes)
-        agrupadas.append((titulo, presentes))
-    sobrantes = [n for n in sks if n not in vistos]
-    if sobrantes:
-        agrupadas.append(('Sin grupo asignado (revisar el informe)', sobrantes))
+    agrupadas = agrupar(sks)
     ahora = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
 
     secciones = [

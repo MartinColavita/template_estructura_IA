@@ -46,13 +46,10 @@ Historias, o las dos cosas— con dos turnos humanos en lugar de decenas.
 
 ## Qué se decide sin preguntar (fuentes, en orden)
 
-| # | Fuente | Qué decide |
-|---|---|---|
-| 1 | **El Cerebro** (`[RN-…]`, `[DEC-…]`, pendientes resueltos, decisiones del día en la ficha) | Reglas, estados, datos, decisiones ya tomadas |
-| 2 | **La maqueta vigente**: la que la ficha cita en `fuente_maqueta` | Comportamiento de pantalla: textos, botones, avisos, estados vacíos, formatos, orden de campos, paginación. Una maqueta «propuesta» o que ninguna ficha cita no decide. **Si contradice una regla del Cerebro, gana el Cerebro** y se avisa en el cierre |
-| 3 | **Lo que el humano ya respondió**, en esta conversación o en el arranque | Lo respondido no se vuelve a preguntar |
-| 4 | **Los contratos ya cargados** (Tareas hermanas, el back que consume el front) | Nombres, códigos, formas |
-| 5 | **La recomendación técnica** de la IA, cuando hay una clara | Partición, nombres internos (clases, rutas, nombres de test), patrones del esqueleto. Se aplica y se lista para que el humano la vete. **No decide** códigos HTTP, códigos de error, números de regla ni valores de negocio, y no se guarda en el Cerebro como decisión |
+En orden: **1** el Cerebro · **2** la maqueta vigente (la que cita `fuente_maqueta`; si contradice al Cerebro, gana el
+Cerebro y se avisa) · **3** lo que el humano ya respondió · **4** los contratos ya cargados · **5** la recomendación
+técnica clara de la IA (se aplica y se lista; **no decide** códigos HTTP, de error, números de regla ni valores de
+negocio, y no va al Cerebro). Qué decide cada una: `references/fuentes-que-deciden.md`, que se lee al clasificar las dudas.
 
 **Se pregunta sólo:** (a) un dato duro sin fuente (`#ID`, versión, valor real, código de un
 sistema externo); (b) una regla o un comportamiento que ninguna fuente define **y que cambia
@@ -65,12 +62,9 @@ un test o un Escenario**; (c) un choque entre dos fuentes del mismo rango.
 0. **Lo primero:** `python bin/lote.py preparar <tema> --ficha <ficha>` y `python bin/lote.py tiempos <carpeta> preparar inicio`, así la fase se mide entera. **Antes de seguir, leé `references/script-y-archivos-del-lote.md`** (formato de los ítems, tiempos y archivos).
 1. Verificar el tablero autorizado y leer las tarjetas involucradas (Estado, Ruta de iteración, Asignado).
 2. Leer las fuentes: la ficha y su bloque de derivación, la maqueta, las reglas, los contratos ya cargados.
-3. **Dedup por ítem** ([[deduplicacion-antes-de-crear]]: tag + documento fuente + objetivo). El resumen de cada fila va con
-   `lote.py item --dedup` y dice cuántas consultas corrieron, con cada candidato como `#ID=veredicto` (`distinto`,
-   `solapa`, `equivalente`, `equivalente-cerrado` o `duda`): `"3 consultas · 0 cand."` o
-   `"3 consultas · 1 cand. · #125100=distinto"`; en una fila que no es alta, `"no aplica"`. Un candidato `equivalente`,
-   `solapa` o `duda` bloquea el alta, y se pregunta en el arranque; uno `equivalente-cerrado` no: deriva a un evolutivo
-   ([[deduplicacion-antes-de-crear]]).
+3. **Dedup por ítem** ([[deduplicacion-antes-de-crear]]: tag + documento fuente + objetivo). Un candidato `equivalente`, `solapa` o `duda`
+   bloquea el alta y se pregunta en el arranque; uno `equivalente-cerrado` deriva a un evolutivo. El formato del
+   resumen (`lote.py item --dedup`, con cuántas consultas corrieron): `references/script-y-archivos-del-lote.md`.
 4. **Tareas, sólo si se pidió auditoría:** correr [[auditar-historia]] sobre cada Historia padre, **un agente por Historia, en paralelo**. Si no se pidió, este paso no corre.
 5. Clasificar cada duda —propia o, si corrieron, de las auditorías— en **F** (la resuelve una fuente: se anota cuál y el arreglo exacto), **R** (recomendación técnica clara) o **P** (necesita a una persona).
 6. La carpeta del lote, cómo se anota cada ítem y qué va en `CONTEXTO.md`: `references/script-y-archivos-del-lote.md`.
@@ -139,6 +133,7 @@ reintentar un alta se busca por título que no se haya creado igual: un reintent
 |---|---|
 | `cuando-se-usa.md` | Si no está claro que el pedido es de esta skill |
 | `script-y-archivos-del-lote.md` | Fase 0, y cada vez que se corre `bin/lote.py` |
+| `fuentes-que-deciden.md` | Fase 0, al clasificar cada duda en F, R o P |
 | `fase-2-redactar.md` | Fase 2, al lanzar a los redactores |
 | `fase-3-auditar.md` | Fase 3, sólo si se pidió auditoría |
 | `fase-4-cierre.md` | Fase 4, al armar el mensaje del cierre |

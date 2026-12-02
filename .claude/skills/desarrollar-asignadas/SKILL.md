@@ -116,21 +116,11 @@ va al plan. Cómo se mira y cómo se lanza: `references/lanzar-workers.md`.
      WORKTREE de [[AGENTS]]), contando los que ya están abiertos. Las que
      no entran quedan pendientes para la próxima corrida (no se lanzan a
      ciegas).
-   - **Base al día antes de despachar (regla dura).** Todo lo que se envía
-     contempla lo último de la rama base, sin importar cuándo se empezó el
-     trabajo. Antes de despachar **cualquier** worker o verificador —también
-     sobre un worktree que ya existe (ajuste, retoma, verificación)— y antes
-     de abrir o actualizar un MR: `git -C <worktree> fetch origin` y
-     `git -C <worktree> rev-list --count HEAD..origin/<base>`. Si es mayor
-     que 0, se trae `origin/<base>` a la rama **con merge, nunca rebase** (ya
-     se pusheó: no se reescribe historia), se resuelven los conflictos, se
-     corre la suite completa (su comando, según el stack) y,
-     si hay `openapi.yaml`, Spectral, y se anota el **nuevo SHA de base** (el
-     audit pasa a ser `<nuevo-sha-base>..<rama>`). Si el conflicto cambia
-     comportamiento o la suite queda en rojo por lo traído, se frena y se
-     avisa en criollo: no se despacha. La misión del worker y la del
-     verificador dicen que la rama ya contiene la base al día y con qué SHA.
-     Sin eso la misión no sale.
+   - **Base al día antes de despachar (regla dura).** Antes de despachar **cualquier** worker o verificador
+     (también sobre un worktree que ya existe) y antes de abrir o actualizar un MR, la rama trae lo último de
+     `origin/<base>` **con merge, nunca rebase**, con la suite en verde (y Spectral si hay `openapi.yaml`) y el nuevo SHA de base en la misión: sin eso no sale; si el
+     conflicto cambia comportamiento o la suite queda en rojo, se frena y no se despacha. Los comandos y el
+     procedimiento entero: `references/lanzar-workers.md` §«Base al día».
    - Cómo se lanza cada worker (Claude o Gemini): `references/lanzar-workers.md`.
    - **Nunca** `orca worktree create` + `orchestration dispatch` para un
      worker de Claude: queda sin supervisión, su aviso de terminado no le

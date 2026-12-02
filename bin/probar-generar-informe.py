@@ -80,6 +80,10 @@ def main():
     caso('cada fila muestra SU sonda, por id (aunque el README y el Doctor las listen en otro orden)',
          [(gi.sonda_de_hoy(i, hoy) or {}).get('id') for i in ('tendencia', 'seguridad', 'calidad')] == ['tendencia', 'seguridad', 'calidad'])
     caso('una sonda que hoy no corrio no toma el estado de otra', gi.sonda_de_hoy('contrato', hoy) is None)
+    # M-084: un grupo sin skills presentes (archify no viaja) no se muestra vacio
+    ag = gi.agrupar(['desarrollo'])
+    caso('agrupar: omite los grupos sin skills presentes', all(lista for _, lista in ag)
+         and not any('archify' in lista for _, lista in ag), str(ag))
     sys.path.insert(0, os.path.join(os.path.dirname(AQUI), 'doctor'))
     import doctor as _doc  # noqa: E402
     import codigo as _cod  # noqa: E402  las sondas de los repos de codigo (doctor/codigo.py)

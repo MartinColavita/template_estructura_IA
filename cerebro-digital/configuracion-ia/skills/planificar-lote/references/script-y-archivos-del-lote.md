@@ -23,3 +23,11 @@ Parte de la skill `planificar-lote`: se lee en la fase 0, al preparar el lote, y
 | `CIERRE.md` | La tabla del cierre, igual a la que se mostró (`lote.py cierre`) |
 | `mapa-ids.json` | `[T-nn]` / `[H-nn]` → `#ID`, después de escribir |
 | `tiempos.json` | Inicio y fin de cada fase (`lote.py tiempos`) |
+
+## El resumen de dedup de cada fila (`lote.py item --dedup`)
+
+Viene de la Fase 0, paso 3. Dice cuántas consultas corrieron, con cada candidato como `#ID=veredicto` (`distinto`,
+`solapa`, `equivalente`, `equivalente-cerrado` o `duda`): `"3 consultas · 0 cand."` o
+`"3 consultas · 1 cand. · #125100=distinto"`; en una fila que no es alta, `"no aplica"`. Un candidato `equivalente`,
+`solapa` o `duda` bloquea el alta, y se pregunta en el arranque; uno `equivalente-cerrado` no: deriva a un evolutivo
+([[deduplicacion-antes-de-crear]]).

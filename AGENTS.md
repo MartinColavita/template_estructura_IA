@@ -10,7 +10,7 @@
 * **`entregables/`**: lo generado y ya promovido desde `borrador/`. El código de la aplicación no vive acá (`DEC-001` en `cerebro-digital/modulo-ejemplo/arquitectura/decisiones.md`).
 * **`borrador/`**: 🧪 borrador de trabajo; nunca se versiona (`borrador/README.md`).
 * **`tablero/`**: 🎫 método, plantillas y checklists para derivar tickets desde el Cerebro, para cualquier tablero (`DEC-006`).
-* **`cerebro-digital/configuracion-ia/skills/`**: ⚙️ **39 habilidades**, fuente canónica: se edita acá y `bin/sync-skills.*` regenera los espejos `.claude/skills/` y `.agents/skills/`, que el hook y el CI verifican (`INSTALACION.md`).
+* **`cerebro-digital/configuracion-ia/skills/`**: ⚙️ **38 habilidades**, fuente canónica: se edita acá y `bin/sync-skills.*` regenera los espejos `.claude/skills/` y `.agents/skills/`, que el hook y el CI verifican (`INSTALACION.md`).
 
 ---
 
@@ -32,7 +32,8 @@ orquestador de desarrollo, en `cerebro-digital/configuracion-ia/orquestador-desa
 
 Por si su descripción no llega al modelo: una **presentación** → `cerebro-ppt-generator`; **diseñar una pantalla** →
 `disenar-con-stitch` (llama a `cerebro-mockup-design` y a `cerebro-architect-ui`); un **HTML o prototipo hecho a mano** →
-`cerebro-mockup-design`; una **transcripción de reunión** → `cerebro-meet-analyst`; un **diagrama técnico** → `archify`;
+`cerebro-mockup-design`; una **transcripción de reunión** → `cerebro-meet-analyst`; un **diagrama técnico** →
+`arquitectura-e-infraestructura`, que lo dibuja con `archify` si está instalada y si no, en Mermaid;
 el **manual o la documentación de la aplicación** → `documentar-aplicacion`.
 
 **Por función**: **tickets** (redactar, cargar, bajar una ficha, lote, consultar, tomar, comentar, cerrar, auditar, estimar) → `tickets`; arquitectura, infraestructura o el diseño de la red → `arquitectura-e-infraestructura`; el pipeline (y su YAML) o un

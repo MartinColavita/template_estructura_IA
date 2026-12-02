@@ -101,14 +101,9 @@ termina el turno; recién un "sí" nuevo habilita escribir afuera (con `DEC-005`
 
 ### G5 — Lo externo se declara, con hash y detector de deriva
 
-**Sólo aplica si el proyecto envuelve un estándar externo**; el template no trae el detector: se agrega
-junto con la primera dependencia declarada, como dice `DEPENDENCIAS-EXTERNAS.md`. Si el proyecto sigue
-skills de terceros, se declaran en `DEPENDENCIAS-EXTERNAS.md` con el hash
-de árbol de cada una. **Importa más con el mecanismo de "leer del servidor", no menos:** como el
-contenido se lee siempre actualizado, lo que puede quedar viejo son **nuestras correcciones**. Un
-detector de deriva (comparar los hashes de hoy contra el ancla declarada) se corre una vez por
-mes y devuelve **OK / HALLAZGO / SIN DATOS**; `SIN DATOS` no es OK. El ancla vive en el
-manifiesto y en el script que compara: actualizarla es actualizar los dos.
+**Sólo si el proyecto envuelve un estándar o skills externas**: se declaran en `DEPENDENCIAS-EXTERNAS.md` con su hash
+de árbol, y un detector de deriva devuelve **OK / HALLAZGO / SIN DATOS** (`SIN DATOS` no es OK). El detalle (cuándo se
+agrega el detector, cada cuánto corre, dónde vive el ancla): `references/guardarrailes-detalle.md`.
 
 ### G6 — El lenguaje lo pone el repositorio
 
@@ -125,11 +120,7 @@ repo, no a uno aparte.
   línea:** por qué no se puede, qué lenguaje se propone y qué agrega (herramienta a instalar,
   dependencias, jobs del template que se activan).
 
-No aplica al repositorio del Cerebro: ahí `bin/` es Python a propósito.
-
-> **Por qué.** En el proyecto de origen de este template entraron dos scripts en otro lenguaje
-> para probar el pipeline: sumaron un requisito más, activaron un job del template que falló y
-> quedaron fuera del runner de tests, así que no protegían nada.
+No aplica al repositorio del Cerebro: ahí `bin/` es Python a propósito. El porqué: `references/guardarrailes-detalle.md`.
 
 ---
 
@@ -171,18 +162,10 @@ chocan**. Mientras no haya estándar externo, gana el proyecto en todo.
 | **El Merge Request**: tamaño, descripción, checklist, quién revisa | [merge-request.md](references/metodo/merge-request.md) |
 | Ramas, commits y espacios de trabajo | [ramas-y-commits.md](references/metodo/ramas-y-commits.md) |
 
-### Según el stack (⚠ se completan al decidir `DEC-003`)
+### Según el stack, tests, por hito, cuando hace falta e infraestructura
 
-| Tema | Archivo |
-|---|---|
-| Back: dónde va cada cosa, cómo se ve un rojo válido en el runner, comandos | [tdd-stack-back.md](references/metodo/tdd-stack-back.md) |
-| Front: idem, más la simulación de la API | [tdd-stack-front.md](references/metodo/tdd-stack-front.md) |
-| **Simular la API en el front** desde el contrato | [simular-api-desde-el-contrato.md](references/metodo/simular-api-desde-el-contrato.md) |
-| **Accesibilidad** — los 4 chequeos que cubren casi todo | [accesibilidad.md](references/metodo/accesibilidad.md) |
-
-### Tests, por hito, cuando hace falta e infraestructura
-
-El resto del índice —tests (unitarios, la suite, aceptación); por hito (arrancar una funcionalidad, contrato OpenAPI,
+El resto del índice —según el stack (`tdd-stack-back.md`, `tdd-stack-front.md`, simular la API en el front,
+accesibilidad; ⚠ se completan al decidir `DEC-003`); tests (unitarios, la suite, aceptación); por hito (arrancar una funcionalidad, contrato OpenAPI,
 seguridad y datos sensibles, dependencias y secretos, observabilidad, migración de base, entrega, refactor o
 migración, ingeniería inversa, adoptar un proyecto); cuando hace falta (rendimiento, incidentes, código ajeno), y la
 puerta de cada función cuando el código es infraestructura, un pipeline o toca lo que corre
@@ -201,8 +184,9 @@ cero, límites de módulo, PHI): `references/lo-que-exige-el-metodo.md`, cuando 
 | Referencia | Se lee cuando… |
 |---|---|
 | `references/metodo/*.md` | Lo dice la tabla del método, según el momento |
-| `references/indice-del-metodo.md` | Antes de un trabajo de tests, de un hito, de rendimiento, de un incidente o de infraestructura |
+| `references/indice-del-metodo.md` | Antes de escribir en `back/` o `front/` (el stack), de un trabajo de tests, de un hito, de rendimiento, de un incidente o de infraestructura |
 | `references/skills-de-los-repos.md` | Se trabaja en `back/` o `front/`, o se arma la misión de un worker o verificador |
+| `references/guardarrailes-detalle.md` | Se declara algo externo (G5) o se duda del lenguaje (G6) |
 | `references/tabla-de-precedencia.md` | Una guía externa y el proyecto chocan (G3) |
 | `references/lo-que-exige-el-metodo.md` | Hay que justificar por qué el método pide más que una guía genérica |
 | `cerebro-digital/desarrollo/fuentes.md` | Se cita una idea ajena (con atribución, nunca texto) |

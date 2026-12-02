@@ -124,7 +124,7 @@ decidió, por qué, qué queda afuera, de dónde salió, pie `_Últ. modif._`); 
 
 ## Presentar
 
-Si hace falta mostrarlo como página (una reunión, un entregable), [[archify]] lo dibuja desde el Mermaid y la tabla,
+Si hace falta mostrarlo como página (una reunión, un entregable), `archify` lo dibuja desde el Mermaid y la tabla si está instalada (`bin/instalar.py --con-archify`; si no, va el Mermaid),
 con salida en `borrador/diagramas/`. La fuente sigue siendo el Mermaid del Cerebro: lo que cambie, cambia ahí.
 
 ## La verificación (otro agente, sólo lectura, contexto limpio)

@@ -119,6 +119,7 @@ SKILLS = os.path.join('cerebro-digital', 'configuracion-ia', 'skills')
 PUERTAS_ANTES = {'cerebro-orquestador', 'desarrollo', 'arquitectura-e-infraestructura', 'despliegue-continuo',
                  'operacion-de-servidores', 'seguridad', 'gestion-de-gitlab'}
 # Skills VENDIDAS de terceros (no se editan, ver VENDIDAS en bin/verificar-skills.py): su seccion se asigna aca.
+# Solo pesa si la skill esta en la fuente: archify se instala a pedido (M-084) y, ausente, no cuenta ni da rojo.
 ASIGNADAS = {'archify': 'arquitectura'}
 INDICE = os.path.join('references', 'indice-seccion.md')
 # Lo que el SKILL.md de una puerta tiene que nombrar para que su indice se lea (si no, la puerta no rutea nada).
@@ -268,7 +269,10 @@ def _sobrantes(raiz, datos, secs):
 def _overrides(datos):
     if not any(d['declarada'] for d in datos.values()):
         return {}
-    return {n: 'name-only' for n in sorted(datos) if datos[n]['rol'] != 'puerta'}
+    # Las ASIGNADAS van name-only aunque no esten en la fuente: se instalan globales a pedido (M-084) y
+    # skillOverrides es solo por nombre, asi su descripcion no compite con la puerta en el listado.
+    nombres = set(n for n in datos if datos[n]['rol'] != 'puerta') | set(ASIGNADAS)
+    return {n: 'name-only' for n in sorted(nombres)}
 
 
 def overrides_esperados(raiz):

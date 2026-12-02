@@ -2,6 +2,17 @@
 
 Parte de la skill `desarrollo`: se lee antes de empezar un trabajo de tests, de un hito (funcionalidad, contrato, seguridad, dependencias, observabilidad, base, entrega, migración, ingeniería inversa, adopción), de rendimiento, de un incidente, de leer código ajeno, o cuando el código es infraestructura, un pipeline o toca lo que corre.
 
+### Según el stack (⚠ se completan al decidir `DEC-003`)
+
+Se lee antes de escribir código o tests en `back/` o `front/`.
+
+| Tema | Archivo |
+|---|---|
+| Back: dónde va cada cosa, cómo se ve un rojo válido en el runner, comandos | [tdd-stack-back.md](metodo/tdd-stack-back.md) |
+| Front: idem, más la simulación de la API | [tdd-stack-front.md](metodo/tdd-stack-front.md) |
+| **Simular la API en el front** desde el contrato | [simular-api-desde-el-contrato.md](metodo/simular-api-desde-el-contrato.md) |
+| **Accesibilidad** — los 4 chequeos que cubren casi todo | [accesibilidad.md](metodo/accesibilidad.md) |
+
 ### Tests
 
 | Tema | Archivo |

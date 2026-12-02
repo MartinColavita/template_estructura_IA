@@ -150,6 +150,12 @@ def fase1(ps, tmp):
     nombres = ['analista', 'archify', 'borde-justo', 'borde-pasado', 'citada', 'justa', 'larga', 'pasada', 'redactar']
     caso('overrides: name-only para cada skill que no es puerta (ASIGNADA incluida), ordenados',
          list(ov.items()) == [(n, 'name-only') for n in nombres], str(ov))
+    # M-084: la ASIGNADA instalada global (fuera de la fuente) igual va name-only (skillOverrides es por nombre)
+    sin = armar(tmp, 'repo-sin-asignada')
+    shutil.rmtree(os.path.join(sin, 'cerebro-digital', 'configuracion-ia', 'skills', 'archify'))
+    ov_sin = ps.overrides_esperados(sin)
+    caso('overrides: la ASIGNADA ausente de la fuente igual va name-only, sin entrar a secciones',
+         ov_sin.get('archify') == 'name-only' and 'archify' not in ps.secciones(sin)['arquitectura']['skills'], str(ov_sin))
 
     c = codigos(ps, raiz)
     caso('sin generar: HALLAZGO de indice y de overrides', c == ['indice', 'overrides'], str(ps.problemas(raiz)))

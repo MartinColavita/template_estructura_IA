@@ -148,5 +148,5 @@ Un segundo módulo se crea copiando esta misma estructura con otro slug y agreg�
 -   `configuracion-ia/skills/seguridad/`: escanear la aplicación y los servidores, amenazas, vulnerabilidades e incidentes de seguridad; evalúa y propone.
 -   `configuracion-ia/skills/gestion-de-gitlab/`: GitLab como plataforma (proyecto, CI, runners, instancia propia), en sólo lectura; el cambio lo aplica una persona.
 
-**Externa, vendorizada (1):**
--   `configuracion-ia/skills/archify/`: skill externa vendorizada (Apache-2.0, Node, versión 3.2): diagramas interactivos HTML de arquitectura, flujos, secuencias, ERD y estados; entregable de `borrador/`, el Cerebro guarda Mermaid.
+**Externa, a pedido (no viaja):**
+-   `archify` (no viaja en el template): skill externa a pedido, `bin/instalar.py --con-archify` (Apache-2.0, Node, versión 3.2): diagramas interactivos HTML de arquitectura, flujos, secuencias, ERD y estados; entregable de `borrador/`, el Cerebro guarda Mermaid.

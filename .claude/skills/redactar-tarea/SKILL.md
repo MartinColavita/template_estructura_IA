@@ -95,13 +95,9 @@ escribir PRIMERO"** numerada, una línea por test, 30 o menos · **Bloque "Modos
 cada familia cubierta o descartada con su motivo, nunca ausente. Las cuatro, en detalle (y la exención
 parcial de la Tarea de front): `references/dor-tarea.md` (leerlo antes de redactar o corregir una Tarea).
 
-**Dos chequeos de coherencia, además, antes de dar la Tarea por lista:**
-- Si el Alcance técnico dice «Requiere test de integración: **sí**», tiene que haber
-  **un test de integración en la lista, una subtarea que lo escriba y un ítem en el DoD**.
-  Declararlo y no pedirlo deja que el dev cierre con puros dobles.
-- **El campo Esfuerzo original nunca queda nulo en silencio**: si no hay estimación, va **0**
-  en el campo **y** la pregunta en «Datos a confirmar». Un campo vacío no se distingue de
-  «nadie lo miró» y no suma al sprint.
+**Dos chequeos de coherencia, además, antes de dar la Tarea por lista** (detalle en `references/dor-tarea.md`):
+«Requiere test de integración: sí» exige ese test en la lista, su subtarea y su ítem en el DoD; y el Esfuerzo
+original nunca queda nulo en silencio (sin estimación: **0** y la pregunta en «Datos a confirmar»).
 
 La skill **GENERA las cuatro** con lo que el usuario/dev aporta; **no** deja el molde de la
 plantilla vacío ni con placeholders. Donde falte un dato que la IA **no puede saber** (una
@@ -130,13 +126,9 @@ Salida final: los campos separados y rotulados, alineados con el mapa de campos
 del board ([[checklists/mapa-campos-azure]]), listos para copiar uno por uno.
 
 **Descripción, Criterios de aceptación y Pasos para reproducir van en HTML**, con el
-esqueleto del tipo que está en [[checklists/mapa-campos-azure]]: `<h3>` con `<hr>` entre
-secciones, `<ul>`/`<ol>`, `<table>`, `<pre>` para el contrato, palabras clave del Gherkin en
-`<b>` y `&lt; &gt;` en los marcadores. **Nunca markdown**: ni bloques con tres comillas
-invertidas, ni `- [ ]`, ni tablas con `|`. Azure los muestra literales y la tarjeta queda
-ilegible. En el chat se puede mostrar además cómo se va a ver, pero lo que se pega es el HTML.
-**Vale también para los fragmentos**: si se corrige una tarjeta existente, lo que se agrega va
-en HTML listo para insertar —una fila `<tr>…</tr>`, un `<li>…</li>`—, nunca una fila con `|`.
+esqueleto del tipo de [[checklists/mapa-campos-azure]]. **Nunca markdown** (ni tres comillas invertidas, ni `- [ ]`,
+ni tablas con `|`), **tampoco en los fragmentos** que se agregan a una tarjeta existente. Las etiquetas y el porqué:
+`references/autochequeo.md` §«El HTML de los campos».
 
 **Autochequeo antes de entregar** (mecánico; si uno falla, se corrige antes de mostrar):
 una sola etiqueta · HTML sin markdown · cada `[RN-…]` existe y dice lo que se le atribuye (si el pedido

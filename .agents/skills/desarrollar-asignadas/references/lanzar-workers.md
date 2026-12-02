@@ -75,3 +75,21 @@ El tablero local (`DEC-006`) está en `relevar-y-dependencias.md`.
     orquestador lo ve con `orca terminal read --screen` y **le avisa al
     humano en ese momento**, con la Tarea y el comando: la aprobación la
     da el humano en la pestaña, no el orquestador.
+
+## Base al día antes de despachar (regla dura, paso 6)
+
+Todo lo que se envía
+contempla lo último de la rama base, sin importar cuándo se empezó el
+trabajo. Antes de despachar **cualquier** worker o verificador —también
+sobre un worktree que ya existe (ajuste, retoma, verificación)— y antes
+de abrir o actualizar un MR: `git -C <worktree> fetch origin` y
+`git -C <worktree> rev-list --count HEAD..origin/<base>`. Si es mayor
+que 0, se trae `origin/<base>` a la rama **con merge, nunca rebase** (ya
+se pusheó: no se reescribe historia), se resuelven los conflictos, se
+corre la suite completa (su comando, según el stack) y,
+si hay `openapi.yaml`, Spectral, y se anota el **nuevo SHA de base** (el
+audit pasa a ser `<nuevo-sha-base>..<rama>`). Si el conflicto cambia
+comportamiento o la suite queda en rojo por lo traído, se frena y se
+avisa en criollo: no se despacha. La misión del worker y la del
+verificador dicen que la rama ya contiene la base al día y con qué SHA.
+Sin eso la misión no sale.

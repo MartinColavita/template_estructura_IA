@@ -80,7 +80,7 @@ línea, en [[AGENTS]]: así el disparo no depende de que la descripción de la s
 | **Conocimiento** (documentos, reuniones, reglas, el Cerebro; también arrancar un proyecto, documentar la aplicación, los hallazgos del Doctor y mejorar el ecosistema) | esta skill | «procesá esta documentación», «actualizá el Cerebro» |
 | **Tickets** (redactar, cargar, bajar una ficha, lote, consultar, tomar, comentar, cerrar, auditar, estimar) | **`tickets`** | «bajá la ficha al board», «redactá esta historia», «cerrá la #NNNN» |
 | **Código** de la aplicación | **`desarrollo`** | «programá esto», «arreglá este bug», «revisá el código» |
-| **Arquitectura e infraestructura** (el dibujo lo hace `archify` desde esta puerta) | **`arquitectura-e-infraestructura`** | «diagrama de contenedores / C4», «por qué separamos X en su propio servicio», «una decisión técnica», «diseñá la arquitectura», «armá la infraestructura», «dockerizá», «revisá este plan de infraestructura» |
+| **Arquitectura e infraestructura** | **`arquitectura-e-infraestructura`** | «diagrama de contenedores / C4», «por qué separamos X en su propio servicio», «una decisión técnica», «diseñá la arquitectura», «armá la infraestructura», «dockerizá», «revisá este plan de infraestructura» |
 | **Diseño** (pantallas, prototipos, presentaciones) | **`disenar-con-stitch`** | «diseñá la pantalla de X», «armá una presentación» |
 | **Modernización** de una aplicación existente | **`planificar-modernizacion`** | «absorbé este repo», «¿refactorizo o migro?» |
 | **CI/CD y despliegue** (también el YAML del pipeline) | **`despliegue-continuo`** | «armá el pipeline», «desplegá a prueba», «pasá a producción», «volvé a la versión anterior» |
@@ -105,7 +105,7 @@ El **objeto del pedido** decide la skill, no el gusto del modelo. Frases típica
 
 - **Todo lo de tickets** (redactar, cargar, bajar una ficha o un lote, consultar, tomar, comentar, cerrar, auditar, estimar; también el desempate entre árbol e ítem) → la puerta `tickets`
 - Desarrollar Tareas en paralelo, con o sin Orca → `desarrollar-asignadas`
-- Un diagrama suelto → `archify`; una presentación → `cerebro-ppt-generator`; una pantalla → `disenar-con-stitch` (sólo esa: ella llama a `cerebro-mockup-design` y `cerebro-architect-ui`)
+- Un diagrama técnico → `arquitectura-e-infraestructura` (con `archify` si está, si no Mermaid); una presentación → `cerebro-ppt-generator`; una pantalla → `disenar-con-stitch` (sólo esa: ella llama a `cerebro-mockup-design` y `cerebro-architect-ui`)
 - Arrancar un proyecto → `arrancar-proyecto`; documentar la aplicación → `documentar-aplicacion`
 - Pruebas de punta a punta: diseñarlas → `disenar-pruebas`; automatizarlas → `automatizar-e2e`
 - Una aplicación existente: la puerta `planificar-modernizacion` (absorber, red, slices)

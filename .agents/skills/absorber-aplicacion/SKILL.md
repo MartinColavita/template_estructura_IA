@@ -106,17 +106,10 @@ README y contrato → carpetas de primer nivel → **un flujo entero** → los t
 módulo o flujo se completa un borrador en `borrador/absorcion/<fecha>/02-<modulo>.md` con estas
 secciones, y **cada ítem** se marca con su origen (`archivo:línea`, test, commit) y su confianza:
 
-| Sección del borrador | Qué va | Cómo se detecta | Destino en el Cerebro |
-|---|---|---|---|
-| **Entidades y estados** | Los sustantivos del negocio y sus ciclos de vida | Modelos, tablas, enums, transiciones en el código y en los tests | `funcional/<ficha>.md` (glosario y estados) |
-| **Roles y permisos** | Quién puede hacer qué | Anotaciones de seguridad, chequeos de rol, pantallas por perfil | `funcional/<ficha>.md` |
-| **Reglas candidatas** `⚠` | Validaciones, cálculos, condiciones, límites | Validaciones, ramas condicionales, aserciones de tests | `funcional/<ficha>.md` como `RN-<MOD>-nnn` **sólo si el humano la confirma** |
-| **Flujos** | Los casos de uso de punta a punta | Endpoints, pantallas, jobs, colas | `funcional/<ficha>.md` con su bloque `## Derivación a backlog` propuesto `⚠` |
-| **Integraciones** | Con qué sistemas habla y cómo | Clientes HTTP, colas, bases, archivos | `contexto.md` §Integraciones |
-| **Decisiones implícitas** | Lo que el código decidió sin que nadie lo escribiera | Estructura, patrones, librerías, convenciones | `arquitectura/decisiones.md` como `DEC-nnn` `⚠` |
-| **Mapa de lo que existe** | Módulos, qué expone cada uno, integraciones y ambientes reales | Inventario, contratos, pipeline, lectura de un flujo | `aplicacion/mapa.md` |
-| **Deuda y riesgos** | Lo que está mal o frágil | TODO/FIXME, tests ausentes, duplicación, secretos en el repo | `aplicacion/deuda.md` (`DT-nnn`) y la tabla de [[planificar-modernizacion]] |
-| **Dudas** | Lo que el código no contesta | Comportamientos sin test, ramas muertas, nombres ambiguos | `pendientes.md` |
+Las secciones (entidades y estados, roles y permisos, reglas candidatas `⚠`, flujos, integraciones, decisiones
+implícitas, mapa, deuda y riesgos, dudas), con qué va, cómo se detecta y su destino en el Cerebro:
+`references/secciones-del-borrador.md` (leerlo antes de escribir el borrador). Una regla candidata entra como
+`RN-<MOD>-nnn` **sólo si el humano la confirma**; una decisión implícita, como `DEC` con `⚠`.
 
 Cada afirmación lleva su **marca de confianza**: **CONFIRMADO** (sale del código y se cita con
 `archivo:línea`), **INFERIDO** (se deduce de un patrón y puede estar mal: entra sólo como `⚠`) o **HUECO**
@@ -149,4 +142,5 @@ Las filas medibles de la decisión ya las trae el inventario (bloque «Para DEC-
 
 | Referencia | Cuándo |
 |---|---|
+| `references/secciones-del-borrador.md` | Fase 2, antes de escribir el borrador de cada módulo |
 | `references/lo-que-sigue.md` | Al cerrar la fase 2: qué skill sigue y qué produce cada una |

@@ -5,7 +5,7 @@ description: >
   Prohíbe emojis, define tokens, iconos SVG, y anti-patrones de diseño "AI-generated".
   Trigger: Cuando el usuario pide crear o mejorar un HTML, mockup, prototipo, o diseño visual de una
   pantalla del producto hecho a mano. Si el diseño se genera en Stitch (disenar-con-stitch), esta skill
-  fija el design system y revisa la exportación. No cubre diagramas técnicos: eso es la skill archify.
+  fija el design system y revisa la exportación. No cubre diagramas técnicos: archify o el Mermaid.
 license: Apache-2.0
 metadata:
   author: equipo

@@ -99,7 +99,7 @@ incluidos.
 |---|---|
 | Necesito diseñar la arquitectura de la nueva app de reservas, va a tener web y mobile | arquitectura-e-infraestructura |
 | Dockerizá la api y la base para que cualquiera la levante en local | arquitectura-e-infraestructura |
-| Armá un diagrama de cómo se comunican pagos, notificaciones y el gateway | archify |
+| Armá un diagrama de cómo se comunican pagos, notificaciones y el gateway | arquitectura-e-infraestructura |
 | ¿Kubernetes o con un par de VMs nos alcanza para esto? | arquitectura-e-infraestructura |
 | Escribí el terraform para levantar la base y el bucket en la nube | arquitectura-e-infraestructura |
 | Cómo debería quedar la red: qué va en la subred pública y qué en la privada | arquitectura-e-infraestructura |

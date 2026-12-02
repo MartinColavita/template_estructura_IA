@@ -87,7 +87,7 @@ def main():
     ap = argparse.ArgumentParser(description='Instalador del Cerebro (idempotente).')
     ap.add_argument('--dry-run', action='store_true', help='mostrar sin tocar nada')
     ap.add_argument('--sin-agentes', action='store_true', help='no regenerar los espejos de agentes')
-    ap.add_argument('--con-archify', action='store_true', help='reinstalar o actualizar Archify en las carpetas globales de la maquina (la skill ya viene vendorizada en el template)')
+    ap.add_argument('--con-archify', action='store_true', help='instalar (o actualizar) Archify en las carpetas globales de skills de la maquina; no viaja en el template (M-084)')
     a = ap.parse_args()
     print('Instalador del Cerebro -- %s%s' % (RAIZ, '  (dry-run)' if a.dry_run else ''))
     if not os.path.isdir(os.path.join(RAIZ, FUENTE_SKILLS)):
@@ -230,6 +230,8 @@ def main():
             rc, salida = sh('npx', '-y', 'skills', 'add', 'tt-a1i/archify', '-g', '-y', '--copy')
             if rc == 0 and 'archify' in salida.lower():
                 print('  Archify instalado en las carpetas globales de skills de los agentes de esta maquina (ver DEPENDENCIAS-EXTERNAS.md)')
+                aviso('Archify se instala en su ultima version, sin fijar: verificar la deriva contra la 3.2 de referencia '
+                      '(version de skill-release.json y `node bin/archify.mjs doctor` en la carpeta instalada)')
             else:
                 hallazgo('la instalacion de Archify no termino bien (codigo %s)' % rc, 'correr a mano: npx -y skills add tt-a1i/archify -g -y --copy')
 
