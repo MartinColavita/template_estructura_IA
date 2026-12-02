@@ -16,6 +16,7 @@ metadata:
 > **Tablero local (`DEC-006`):** si el proyecto usa el tablero local, «el board» es `cerebro-digital/<modulo>/backlog/`
 > y se opera con `bin/tablero-local.py`, con los mismos GATEs y sin MCP (detalle: `backlog/README.md` del módulo).
 > Con Azure DevOps, Jira u otro tablero, las operaciones se traducen con la tabla de `integracion-azure-mcp/00-index.md`.
+> **GitLab Issues (`DEC-006`):** el destino y el método, en `tablero/conocimiento/tablero-autorizado.md` §«GitLab Issues como tablero» y la columna GitLab de `integracion-azure-mcp/00-index.md`.
 
 Resuelve el problema de dos personas agarrando el mismo work item en momentos
 distintos. Usa los campos nativos de Azure **Assigned To** (quién la tiene) y

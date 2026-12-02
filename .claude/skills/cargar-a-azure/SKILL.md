@@ -16,6 +16,7 @@ metadata:
 # Cargar a Azure
 
 > **Tablero local (`DEC-006`):** el board es `backlog/` del módulo, con los mismos GATEs y sin MCP: [antes-de-escribir](references/antes-de-escribir.md).
+> **GitLab Issues (`DEC-006`):** el destino y el método, en `tablero/conocimiento/tablero-autorizado.md` §«GitLab Issues como tablero» y la columna GitLab de `integracion-azure-mcp/00-index.md`.
 
 > **El método de redacción** —las reglas de oro, «Fuentes que deciden», el modo lote y la regla de cardinalidad— está en
 > [[redaccion-de-tickets]]: se lee antes de redactar o derivar. Las barreras de escritura, en [[AGENTS]].

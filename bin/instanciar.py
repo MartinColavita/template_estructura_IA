@@ -161,7 +161,7 @@ def main():
     ap.add_argument('--organizacion', required=True, help='nombre de la organizacion, p. ej. "Acme"')
     ap.add_argument('--modulo', required=True, help='slug del modulo del Cerebro (minusculas, numeros y guiones), p. ej. reservas')
     ap.add_argument('--modo', choices=['solo', 'equipo'], required=True, help='solo (desarrollo personal) o equipo; se pregunta en cada proyecto (DEC-006)')
-    ap.add_argument('--tablero', choices=['local', 'azure', 'jira', 'otro'], default='', help='local (archivos en el Cerebro), azure (MCP), jira u otro tablero por MCP; por defecto local en modo solo y azure en modo equipo')
+    ap.add_argument('--tablero', choices=['local', 'azure', 'gitlab', 'jira', 'otro'], default='', help='local (archivos en el Cerebro), azure (MCP), gitlab (GitLab Issues, destino de arquitectura/gitlab.md), jira u otro tablero por MCP; por defecto local en modo solo y azure en modo equipo')
     ap.add_argument('--autor', default='', help='quien instancia: queda en DEC-006 y es el nombre que firma aceptadas y cortes; por defecto git config user.name')
     ap.add_argument('--desatendido', action='store_true', help='solo con --modo solo: quien instancia firma DEC-005 (modo desatendido); sin esto queda sin firmar')
     ap.add_argument('--stack-back', default='', help='lenguaje y framework del back (DEC-003), p. ej. "Python 3.12 + FastAPI"; vacio = se decide antes de la primera Tarea')
@@ -195,6 +195,8 @@ def main():
                 return 1
     else:
         a.azure_org, a.azure_proyecto, a.azure_team = ('tablero-' + tablero,) * 3
+    if tablero == 'gitlab':   # el destino no se pide: es el de la ficha, que ya rige el GATE de GITLAB
+        tablero = 'gitlab (GitLab Issues; destino autorizado: arquitectura/gitlab.md)'
     autor = a.autor.strip()
     if not autor:
         try:
@@ -263,7 +265,7 @@ def main():
         marca = '<se fija al instanciar>'
         if marca in texto:
             # \r?\n: en un clon con core.autocrlf=true el archivo tiene CRLF y un literal con \n no lo encontraba
-            texto = re.sub(r'\*\*Se fija al instanciar\*\* con `bin/instanciar\.py --modo solo\|equipo --tablero local\|azure` y queda\r?\nescrito acá\. '
+            texto = re.sub(r'\*\*Se fija al instanciar\*\* con `bin/instanciar\.py --modo solo\|equipo --tablero local\|azure(?:\|gitlab)?` y queda\r?\nescrito acá\. '
                            + chr(0x26a0) + ' ' + re.escape(marca),
                            lambda m: '**Confirmado al instanciar (%s): modo %s, tablero %s, autor %s.**' % (
                                datetime.date.today().isoformat(), a.modo, tablero, autor), texto, count=1)
@@ -348,6 +350,8 @@ def main():
     print('[4/4] listo (modo %s, tablero %s). Lo que sigue, a mano (nada de esto se inventa):' % (a.modo, tablero))
     if tablero == 'local':
         print('  - el tablero es cerebro-digital/%s/backlog/ (bin/tablero-local.py); el toolkit de Azure queda disponible por si se cambia' % a.modulo)
+    elif tablero.startswith('gitlab'):
+        print('  - tablero GitLab Issues: completar el destino autorizado de arquitectura/gitlab.md y el mapeo de arquitectura/gitlab-tablero.md')
     elif tablero in ('jira', 'otro'):
         print('  - tablero %s por MCP: completar su columna en la tabla de herramientas por funcion (integracion-azure-mcp/00-index.md) y el guard en tablero-autorizado.md' % tablero)
     print('  - git init (o clonar el remoto vacio) y  python -I bin/instalar.py  (hook, agentes, espejos, spec de skills)')

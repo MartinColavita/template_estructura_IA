@@ -27,7 +27,7 @@ El mismo esqueleto sirve para un desarrollo personal y para un equipo, y los flu
 
 | | Modo solo | Modo equipo |
 |---|---|---|
-| Tablero | Local: `cerebro-digital/<modulo>/backlog/` con `bin/tablero-local.py` (sin MCP, sin tokens) | Azure DevOps, Jira u otro del mercado por su MCP (`--tablero azure|jira|otro`; la tabla de herramientas por función traduce) |
+| Tablero | Local: `cerebro-digital/<modulo>/backlog/` con `bin/tablero-local.py` (sin MCP, sin tokens) | Azure DevOps, GitLab Issues, Jira u otro del mercado por su MCP (`--tablero azure|gitlab|jira|otro`; con `gitlab`, el destino es el de `arquitectura/gitlab.md`; la tabla de herramientas por función traduce) |
 | Conocimiento | Directo a `develop`, por `cerebro-curator` con tu «sí» | Igual; si hay un segundo dev, cada uno en su rama y lo integra un Merge Request que revisa el otro |
 | Verificación | Otro agente del mismo motor, contexto limpio (DEC-005) | El otro motor |
 | Confirmaciones | Las que deje DEC-005 si la firmaste al arrancar; sin firma, todas | Todas las de los GATEs |

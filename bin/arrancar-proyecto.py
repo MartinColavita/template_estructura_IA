@@ -47,7 +47,7 @@ def main():
     ap.add_argument('--organizacion', required=True)
     ap.add_argument('--modulo', required=True)
     ap.add_argument('--modo', choices=['solo', 'equipo'], required=True)
-    ap.add_argument('--tablero', choices=['local', 'azure', 'jira', 'otro'], default='')
+    ap.add_argument('--tablero', choices=['local', 'azure', 'gitlab', 'jira', 'otro'], default='')
     ap.add_argument('--autor', default='')
     ap.add_argument('--desatendido', action='store_true', help='modo solo: quien arranca firma DEC-005 (modo desatendido)')
     ap.add_argument('--stack-back', default=''); ap.add_argument('--stack-front', default=''); ap.add_argument('--stack-base', default=''); ap.add_argument('--stack-build', default='')

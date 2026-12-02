@@ -4,6 +4,7 @@ y un proyecto existente de mentira. Necesita git.
 Se corre:  python -B bin/probar-arrancar-proyecto.py   -> OK o FALLA, con el detalle de cada caso."""
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -105,6 +106,20 @@ def probar_firma(tmp, plantilla):
     else:
         SALTEADOS.append('el proyecto enchufado con un enlace (este sistema no deja crear uno)')
         print('  SALTEADO %s' % SALTEADOS[-1])
+    gl = mini('tablero-gitlab')
+    r = instanciar(gl, '--modo', 'equipo', '--tablero', 'gitlab', '--autor', 'ana')
+    caso('--tablero gitlab: DEC-006 queda con GitLab Issues y el destino de arquitectura/gitlab.md, sin pedir datos de Azure',
+         r.returncode == 0 and 'GitLab Issues' in dec(gl) and 'arquitectura/gitlab.md' in dec(gl)
+         and '<se fija al instanciar>' not in dec(gl), (r.stdout + r.stderr)[-300:])
+    caso('con gitlab, el Estado de DEC-006 se reescribe y la celda de GitLab Issues no queda con ⚠',
+         '**Confirmado al instanciar' in dec(gl) and 'tablero gitlab' in dec(gl) and '**Se fija al instanciar**' not in dec(gl)
+         and not re.search(r'(?m)^\| Tablero \|[^\n]*⚠[^|\n]*GitLab Issues', dec(gl)), dec(gl)[:400])
+    for tb in ('local', 'azure'):
+        otro = mini('tablero-' + tb)
+        extra = ('--azure-org', 'o', '--azure-proyecto', 'p', '--azure-team', 't') if tb == 'azure' else ()
+        r = instanciar(otro, '--modo', 'equipo', '--tablero', tb, '--autor', 'ana', *extra)
+        caso('con %s, el Estado de DEC-006 se sigue reescribiendo' % tb, r.returncode == 0 and '**Confirmado al instanciar' in dec(otro)
+             and 'tablero %s' % tb in dec(otro) and '**Se fija al instanciar**' not in dec(otro), (r.stdout + r.stderr)[-300:])
     t = open(plantilla, encoding='utf-8').read()
     caso('el template trae DEC-005 sin firmar', 'Sin firmar' in t and 'Confirmado para el modo solo' not in t)
     sin = mini('sin-marca')

@@ -18,6 +18,7 @@ metadata:
 # Comentar tarea (comentarios en Azure)
 
 > **Tablero local (`DEC-006`):** el board es `backlog/` del módulo, con los mismos GATEs y sin MCP: [contexto](references/contexto.md).
+> **GitLab Issues (`DEC-006`):** el destino y el método, en `tablero/conocimiento/tablero-autorizado.md` §«GitLab Issues como tablero» y la columna GitLab de `integracion-azure-mcp/00-index.md`.
 
 Permite **leer** y **dejar** comentarios en un work item. En Azure DevOps el
 comentario de una tarjeta se escribe en el campo **Historial / Discusión**

@@ -1,7 +1,7 @@
 ---
 name: tickets
 description: >-
-  Puerta única de los tickets del tablero (Azure DevOps o el tablero local): redactar o mejorar un
+  Puerta única de los tickets del tablero (Azure DevOps, GitLab Issues o el tablero local): redactar o mejorar un
   ticket, cargarlo al board, bajar una ficha del Cerebro a tickets, planificar un lote de Historias o
   Tareas, consultar el board, tomar, comentar o cerrar una tarjeta, auditar una Tarea o una Historia y
   estimar Puntos. El objeto del pedido decide la skill, de forma determinista. Usar cuando se pida
@@ -19,6 +19,8 @@ Esta skill es **la puerta** a todo lo que es un work item: redactarlo, escribirl
 ficha, consultarlo, tomarlo, comentarlo, cerrarlo, auditarlo y estimarlo. No redacta ni escribe por sí misma:
 clasifica el pedido por su **objeto**, carga **una** skill de la sección y la deja trabajar. Se carga sólo la
 elegida; ella lee lo que le hace falta.
+
+> **GitLab Issues (`DEC-006`):** el destino y el método, en `tablero/conocimiento/tablero-autorizado.md` §«GitLab Issues como tablero» y la columna GitLab de `integracion-azure-mcp/00-index.md`.
 
 Las skills de esta sección, con para qué sirve cada una: `references/indice-seccion.md` (lo genera
 `bin/puerta-skills.py`); leelo cuando el pedido no nombra la skill.

@@ -151,19 +151,19 @@ _Últ. modif.: 2026-11-13 — sale sin firmar del template (M-027). La columna d
 
 ## DEC-006 — Modo de trabajo y tablero
 
-**Estado:** **Se fija al instanciar** con `bin/instanciar.py --modo solo|equipo --tablero local|azure` y queda
+**Estado:** **Se fija al instanciar** con `bin/instanciar.py --modo solo|equipo --tablero local|azure|gitlab` y queda
 escrito acá. ⚠ <se fija al instanciar>
 
 | | Modo **solo** | Modo **equipo** |
 |---|---|---|
-| Tablero | **Local**: `cerebro-digital/<modulo>/backlog/` por `bin/tablero-local.py`; una ficha validada baja 1:1 con `bin/derivar-a-tablero-local.py` (o Azure si se elige) | Azure DevOps, **Jira u otro tablero del mercado**, por su MCP (`--tablero azure|jira|otro`; la tabla de herramientas por función de `integracion-azure-mcp/00-index.md` traduce las operaciones y el método del toolkit `tablero/` vale para cualquiera); ⚠ a confirmar (M-057): GitLab Issues, con el mapeo en `arquitectura/gitlab-tablero.md` y `bin/gitlab-tablero.py` |
+| Tablero | **Local**: `cerebro-digital/<modulo>/backlog/` por `bin/tablero-local.py`; una ficha validada baja 1:1 con `bin/derivar-a-tablero-local.py` (o Azure si se elige) | Azure DevOps, **Jira u otro tablero del mercado**, por su MCP (`--tablero azure|jira|otro`; la tabla de herramientas por función de `integracion-azure-mcp/00-index.md` traduce las operaciones y el método del toolkit `tablero/` vale para cualquiera); GitLab Issues (`--tablero gitlab`), con el destino de `arquitectura/gitlab.md` y el mapeo en `arquitectura/gitlab-tablero.md` y `bin/gitlab-tablero.py` |
 | Quién escribe el Cerebro | Quien instanció, directo a `develop`, por `cerebro-curator` con su «sí» | Igual; si son dos, cada uno en su rama y lo integra un Merge Request que revisa el otro |
 | Quién firma | El instanciador (`--autor`): su nombre va en las diferencias aceptadas y en «Corte aprobado por» | Cada persona con su nombre |
 | Verificación del código | Otro agente del mismo motor (DEC-005, modo solo) | El otro motor |
 | Confirmaciones | Las que deja DEC-005 modo solo | Todas las de los GATEs |
 | GATE de NIVEL, sprints y tarjeta congelada | No aplican (no hay otra persona ni sprint) | Aplican |
 
-**Clave de los tickets** (⚠ a confirmar, M-057): la que usa el tablero elegido (`AB#nnnn` en Azure; `<CLAVE>-nnn` en Jira u otro; `#nnn` en el tablero local). Los scripts la reciben con `--clave-tablero`.
+**Clave de los tickets** (⚠ a confirmar, M-057): la que usa el tablero elegido (`AB#nnnn` en Azure; `#nnn` en GitLab Issues; `<CLAVE>-nnn` en Jira u otro; `#nnn` en el tablero local). Los scripts la reciben con `--clave-tablero`.
 
 **Por qué se pregunta en cada proyecto:** el mismo esqueleto sirve para un desarrollo personal y para un equipo,
 y los flujos cambian (quién confirma, dónde vive el tablero, cómo entra el conocimiento). Elegirlo al instanciar,
