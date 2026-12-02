@@ -1,8 +1,8 @@
 ---
 name: comentar-tarea
 description: >-
-  Agregar un comentario a un work item de Azure DevOps (queda en el Historial /
-  Discusión de la tarjeta) y, si hace falta, leer los comentarios existentes. Usar
+  Agregar un comentario a una tarjeta del tablero (Azure, GitLab o local; en Azure
+  queda en el Historial / Discusión) y, si hace falta, leer los comentarios existentes. Usar
   cuando se pida "comentá en la #NNNN", "dejá una nota en la tarjeta", "respondé el
   comentario de X", "/comentar-tarea", al TERMINAR UN DESARROLLO (el comentario de
   cierre: rama, Merge Request, resumen técnico y pendientes a confirmar), para dejar un
@@ -15,17 +15,16 @@ metadata:
   seccion: tickets
 ---
 
-# Comentar tarea (comentarios en Azure)
+# Comentar tarea
 
-> **Tablero local (`DEC-006`):** el board es `backlog/` del módulo, con los mismos GATEs y sin MCP: [contexto](references/contexto.md).
-> **GitLab Issues (`DEC-006`):** el destino y el método, en `tablero/conocimiento/tablero-autorizado.md` §«GitLab Issues como tablero» y la columna GitLab de `integracion-azure-mcp/00-index.md`.
+> **Tablero (`DEC-006`):** el de `DEC-006`; destino, nombres y herramientas de cada uno, en [[tablero-autorizado]] ([contexto](references/contexto.md)).
 
-Permite **leer** y **dejar** comentarios en un work item. En Azure DevOps el
+Permite **leer** y **dejar** comentarios en una tarjeta. En Azure DevOps el
 comentario de una tarjeta se escribe en el campo **Historial / Discusión**
 (`System.History`).
 
 ## Regla de oro
-- **Las barreras de escritura son las de [[AGENTS]]** («Automatización por MCP — barreras»): antes de postear en
+- **Las barreras de escritura son las de [[AGENTS]]** («Barreras al escribir en el tablero»): antes de postear en
   `System.History` se verifica que la tarjeta sea del tablero autorizado ([[tablero-autorizado]]).
 - **Leer es libre; escribir con confirmación.** Antes de postear, mostrar el texto y a qué `#ID` va, y esperar tu OK — mostrar y postear son pasos distintos, no el mismo turno. **Los sellos de auditoría de un lote** ([[planificar-lote]]) se publican con el "sí" del cierre del lote: la tabla del cierre muestra el veredicto de cada tarjeta, y el sello es el molde fijo de `references/formato.md` con esos valores.
 - **Sin PHI** en el comentario (marcadores `<persona>`, `<identificador>`… en su lugar). **Español.**

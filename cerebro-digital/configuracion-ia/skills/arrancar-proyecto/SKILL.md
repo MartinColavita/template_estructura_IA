@@ -3,7 +3,7 @@ name: arrancar-proyecto
 description: >-
   Arrancar un proyecto con este template conversando: preguntar en UN solo mensaje lo básico que
   hace falta (nuevo o existente, nombres, módulo, solo o equipo, tablero, quién sos, dónde está el
-  código), mostrar el plan con los comandos exactos, y con el "sí" correr todo por script
+  código, forma de la app, dónde viven los repos, pipeline e infraestructura), mostrar el plan con los comandos exactos, y con el "sí" correr todo por script
   (bin/arrancar-proyecto.py: instanciar, git init, instalar, enchufar el proyecto existente,
   informe). Usar cuando se pida "arrancá un proyecto", "instanciá el template", "agarrá el proyecto
   X", "sumale el template a mi carpeta", "quiero empezar con esto", "/arrancar-proyecto". Se usa
@@ -55,6 +55,17 @@ se puede deducir no se pregunta: se propone y se marca «propuesto».
    Y **qué tipo de aplicación es** (web, Electron, escritorio con webview como Tauri, escritorio nativo, móvil, línea
    de comandos, API): de eso sale el motor de pruebas de punta a punta (`--stack-e2e`; propuesto según lo que diga
    el proyecto, p. ej. «web: Playwright, data-testid»).
+6-ter. **Cómo es la app y dónde vive**, cada una con **«no sé todavía»** como respuesta válida (queda `⚠`, como
+   hoy; nunca se deduce de otra respuesta):
+   - ¿Tiene back, front, los dos, o va todo en un solo repo (monorepo)? (`--forma back|front|ambos|monorepo`)
+   - ¿Dónde van a vivir los repos: GitHub, GitLab u otro lado? (`--repos github|gitlab|otro`)
+   - ¿Con qué corre el pipeline: GitHub Actions, GitLab CI, Azure Pipelines u otro? (`--pipeline ...`)
+   - ¿Va a haber infraestructura como código propia (Terraform, Bicep, Kubernetes…), en su repo? (`--infra si|no`)
+
+   Lo que una respuesta **explícita** deja afuera queda **«no aplica»** con su motivo, sin borrar nada: con repos
+   fuera de GitLab (y sin tablero ni pipeline de GitLab), `DEC-010` y las fichas `gitlab*.md`; con sólo back, las
+   líneas de front del esqueleto y de `DEC-003`; sin infraestructura, sus filas de `DEC-007`. Se avisa en la
+   pregunta, en criollo: *«Si me decís GitHub, marco lo de GitLab como que no aplica; si después lo usan, se reabre»*.
 7. Si hay proyecto existente: **¿agrego a su `CLAUDE.md` la línea que importa las reglas del núcleo?**
    (propuesto: sí; es una línea, reversible).
 
@@ -73,8 +84,12 @@ Proponer y ejecutar son turnos distintos.
 python -I bin/arrancar-proyecto.py --proyecto "<nombre>" --producto "<producto>" --organizacion "<org>" --modulo <slug> \
     --modo <solo|equipo> [--desatendido] [--tablero <local|azure|gitlab|jira|otro>] --autor "<quién>" \
     [--existente "<ruta>" --como <back|front|infra> [--mover] [--importar-reglas]] \
-    [--azure-org <org> --azure-proyecto <proyecto> --azure-team <team>] [--clave <PROY>]
+    [--azure-org <org> --azure-proyecto <proyecto> --azure-team <team>] [--clave <PROY>] \
+    [--forma <back|front|ambos|monorepo>] [--repos <github|gitlab|otro>] [--pipeline <github-actions|gitlab-ci|azure-pipelines|otro>] [--infra <si|no>]
 ```
+
+Una bandera que la persona contestó «no sé todavía» **no va**: sin ella queda `⚠`, igual que en el modo
+desatendido, que nunca pregunta.
 
 Sin `--tablero` («después»), `DEC-006` queda con el tablero sin asignar. Para asignarlo o cambiarlo más tarde:
 `python -I bin/asignar-tablero.py --tablero <...>` (vista previa; escribe sólo con `--confirmado`, que va con el «sí»).
@@ -88,15 +103,23 @@ Se corre el comando **una vez**, se muestra su salida resumida y, si frenó, en 
 
 - qué quedó hecho (módulo, modo, tablero, autor; si se enchufó un proyecto, dónde quedó el enlace y
   los cuatro informes en `borrador/adopcion/`);
-- lo que sigue y lo decide una persona: **DEC-003** en lo que no se dijo al arrancar; la primera
-  ficha funcional; y, si hay proyecto existente, la pregunta *«¿absorbo la app en modo documentar
-  ahora?»* → [[absorber-aplicacion]] (lee los informes, no todo el repo; cada ítem entra al Cerebro con
-  un «sí»).
+- **una sola lista, «Qué falta y qué etapa frena»**, la que imprime el script al final (se vuelve a pedir
+  cuando se quiera con `python -I bin/arrancar-proyecto.py --que-falta`): cada pendiente `⚠` que quedó, agrupado
+  por la etapa que frena (antes de la primera Tarea, de escribir en un tablero, de desplegar, de operar, de
+  auditar seguridad, de tocar GitLab; aparte, «No frena», p. ej. `DEC-005` sin firmar). Sale de los archivos, no se escribe a mano ni se completa de memoria;
+  lo «no aplica» no figura;
+- y, si hay proyecto existente, la pregunta *«¿absorbo la app en modo documentar ahora?»* →
+  [[absorber-aplicacion]] (lee los informes, no todo el repo; cada ítem entra al Cerebro con un «sí»).
 
 ## Barreras
 
 - **No se inventa ningún dato**: nombre, slug, organización, tablero o rutas que no se contestaron se
   vuelven a preguntar o quedan `⚠` pendientes; nunca se completan «por default» sin decirlo.
+- **«No aplica» sólo con una respuesta explícita** de la persona, nunca deducido (un GitLab que existe y quedó
+  marcado «no aplica» se esconde). Si después aplica, una persona revierte **cada lugar marcado** (GitLab: el
+  renglón de `gitlab.md`, `gitlab-config.md` y `gitlab-tablero.md`, y el Estado y las celdas de `DEC-010`); hasta
+  entonces `bin/asignar-tablero.py --tablero gitlab` frena. Volver a arrancar con una respuesta distinta de la
+  escrita también frena, sin tocar nada, y dice qué revertir.
 - **Un solo «sí» sobre el plan mostrado**, y nada se corre antes.
 - **No se toca el código del proyecto existente**; lo único que se escribe ahí es la línea del
   `CLAUDE.md`, y sólo si se aceptó en la pregunta 7.

@@ -24,7 +24,7 @@ local, según `DEC-006` en [[decisiones]]). Esta portada **sólo apunta**: el m�
 - **Los moldes**: `tablero/plantillas/` (Épica, Feature, Historia, Tarea, Bug, Habilitador) y
   `tablero/checklists/` (uno por tipo, más el mapa de campos de Azure).
 - **Las barreras** al escribir en el tablero (tablero autorizado, deduplicación, confirmación, nivel, tarjeta
-  congelada, borrado): [[AGENTS]], «Redacción y carga de tickets en Azure DevOps».
+  congelada, borrado): [[AGENTS]], «Redacción y carga de tickets (el tablero de `DEC-006`)».
 
 ## Las skills del pipeline
 

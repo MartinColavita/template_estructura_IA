@@ -22,6 +22,7 @@ Relacionados: [[checklist-historia]] · [[checklist-bug]]
 - Cada tabla es **por tipo de work item**: **Campo visible (español)** → **Referencia interna** → **Qué contenido poner**.
 - Proceso: Microsoft **Agile** (customizado en el proyecto de Azure DevOps del equipo).
 - El toolkit produce el contenido en español; este mapa dice **en qué caja** de Azure pegar cada parte.
+- El HTML aplica a Azure (y a Jira); en GitLab Issues y en el tablero local, Markdown ([[tablero-autorizado]]).
 - Los campos HTML enriquecido (Descripción, Criterios de aceptación, Pasos para reproducir) admiten listas, tablas y formato: usalo, pero mantené el texto en español y sin PHI.
 
 ---

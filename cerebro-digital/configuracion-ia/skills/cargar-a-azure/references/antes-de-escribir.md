@@ -2,11 +2,9 @@
 
 Parte de la skill `cargar-a-azure`: se lee antes de intentar la carga (MCP y PAT), al decidir si es alta o edición (paso 1), y cuando hace falta el setup o el mapa de campos.
 
-## Tablero local
+## Tablero
 
-> **Tablero local (`DEC-006`):** si el proyecto usa el tablero local, «el board» es `cerebro-digital/<modulo>/backlog/`
-> y se opera con `bin/tablero-local.py`, con los mismos GATEs y sin MCP (detalle: `backlog/README.md` del módulo).
-> Con Azure DevOps, Jira u otro tablero, las operaciones se traducen con la tabla de `integracion-azure-mcp/00-index.md`.
+> **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (el local, con `bin/tablero-local.py` y sin MCP); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. Mismos GATEs en todos.
 
 ## Precondiciones (verificar antes de intentar)
 

@@ -2,24 +2,22 @@
 name: redactar-tarea
 description: >-
   Convertir un ticket POBRE (texto suelto, "ver adjunto", un link, o el ID de una
-  tarjeta de Azure DevOps) en un work item PROFESIONAL, detallado y listo para
-  pegar o crear en el board. Usar cuando se pida "redactá/mejorá esta historia",
+  tarjeta del tablero, de Azure, GitLab o local) en un ticket PROFESIONAL, detallado
+  y listo para pegar o crear en el board. Usar cuando se pida "redactá/mejorá esta historia",
   "escribí el ticket", "hacé los criterios de aceptación", "pasá esto a Gherkin",
   "convertí este bug en un ticket", "está lista para el sprint / cumple el DoR",
   "/redactar-tarea". Decide primero el TIPO (Historia / Tarea / Bug / Habilitador
   técnico / Spike). TODO en español (Argentina), Gherkin incluido
   (Dado/Cuando/Entonces). PHI PROHIBIDO (marcadores). NO inventa: lo faltante se
   marca "pendiente" y se pregunta, esperando confirmación humana. SOLO redacta:
-  no escribe en Azure (para eso está la skill cargar-a-azure).
+  no escribe en el tablero (para eso está la skill cargar-a-azure).
 metadata:
   seccion: tickets
 ---
 
 # Redactar tarea
 
-> **Tablero local (`DEC-006`):** si el proyecto usa el tablero local, «el board» es `cerebro-digital/<modulo>/backlog/`
-> y se opera con `bin/tablero-local.py`, con los mismos GATEs y sin MCP (detalle: `backlog/README.md` del módulo).
-> Con Azure DevOps, Jira u otro tablero, las operaciones se traducen con la tabla de `integracion-azure-mcp/00-index.md`.
+> **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (el local, con `bin/tablero-local.py` y sin MCP); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. Mismos GATEs en todos.
 
 > **El método de redacción** —las reglas de oro, «Fuentes que deciden», el modo lote y la regla de cardinalidad— está en
 > [[redaccion-de-tickets]]: se lee antes de redactar o derivar. Las barreras de escritura, en [[AGENTS]].

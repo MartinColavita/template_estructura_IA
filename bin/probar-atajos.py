@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'atajos.py')
@@ -36,9 +38,8 @@ def caso(nombre, ok, detalle=''):
 
 
 def correr(*args):
-    r = subprocess.run([sys.executable, '-I', SCRIPT] + list(args), capture_output=True, text=True,
-                       encoding='utf-8', errors='replace')
-    return r.returncode, r.stdout + r.stderr
+    rc, o, e = _prueba.lanzar(SCRIPT, args, env=None)
+    return rc, o + e
 
 
 def escribir(p, t, binario=False):

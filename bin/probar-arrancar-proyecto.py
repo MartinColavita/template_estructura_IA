@@ -201,6 +201,193 @@ def probar_firma(tmp, plantilla):
     caso('--desatendido sin un nombre que firme: sale 1', r.returncode == 1 and 'autor' in r.stdout, (r.stdout + r.stderr)[-300:])
 
 
+def probar_preguntas(tmp, ejemplo):
+    """M-083: --forma, --repos, --pipeline e --infra escriben su fila; lo que la respuesta EXPLICITA hace inaplicable
+    queda 'no aplica' (sin borrar nada); sin las banderas, todo queda como hoy. Y la lista unica de 'que falta'."""
+    arq = os.path.join(ejemplo, 'arquitectura')
+
+    def mini(nombre):
+        raiz = os.path.join(tmp, nombre)
+        for f in ('decisiones.md', 'esqueleto-proyectos.md', 'gitlab.md', 'gitlab-config.md', 'gitlab-tablero.md'):
+            escribir(raiz, 'cerebro-digital/modulo-ejemplo/arquitectura/' + f, open(os.path.join(arq, f), encoding='utf-8').read())
+        escribir(raiz, 'cerebro-digital/modulo-ejemplo/operacion/inventario.md',
+                 open(os.path.join(ejemplo, 'operacion', 'inventario.md'), encoding='utf-8').read())
+        os.makedirs(os.path.join(raiz, 'bin'), exist_ok=True)
+        for s in ('instanciar.py', 'arrancar-proyecto.py'):
+            shutil.copy(os.path.join(AQUI, s), os.path.join(raiz, 'bin', s))
+        return raiz
+
+    def inst(raiz, *extra):
+        return subprocess.run([sys.executable, '-I', os.path.join(raiz, 'bin', 'instanciar.py'), '--proyecto', 'X', '--producto', 'Y',
+                               '--organizacion', 'Z', '--modulo', 'm', '--modo', 'solo', '--autor', 'ana', '--sin-espejos'] + list(extra),
+                              capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=tmp)
+
+    def lee(raiz, f):
+        p = os.path.join(raiz, 'cerebro-digital', 'm', 'arquitectura', f)
+        return open(p, encoding='utf-8').read() if os.path.isfile(p) else ''
+
+    def seccion(texto, dec):
+        return texto.split('## ' + dec, 1)[1].split('\n## ', 1)[0] if ('## ' + dec) in texto else ''
+
+    def alertas(raiz):
+        return sum(lee(raiz, f).count('⚠') for f in ('decisiones.md', 'esqueleto-proyectos.md'))
+
+    sin = mini('preguntas-sin-banderas')
+    r = inst(sin)
+    fichas = ('gitlab.md', 'gitlab-config.md', 'gitlab-tablero.md')
+    caso('sin --forma/--repos/--pipeline/--infra: nada queda "no aplica" y las fichas de GitLab no se tocan (nunca inferido)',
+         r.returncode == 0 and all(not re.search(r'no aplica\b', lee(sin, f).lower()) for f in fichas + ('esqueleto-proyectos.md',))
+         and all(not re.search(r'no aplica\b', seccion(lee(sin, 'decisiones.md'), x).lower()) for x in ('DEC-003', 'DEC-007', 'DEC-010'))
+         and '(⚠ a definir): sólo back' in lee(sin, 'esqueleto-proyectos.md'), (r.stdout + r.stderr)[-300:])
+    antes = alertas(sin)
+
+    gh = mini('preguntas-github-back')
+    r = inst(gh, '--repos', 'github', '--forma', 'back', '--pipeline', 'github-actions', '--infra', 'no')
+    d, e = lee(gh, 'decisiones.md'), lee(gh, 'esqueleto-proyectos.md')
+    caso('--repos github: DEC-010 y las tres fichas de GitLab dicen "no aplica" con el motivo, sin borrarse',
+         r.returncode == 0 and 'No aplica' in seccion(d, 'DEC-010').split('\n| Tema', 1)[0] and 'repos en GitHub' in seccion(d, 'DEC-010')
+         and all('No aplica' in lee(gh, f).split('\n## ', 1)[0] and '## ' in lee(gh, f) for f in fichas), (r.stdout + r.stderr)[-300:])
+    fila_ci = next((l for l in seccion(d, 'DEC-007').splitlines() if l.startswith('| Plataforma de CI/CD')), '|||||')
+    caso('--repos y --pipeline quedan en la fila de CI/CD de DEC-007; lo que no se dijo (la aprobacion) sigue ⚠',
+         'GitHub Actions' in fila_ci.split('|')[3] and 'github' in fila_ci.split('|')[3].lower() and '⚠' in fila_ci.split('|')[3], fila_ci)
+    caso('--forma back: la forma queda escrita; la fila del repo de front, C-02/F-02 y las filas de front de DEC-003, "no aplica"',
+         '**Forma de la app:** sólo back' in e and '- [F-02]' not in e and '- [C-02]' not in e
+         and re.search(r'(?m)^\| `<repo-front-1>`.*no aplica', e) is not None
+         and re.search(r'(?m)^\| Lenguaje y framework del front \|.*no aplica', seccion(d, 'DEC-003')) is not None
+         and '- [F-01]' in e and '- [F-03]' in e, e[:200])
+    caso('--infra no: la fila del repo de infraestructura y las de infraestructura como codigo de DEC-007, "no aplica"',
+         re.search(r'(?m)^\| `<repo-infra>`.*no aplica', e) is not None
+         and re.search(r'(?m)^\| Herramienta de infraestructura como código \|.*no aplica', d) is not None, '')
+    despues = alertas(gh)
+    caso('con --repos github --forma back nacen menos ⚠ que sin banderas (%d -> %d)' % (antes, despues), despues < antes)
+
+    gl = mini('preguntas-gitlab')
+    r = inst(gl, '--repos', 'gitlab', '--pipeline', 'gitlab-ci')
+    caso('--repos gitlab: DEC-010 y las fichas de GitLab siguen aplicando (sin "no aplica")',
+         r.returncode == 0 and 'No aplica' not in seccion(lee(gl, 'decisiones.md'), 'DEC-010') and all('No aplica' not in lee(gl, f) for f in fichas),
+         (r.stdout + r.stderr)[-300:])
+    ghgl = mini('preguntas-github-tablero-gitlab')
+    r = inst(ghgl, '--repos', 'github', '--tablero', 'gitlab')
+    caso('--repos github con --tablero gitlab: GitLab Issues necesita DEC-010 y las fichas: no se marcan',
+         r.returncode == 0 and 'No aplica' not in seccion(lee(ghgl, 'decisiones.md'), 'DEC-010') and all('No aplica' not in lee(ghgl, f) for f in fichas),
+         (r.stdout + r.stderr)[-300:])
+    mono = mini('preguntas-monorepo')
+    r = inst(mono, '--forma', 'monorepo')
+    e = lee(mono, 'esqueleto-proyectos.md')
+    caso('--forma monorepo: el front no tiene repo propio (no aplica) y el aviso del monorepo sigue ⚠',
+         r.returncode == 0 and '- [F-02]' not in e and '- [F-01]' in e and '⚠ **Monorepo soportado parcialmente' in e, (r.stdout + r.stderr)[-300:])
+    fr = mini('preguntas-front')
+    r = inst(fr, '--forma', 'front')
+    e = lee(fr, 'esqueleto-proyectos.md')
+    caso('--forma front: el repo de back, C-01 y F-01, "no aplica"; F-02 sigue',
+         r.returncode == 0 and '- [F-01]' not in e and '- [F-02]' in e and re.search(r'(?m)^\| `<repo-back>`.*no aplica', e) is not None,
+         (r.stdout + r.stderr)[-300:])
+    r = inst(sin, '--repos', 'github')
+    caso('ya instanciado: una segunda corrida con --repos github lo aplica (idempotente)',
+         r.returncode == 0 and 'No aplica' in lee(sin, 'gitlab.md'), (r.stdout + r.stderr)[-300:])
+    r = inst(gh)
+    caso('la segunda corrida sin banderas no deshace ni duplica lo marcado',
+         r.returncode == 0 and lee(gh, 'gitlab.md').count('> **No aplica**') == 1, (r.stdout + r.stderr)[-300:])
+
+    # la lista unica: que falta y que etapa frena, sacada de los archivos
+    r = subprocess.run([sys.executable, '-I', os.path.join(gh, 'bin', 'arrancar-proyecto.py'), '--que-falta', '--modulo', 'm'],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=tmp)
+    out = r.stdout
+    caso('--que-falta: 0, agrupa por etapa y nombra DEC-003, DEC-007 y el inventario',
+         r.returncode == 0 and 'Antes de la primera Tarea' in out and 'Antes de desplegar' in out and 'DEC-003' in out
+         and 'DEC-007' in out and 'inventario' in out, out[-600:])
+    caso('--que-falta no lista lo que quedo "no aplica" (DEC-010, GitLab, el front)',
+         'DEC-010' not in out and 'gitlab' not in out.lower() and 'Lenguaje y framework del front' not in out, out[-600:])
+    r = subprocess.run([sys.executable, '-I', os.path.join(gl, 'bin', 'arrancar-proyecto.py'), '--que-falta', '--modulo', 'm'],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=tmp)
+    caso('--que-falta con --repos gitlab y sin --forma: DEC-010 y el front siguen en la lista (aplican hasta que alguien diga que no)',
+         r.returncode == 0 and 'DEC-010' in r.stdout and 'Lenguaje y framework del front' in r.stdout, r.stdout[-600:])
+    r = subprocess.run([sys.executable, '-I', os.path.join(gh, 'bin', 'arrancar-proyecto.py'), '--que-falta', '--modulo', 'no-existe'],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=tmp)
+    caso('--que-falta con un modulo que no existe: SIN DATOS (2)', r.returncode == 2, r.stdout[-300:])
+
+    def que_falta(raiz):
+        return subprocess.run([sys.executable, '-I', os.path.join(raiz, 'bin', 'arrancar-proyecto.py'), '--que-falta', '--modulo', 'm'],
+                              capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=tmp).stdout
+
+    def etapa(out, nombre):
+        return out.split(nombre, 1)[1].split('\n  ' + 'A', 1)[0].split('\n  No frena', 1)[0] if nombre in out else ''
+
+    # H1: reinstanciar con una respuesta que contradice la escrita FRENA sin tocar nada
+    for extra, que in ((('--forma', 'front'), 'otra --forma'), (('--repos', 'gitlab'), 'otro --repos'),
+                       (('--pipeline', 'gitlab-ci'), 'otro --pipeline'), (('--infra', 'si'), 'otro --infra')):
+        antes_t = [lee(gh, f) for f in ('decisiones.md', 'esqueleto-proyectos.md') + fichas]
+        r = inst(gh, *extra)
+        caso('reinstanciar con %s que la escrita: FRENA (1), dice que revertir y no toca nada' % que,
+             r.returncode == 1 and 'FRENA' in r.stdout and antes_t == [lee(gh, f) for f in ('decisiones.md', 'esqueleto-proyectos.md') + fichas]
+             and 'Traceback' not in r.stderr and ('Para reabrirlo' in r.stdout or extra[0] in ('--forma', '--infra')),
+             (r.stdout + r.stderr)[-300:])
+    # H-B: una respuesta que se agrega en una segunda corrida completa la celda (sin pisar lo confirmado)
+    suma = mini('preguntas-suma')
+    inst(suma, '--repos', 'github')
+    r = inst(suma, '--repos', 'github', '--pipeline', 'github-actions', '--infra', 'no')
+    fila = next((l for l in seccion(lee(suma, 'decisiones.md'), 'DEC-007').splitlines() if l.startswith('| Plataforma de CI/CD')), '')
+    caso('segunda corrida que agrega --pipeline: completa la celda de CI/CD sin pisar los repos ya confirmados',
+         r.returncode == 0 and 'Repositorios en GitHub' in fila and 'pipeline en GitHub Actions' in fila and '⚠ El pipeline' not in fila
+         and '⚠' in fila and re.search(r'(?m)^\| Herramienta de infraestructura como código \|.*no aplica', lee(suma, 'decisiones.md')) is not None,
+         (r.stdout + r.stderr)[-200:] + fila)
+    r = inst(gh, '--repos', 'github', '--pipeline', 'github-actions', '--infra', 'no', '--forma', 'back')
+    e = lee(gh, 'esqueleto-proyectos.md')
+    caso('reinstanciar con las MISMAS respuestas (y --forma back otra vez): 0 y sin renglones duplicados',
+         r.returncode == 0 and len(re.findall(r'(?im)^> no aplica \(', e)) == 1, (r.stdout + r.stderr)[-300:])
+    # H6: textos
+    caso('sin parentesis dobles "(no aplica (" y GitHub con mayuscula en el motivo',
+         '(no aplica (' not in e and 'repos en GitHub' in lee(gh, 'decisiones.md'), '')
+    fila = next((l for l in seccion(lee(sin, 'decisiones.md'), 'DEC-007').splitlines() if l.startswith('| Plataforma de CI/CD')), '')
+    caso('la fila de CI/CD separa lo confirmado de lo que sigue a decidir',
+         re.search(r'Repositorios en GitHub \(confirmado al instanciar [0-9-]+\)\. ⚠ El pipeline', fila) is not None, fila)
+    # H4: el renglon de reapertura nombra cada lugar tocado
+    g = lee(gh, 'gitlab.md')
+    caso('el renglon "No aplica" de una ficha nombra todo lo que hay que revertir (las tres fichas y DEC-010)',
+         all(x in g for x in ('gitlab.md', 'gitlab-config.md', 'gitlab-tablero.md', 'DEC-010')), g[:600])
+    out = que_falta(gh)
+    caso('--que-falta: DEC-005 no figura entre lo que frena (va aparte, "No frena")',
+         'DEC-005' not in out.split('No frena', 1)[0] and 'DEC-005' in out, out[-600:])
+    caso('--que-falta nombra en "NO mira" contexto-proyecto.md, tdd-stack-*.md y los README de back/front',
+         all(x in out for x in ('contexto-proyecto.md', 'tdd-stack-', 'back/README.md')), out[-400:])
+    reab = mini('preguntas-reabierto')
+    inst(reab, '--repos', 'github')
+    p = os.path.join(reab, 'cerebro-digital', 'm', 'arquitectura', 'decisiones.md')
+    t = open(p, encoding='utf-8').read()
+    i = t.index('## DEC-010')
+    with open(p, 'w', encoding='utf-8', newline='\n') as h:
+        h.write(t[:i] + t[i:].replace('**Estado:** **No aplica**', '**Estado:** ⚠ **A decidir**', 1))
+    out = que_falta(reab)
+    caso('--que-falta: si el Estado de DEC-010 ya no dice "No aplica", sus celdas "no aplica" vuelven a la lista',
+         'DEC-010' in out, out[-600:])
+    caso('--que-falta con --tablero gitlab: gitlab.md y gitlab-tablero.md tambien frenan el tablero',
+         'gitlab.md' in etapa(que_falta(ghgl), 'Antes de escribir en un tablero')
+         and 'gitlab-tablero.md' in etapa(que_falta(ghgl), 'Antes de escribir en un tablero'), que_falta(ghgl)[-600:])
+    # H3: jira/otro sin el guard completo
+    ji = mini('preguntas-jira')
+    escribir(ji, 'tablero/conocimiento/tablero-autorizado.md', '- **Clave del proyecto autorizado:** `(pendiente)` <completar al asignar el tablero>\n')
+    escribir(ji, 'cerebro-digital/configuracion-ia/integracion-azure-mcp/00-index.md', '| Leer | `get_work_item` | `<completar>` |\n')
+    inst(ji, '--tablero', 'otro', '--clave', 'PROY')
+    out = que_falta(ji)
+    caso('--que-falta con tablero otro: pide el guard de tablero-autorizado.md y la columna del MCP',
+         'tablero-autorizado.md' in etapa(out, 'Antes de escribir en un tablero') and '00-index.md' in etapa(out, 'Antes de escribir en un tablero'),
+         out[-600:])
+    # 7: last_updated con CRLF
+    cr = mini('preguntas-crlf-fecha')
+    pe = os.path.join(cr, 'cerebro-digital', 'modulo-ejemplo', 'arquitectura', 'esqueleto-proyectos.md')
+    with open(pe, 'rb') as h:
+        b = h.read().replace(b'\r\n', b'\n').replace(b'\n', b'\r\n')
+    b = re.sub(rb'last_updated: [0-9-]+', b'last_updated: 2020-01-01', b, count=1)   # una fecha vieja: si no cambia, se nota
+    with open(pe, 'wb') as h:
+        h.write(b)
+    import datetime
+    inst(cr)
+    with open(os.path.join(cr, 'cerebro-digital', 'm', 'arquitectura', 'esqueleto-proyectos.md'), 'rb') as h:
+        b = h.read()
+    caso('con CRLF, last_updated se fija a la fecha de instanciacion',
+         ('last_updated: %s\r\n' % datetime.date.today().isoformat()).encode() in b, b[:300].decode('utf-8', 'replace'))
+
+
 def main():
     print('== arrancar-proyecto')
     if shutil.which('git') is None:
@@ -220,10 +407,12 @@ def main():
     escribir(app, 'CLAUDE.md', '# mi-app\n\n```bash\nnpm test\n```\n')
     escribir(app, 'src/server.js', "const app = require('express')();\napp.get('/salud', (q, r) => r.send('ok'));\n")
     base = [sys.executable, '-I', os.path.join(copia, 'bin', 'arrancar-proyecto.py'), '--proyecto', 'Gestion de Reservas', '--producto', 'ReservaWeb',
-            '--organizacion', 'Acme', '--modulo', 'reservas', '--modo', 'solo', '--desatendido', '--autor', 'martin', '--existente', app, '--como', 'back', '--importar-reglas', '--sin-informe']
+            '--organizacion', 'Acme', '--modulo', 'reservas', '--modo', 'solo', '--desatendido', '--autor', 'martin', '--existente', app, '--como', 'back', '--importar-reglas', '--sin-informe',
+            '--repos', 'github', '--forma', 'back']
     plantilla = os.path.join(copia, 'cerebro-digital', 'modulo-ejemplo', 'arquitectura', 'decisiones.md')
     if os.path.isfile(plantilla):
         probar_firma(tmp, plantilla)
+        probar_preguntas(tmp, os.path.dirname(os.path.dirname(plantilla)))
     else:
         SALTEADOS.append('la firma de DEC-005 (el nucleo ya esta instanciado: no hay template que firmar)')
         print('  SALTEADO %s' % SALTEADOS[-1])
@@ -242,6 +431,11 @@ def main():
     caso('enchufo el proyecto en back/ y dejo los informes', os.path.isdir(os.path.join(copia, 'back', 'mi-app')) and any(d.endswith('-mi-app') for d in os.listdir(os.path.join(copia, 'borrador', 'adopcion'))))
     caso('importo la linea de reglas en el CLAUDE.md del proyecto', 'AGENTS.md' in open(os.path.join(app, 'CLAUDE.md'), encoding='utf-8').read())
     caso('dice lo que sigue', 'LISTO' in out and 'modo documentar' in out)
+    caso('arrancar pasa --repos y --forma a instanciar: las fichas de GitLab quedan "no aplica"',
+         'No aplica' in open(os.path.join(copia, 'cerebro-digital', 'reservas', 'arquitectura', 'gitlab.md'), encoding='utf-8').read())
+    caso('UNA sola lista al cerrar: "Que falta" por etapa, sin la lista propia de instanciar ni la del instalador',
+         out.count('QUÉ FALTA') == 1 and 'Antes de la primera Tarea' in out and 'contexto-proyecto.md (slices' not in out
+         and 'Lo que sigue: completar el Cerebro' not in out, out[-900:])
     r = subprocess.run(base, capture_output=True, text=True, encoding='utf-8', errors='replace')
     caso('segunda corrida: idempotente (ya instanciado, ya repo, ya enchufado) y 0', r.returncode == 0 and 'ya estaba instanciado' in r.stdout and 'ya es un repositorio' in r.stdout and 'ya estaba enchufado' in r.stdout, (r.stdout + r.stderr)[-400:])
     # M-077: ya instanciado (tablero sin asignar) y un --tablero distinto: FRENA; con DEC-006 irreconocible, tambien

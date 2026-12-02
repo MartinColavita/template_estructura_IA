@@ -1,8 +1,8 @@
 ---
 name: cargar-a-azure
 description: >-
-  (Avanzada / opcional) Con el MCP de Azure DevOps configurado y un PAT con scope
-  de ESCRITURA, crear o actualizar el work item en el board a partir del ticket que
+  (Avanzada / opcional) Con el tablero de DEC-006 accesible (MCP de Azure, GitLab
+  o el local), crear o actualizar la tarjeta en el board a partir del ticket que
   produjo la skill redactar-tarea (create_work_item / update_work_item). Usar cuando
   se pida "cargá esto a Azure", "creá la tarjeta", "actualizá el work item #ID",
   "subilo al board". Escribir en el board es una acción IRREVERSIBLE: SIEMPRE se
@@ -15,8 +15,7 @@ metadata:
 
 # Cargar a Azure
 
-> **Tablero local (`DEC-006`):** el board es `backlog/` del módulo, con los mismos GATEs y sin MCP: [antes-de-escribir](references/antes-de-escribir.md).
-> **GitLab Issues (`DEC-006`):** el destino y el método, en `tablero/conocimiento/tablero-autorizado.md` §«GitLab Issues como tablero» y la columna GitLab de `integracion-azure-mcp/00-index.md`.
+> **Tablero (`DEC-006`):** el de `DEC-006`; destino, nombres y herramientas de cada uno, en [[tablero-autorizado]].
 
 > **El método de redacción** —las reglas de oro, «Fuentes que deciden», el modo lote y la regla de cardinalidad— está en
 > [[redaccion-de-tickets]]: se lee antes de redactar o derivar. Las barreras de escritura, en [[AGENTS]].
@@ -27,7 +26,7 @@ no se deshace solo; por eso el control humano es obligatorio.
 
 ## Barreras (no negociables)
 
-Las barreras de escritura son las de [[AGENTS]] («Automatización por MCP — barreras»), que se cargan en cada
+Las barreras de escritura son las de [[AGENTS]] («Barreras al escribir en el tablero»), que se cargan en cada
 sesión: TABLERO, TARJETA CONGELADA (en modo equipo, y se chequea antes que las demás), deduplicación,
 confirmación, NIVEL y BORRADO / EDICIÓN DESTRUCTIVA. Valen como están escritas ahí; acá, cómo se aplican.
 
@@ -74,7 +73,7 @@ y **SIN DATOS** en el Bloque de GATES. Antes de intentar: [antes-de-escribir](re
 ## Flujo
 
 ### 1. Confirmar la operación
-**Primero, verificar el tablero autorizado** ([[tablero-autorizado]]): el destino debe ser org `{{AZURE_ORG}}` / proyecto `{{AZURE_PROYECTO}}` / team `{{AZURE_TEAM}}`. Si el pedido apunta a otro tablero o no se puede determinar, **frenar** con la advertencia — no se escribe.
+**Primero, verificar el tablero autorizado**: el destino debe ser el de [[tablero-autorizado]] para el tablero de `DEC-006`. Si el pedido apunta a otro tablero o no se puede determinar, **frenar** con la advertencia — no se escribe.
 
 Alta o edición (leyendo antes la tarjeta; congelada no se edita): [antes-de-escribir](references/antes-de-escribir.md).
 

@@ -121,7 +121,7 @@ los casos de prueba (ver [[criterios-aceptacion-gherkin]]), nunca de memoria.
 
 | Condición | Cómo se lee en la tarjeta |
 |---|---|
-| Está **en un sprint** | `System.IterationPath` apunta a un sprint, no a la raíz del proyecto (`{{AZURE_PROYECTO}}`) |
+| Está **en un sprint** | La tarjeta está en un sprint (en Azure, `System.IterationPath` apunta a un sprint y no a la raíz del proyecto `{{AZURE_PROYECTO}}`; en los demás, [[tablero-autorizado]]) |
 | **Ya la tomaron** | `System.State` distinto de `New` (Active, Resolved, Closed…) |
 
 ⚠ El formato de la Ruta de iteración y el flujo de estados del tablero figuran `(pendiente)` en

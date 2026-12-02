@@ -21,6 +21,9 @@ Contexto decidido (no lo vuelvas a preguntar):
 - Tipo de aplicación: <web | Electron | escritorio con webview (Tauri) | escritorio nativo | móvil | línea de comandos | API>.
 - Stack: back <lenguaje + framework, o "lo que digan los documentos del proyecto">; front <framework, o "no hay">; base <motor, o "no hay">;
   comando de la suite de tests del back <…> y del front <…>. Lo que no sepa queda a definir en DEC-003: no lo inventes.
+- Forma de la app: <sólo back | sólo front | back y front | monorepo | no sé todavía>. Repos en <GitHub | GitLab | otro | no sé
+  todavía>; pipeline en <GitHub Actions | GitLab CI | Azure Pipelines | otro | no sé todavía>; infraestructura como código propia:
+  <sí | no | no sé todavía>. Lo que diga «no sé todavía» queda a definir; lo que una respuesta deja afuera, «no aplica».
 - Pruebas de punta a punta: motor según el tipo de aplicación (Playwright para web/Electron; Playwright sobre el front con la
   API nativa simulada + WebDriver para escritorio con webview; Appium o Maestro para móvil; proceso para CLI; HTTP para API).
 - Las claves (Stitch, MCP) las cargo yo después, por máquina; nunca en archivos.

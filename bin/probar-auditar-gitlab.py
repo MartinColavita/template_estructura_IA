@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'auditar-gitlab.py')
@@ -35,11 +37,13 @@ def correr(args, token=None, prefijo=None):
     env.pop('GITLAB_TOKEN', None)
     if token is not None:
         env['GITLAB_TOKEN'] = token
-    cmd = prefijo if prefijo else [sys.executable, '-I', SCRIPT]
     args = list(args)
     if RAIZ_PRUEBA and args and args[0] in ('proyecto', 'grupo', 'instancia', 'exportar') and '--raiz' not in args:
         args += ['--raiz', RAIZ_PRUEBA[0]]
-    r = subprocess.run(cmd + args, capture_output=True, text=True, encoding='utf-8', errors='replace',
+    if not prefijo:
+        rc, o, e = _prueba.lanzar(SCRIPT, args, env=env)
+        return rc, o + e
+    r = subprocess.run(prefijo + args, capture_output=True, text=True, encoding='utf-8', errors='replace',
                        env=env, timeout=120)
     return r.returncode, r.stdout + r.stderr
 

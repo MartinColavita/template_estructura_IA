@@ -22,6 +22,8 @@ import subprocess
 import sys
 import tempfile
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -52,9 +54,17 @@ def chequeo(nombre, obtenido, esperado):
 def correr(*args):
     """(codigo, stdout+stderr como texto, stdout en bytes) de una corrida de lote.py."""
     entorno = dict(os.environ, PYTHONIOENCODING='utf-8')
-    p = subprocess.run([sys.executable, '-B', LOTE_PY] + [str(a) for a in args],
-                       capture_output=True, env=entorno, cwd=RAIZ, timeout=300)
-    return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace'), p.stdout
+    if PRIMERA[0]:
+        # M-085: la primera corrida lanza el proceso real; el resto corre en este proceso (bin/_prueba.py).
+        PRIMERA[0] = False
+        p = subprocess.run([sys.executable, '-B', LOTE_PY] + [str(a) for a in args],
+                           capture_output=True, env=entorno, cwd=RAIZ, timeout=300)
+        return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace'), p.stdout
+    rc, o, e = _prueba.correr(LOTE_PY, args, env=entorno, cwd=RAIZ, codificacion='utf-8', crudo=True)
+    return rc, (o + e).decode('utf-8', 'replace'), o
+
+
+PRIMERA = [True]
 
 
 def escribir(ruta, contenido):

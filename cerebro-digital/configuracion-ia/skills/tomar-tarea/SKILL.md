@@ -1,8 +1,8 @@
 ---
 name: tomar-tarea
 description: >-
-  Antes de ponerse a trabajar una historia/tarea/bug de Azure DevOps, "tomarla":
-  asignarla a la persona y pasarla a Active, avisando ANTES si ya la tomó otra
+  Antes de ponerse a trabajar una historia/tarea/bug del tablero (Azure, GitLab o
+  local), "tomarla": asignarla a la persona y pasarla a en curso (Active), avisando ANTES si ya la tomó otra
   persona (evita que dos trabajen la misma en paralelo y se desincronicen). Usar
   cuando se pida "tomo esta HU", "voy a trabajar la #NNNN", "asigname / agarro la
   tarea", "empiezo con la historia X", "/tomar-tarea". Lee por MCP (solo lectura);
@@ -13,17 +13,14 @@ metadata:
 
 # Tomar tarea (coordinación / evitar desincronización)
 
-> **Tablero local (`DEC-006`):** si el proyecto usa el tablero local, «el board» es `cerebro-digital/<modulo>/backlog/`
-> y se opera con `bin/tablero-local.py`, con los mismos GATEs y sin MCP (detalle: `backlog/README.md` del módulo).
-> Con Azure DevOps, Jira u otro tablero, las operaciones se traducen con la tabla de `integracion-azure-mcp/00-index.md`.
-> **GitLab Issues (`DEC-006`):** el destino y el método, en `tablero/conocimiento/tablero-autorizado.md` §«GitLab Issues como tablero» y la columna GitLab de `integracion-azure-mcp/00-index.md`.
+> **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (el local, con `bin/tablero-local.py` y sin MCP); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. Mismos GATEs en todos.
 
 Resuelve el problema de dos personas agarrando el mismo work item en momentos
 distintos. Usa los campos nativos de Azure **Assigned To** (quién la tiene) y
 **State** (New → Active…) para dejar claro que está tomada y **avisar si ya lo está**.
 
 ## Regla de oro
-- **Las barreras de escritura son las de [[AGENTS]]** («Automatización por MCP — barreras»): antes de cambiar
+- **Las barreras de escritura son las de [[AGENTS]]** («Barreras al escribir en el tablero»): antes de cambiar
   `AssignedTo`/`State` se verifica que la tarjeta sea del tablero autorizado ([[tablero-autorizado]]).
 - **Chequear ANTES de tomar.** Si ya está Assigned a otra persona o en Active, AVISAR (quién y desde cuándo) y **no pisarla** sin tu confirmación explícita.
 - **Escritura con confirmación.** Cambiar Assigned To / State es una acción con efecto: mostrás qué vas a cambiar y se hace con tu OK — no en el mismo impulso. Ese OK es el «sí» del plan de [[desarrollar-asignadas]] cuando el plan lista la tarjeta, o lo da `DEC-005` confirmada ([[AGENTS]], «Autorización permanente»).

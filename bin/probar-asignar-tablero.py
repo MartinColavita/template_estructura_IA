@@ -179,6 +179,31 @@ def main():
         rc, out = correr(b, 'asignar-tablero.py', '--tablero', 'local', '--autor', 'ana', '--confirmado')
         caso('DEC-006 sin una linea de Estado reconocible: SIN DATOS (2), no adivina', rc == 2, out[-300:])
 
+        # M-083: con las fichas de GitLab en "no aplica" (--repos github), GitLab Issues no se asigna en silencio
+        g = mini(tmp, 'g')
+        ejemplo = 'modulo' + '-ejemplo'
+        for f in ('gitlab.md', 'gitlab-tablero.md'):
+            escribir(g, 'cerebro-digital/%s/arquitectura/%s' % (ejemplo, f),
+                     leer(os.path.join(RAIZ, 'cerebro-digital', ejemplo, 'arquitectura', f)))
+        instanciar(g, '--modo', 'equipo', '--repos', 'github')
+        antes = dec(g) if os.path.isdir(os.path.join(g, 'cerebro-digital', 'm')) else None
+        rc, out = correr(g, 'asignar-tablero.py', '--tablero', 'gitlab', '--autor', 'ana', '--confirmado')
+        caso('gitlab con las fichas de GitLab en "no aplica": FRENA (1), dice cual reabrir y no toca DEC-006',
+             antes is not None and rc == 1 and 'no aplica' in out.lower() and 'gitlab.md' in out and dec(g) == antes, out[-400:])
+        for f in ('gitlab.md', 'gitlab-tablero.md'):   # alguien borro los renglones, pero DEC-010 sigue "No aplica"
+            p = os.path.join(g, 'cerebro-digital', 'm', 'arquitectura', f)
+            if os.path.isfile(p):
+                escribir(g, 'cerebro-digital/m/arquitectura/' + f,
+                         ''.join(l for l in leer(p).splitlines(True) if not l.startswith('> **No aplica**')))
+        antes = dec(g) if antes is not None else None
+        rc, out = correr(g, 'asignar-tablero.py', '--tablero', 'gitlab', '--autor', 'ana', '--confirmado')
+        caso('gitlab con las fichas reabiertas pero DEC-010 todavia "No aplica": FRENA (1) y nombra DEC-010',
+             antes is not None and rc == 1 and 'DEC-010' in out and dec(g) == antes, out[-400:])
+        caso('y la instruccion de que revertir sale legible (UTF-8, sin "??" en lugar de ⚠, « o —)',
+             'Para reabrirlo' in out and '«⚠ A decidir»' in out and '??' not in out and 'Traceback' not in out, out[-400:])
+        rc, out = correr(g, 'asignar-tablero.py', '--tablero', 'local', '--autor', 'ana', '--confirmado')
+        caso('y otro tablero (local) se asigna igual', antes is not None and rc == 0 and 'tablero local' in estado(g), out[-300:])
+
         c = mini(tmp, 'c')
         rc, out = correr(c, 'asignar-tablero.py', '--tablero', 'local', '--confirmado')
         caso('en un template sin instanciar: SIN DATOS (2)', rc == 2, out[-300:])

@@ -16,9 +16,8 @@ y se opera con `bin/tablero-local.py`, mismos GATEs, sin MCP (detalle: `backlog/
 
 1. **Relevar.** Con tablero local: `bin/tablero-local.py listar --asignado <yo> --json` y se
    descartan los estados terminales. Con Azure: `search_work_items` / `list_work_items` filtrando por el
-   tablero autorizado ([[tablero-autorizado]]: org `{{AZURE_ORG}}`, proyecto
-   `{{AZURE_PROYECTO}}`, team `{{AZURE_TEAM}}`) +
-   `AssignedTo = @Me` + estado no terminal (no `Done`/`Closed`/`Removed`).
+   destino de [[tablero-autorizado]] para el tablero de `DEC-006` +
+   `AssignedTo = @Me` + ningún estado terminal ni eliminado ([[tablero-autorizado]]).
 
 2. **Armar el grafo de dependencias.** Por cada tarjeta traída: `get_work_item`
    (relaciones *Related*) + leer en la descripción el campo/texto donde se

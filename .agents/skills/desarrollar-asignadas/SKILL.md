@@ -1,7 +1,7 @@
 ---
 name: desarrollar-asignadas
 description: >-
-  Revisar el tablero (Azure DevOps por MCP, o el tablero local de archivos según DEC-006),
+  Revisar el tablero de DEC-006 (Azure, GitLab o Jira por MCP, o el local de archivos),
   tomar las Tareas asignadas sin dependencias pendientes y desarrollarlas en paralelo: un
   worktree y un worker por tarjeta, con la misión única de armar-mision.py. Dos modos de
   lanzamiento con el mismo flujo: dentro de Orca (variable ORCA_APP_VERSION; workers en

@@ -11,7 +11,7 @@ last_updated: 2026-08-26
 
 # Contexto — {{PROYECTO}}
 
-> **Plantilla a completar por proyecto.** Contexto del proyecto de este repo. Lo confirmado va abajo; lo que no está confirmado va `(pendiente)` y se pregunta — no se inventa. Cada `<completar: …>` es un dato que el equipo tiene que escribir antes de usar el pipeline. El **tablero autorizado** de Azure es el de abajo (`{{AZURE_ORG}}` / `{{AZURE_PROYECTO}}`); las skills **solo** pueden escribir ahí — cualquier otro se rechaza ([[tablero-autorizado]]).
+> **Plantilla a completar por proyecto.** Contexto del proyecto de este repo. Lo confirmado va abajo; lo que no está confirmado va `(pendiente)` y se pregunta — no se inventa. Cada `<completar: …>` es un dato que el equipo tiene que escribir antes de usar el pipeline. El **tablero autorizado** es el de `DEC-006`, con su destino en [[tablero-autorizado]]; las skills **solo** pueden escribir ahí — cualquier otro se rechaza.
 
 ## Producto
 <completar: qué es el producto y qué módulos cubre este repo, en 2-3 frases — p. ej. «Migración del módulo **{{PROYECTO}}** de {{PRODUCTO}} ({{ORGANIZACION}}) desde <sistema legado> a una arquitectura web moderna, con análisis y desarrollo asistidos por IA»>.
@@ -62,17 +62,9 @@ La arquitectura del módulo es un **monolito modular por vertical slices**: cada
 - **Slice/dominio: sin tag.** El slice (`<slice-1>` · `<slice-2>` · `<slice-n>`) queda capturado por la **Épica** (Épica = slice), no por un tag repetido.
 - **Nunca el nombre del producto/repo como tag** (`<producto>`, `<repositorio>`): no filtra nada, lo comparte todo el tablero.
 
-## Azure DevOps (tablero) — ÚNICO tablero autorizado
-> Guard de escritura: las skills **solo** pueden crear/editar en ESTE tablero; cualquier otro org/proyecto/team se rechaza con advertencia. Procedimiento y texto de la advertencia: [[tablero-autorizado]]. (El PAT accede a toda la organización, por eso el límite vive en el skill, no en el token.)
-- Organización / URL: **`{{AZURE_ORG}}`** — `https://dev.azure.com/{{AZURE_ORG}}`
-- Proyecto / board: **`{{AZURE_PROYECTO}}`**
-- Team: **`{{AZURE_TEAM}}`**
-- URL de referencia: `https://dev.azure.com/{{AZURE_ORG}}/%7B%7BAZURE_PROYECTO%7D%7D/_backlogs/backlog/%7B%7BAZURE_TEAM%7D%7D/Epics`
-- Proceso: `(pendiente)` <completar: p. ej. Agile customizado — confirmar contra el tablero>
-- Tipos de work item: `(pendiente)` <completar: esperado User Story / Task / Bug / Feature / Epic — confirmar>
-- Flujo de estados: `(pendiente)` <completar: p. ej. New → Active → … → Closed>
-- Ruta de iteración (formato): `(pendiente)` <completar: p. ej. `<Proyecto>\<Equipo> - Sprint NN`>
-- Área (AreaPath): `(pendiente)` <completar>
+## Tablero autorizado
+El tablero del proyecto es el de `DEC-006`; su destino (Azure, GitLab, Jira o local), sus datos de proceso y los nombres
+de cada concepto viven en un solo lugar: [[tablero-autorizado]].
 
 ## Prefijos de etiqueta
 No hay prefijo de tag: el tag temático se escribe tal cual (ver «Etiquetas» arriba). La versión (`<versión>`/`<versión>`), si se necesita, va como **campo de contenido** (ej. en Pasos para reproducir de un Bug — ver [[checklists/checklist-bug]] §3), nunca como tag.

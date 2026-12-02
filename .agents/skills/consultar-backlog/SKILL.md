@@ -1,7 +1,7 @@
 ---
 name: consultar-backlog
 description: >-
-  (Solo lectura) Consultar y AUDITAR el backlog de Azure DevOps sin escribir
+  (Solo lectura) Consultar y AUDITAR el backlog del tablero (Azure, GitLab o local) sin escribir
   nada: responder si una funcionalidad ya tiene historia y dónde está, auditar
   la COBERTURA (fichas del Cerebro Digital sin ticket, tickets sin documento
   fuente) y detectar DESFASE (drift) entre el documento vigente del Cerebro
@@ -16,9 +16,7 @@ metadata:
 
 # Consultar backlog (solo lectura)
 
-> **Tablero local (`DEC-006`):** si el proyecto usa el tablero local, «el board» es `cerebro-digital/<modulo>/backlog/`
-> y se opera con `bin/tablero-local.py`, con los mismos GATEs y sin MCP (detalle: `backlog/README.md` del módulo).
-> Con Azure DevOps, Jira u otro tablero, las operaciones se traducen con la tabla de `integracion-azure-mcp/00-index.md`.
+> **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (el local, con `bin/tablero-local.py` y sin MCP); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. Mismos GATEs en todos.
 
 Es la contraparte de **lectura** de las skills de escritura: donde ellas
 **escriben** en el board, `consultar-backlog` solo **lee y audita**. No tiene riesgo: no llama a ninguna

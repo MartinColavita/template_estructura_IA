@@ -2,7 +2,7 @@
 name: sincronizar-backlog
 description: >-
   Tomar una ficha del Cerebro Digital (cerebro-digital/) y DERIVAR de ella el árbol
-  de tickets de Azure DevOps: Épica → Features → Historias (las Tareas quedan para Dev/planning). Usar cuando
+  de tickets del tablero (Azure, GitLab o local): Épica → Features → Historias (las Tareas quedan para Dev/planning). Usar cuando
   se pida "bajá esta ficha/módulo al board", "derivá los tickets de esta doc",
   "creá la épica y las historias de X", "sincronizá el backlog con la documentación",
   "armá el backlog de este módulo", "/sincronizar-backlog". Aplica el mapeo OKF→ADO,
@@ -17,13 +17,13 @@ metadata:
 
 # Sincronizar backlog
 
-> **Tablero local (`DEC-006`):** mismos GATEs, sin MCP: [contexto-adicional](references/contexto-adicional.md).
+> **Tablero:** el de `DEC-006`, en [[tablero-autorizado]].
 
 > **El método de redacción** —las reglas de oro, «Fuentes que deciden», el modo lote y la regla de cardinalidad— está en
 > [[redaccion-de-tickets]]: se lee antes de redactar o derivar. Las barreras de escritura, en [[AGENTS]].
 
 Toma una **ficha del Cerebro Digital** (`cerebro-digital/`) y baja
-de ella el **árbol de work items** al board de Azure DevOps. Es la skill que
+de ella el **árbol de work items** al board de `DEC-006`. Es la skill que
 **conecta la documentación con el backlog**: doc → tickets → historial.
 
 Escribe en un sistema externo, así que el control humano es obligatorio: **propone
@@ -51,7 +51,7 @@ una ficha.
 
 ## Barreras (no negociables)
 
-Las barreras de escritura son las de [[AGENTS]] («Automatización por MCP — barreras»), que se cargan en cada
+Las barreras de escritura son las de [[AGENTS]] («Barreras al escribir en el tablero»), que se cargan en cada
 sesión: TABLERO, TARJETA CONGELADA (en modo equipo, y se chequea antes que las demás), deduplicación,
 confirmación, NIVEL y BORRADO / EDICIÓN DESTRUCTIVA. Valen como están escritas ahí; esta skill no las repite,
 dice cómo las aplica.
@@ -91,10 +91,8 @@ dice cómo las aplica.
 
 1. **Ficha con bloque `## Derivación a backlog` enumerado y cerrado**, sin `⚠` que afecte el alcance y sin
    referencias colgadas; si no, **no se deriva**. Al verificarla: [leer-la-ficha](references/leer-la-ficha.md).
-2. **MCP de Azure configurado y PAT con escritura** (Work Items Read & Write).
-   Setup: [[integracion-azure-mcp/00-index]]. Si falta el MCP o el PAT es de solo
-   lectura → **no se escribe**: se entrega el árbol propuesto como texto pegable y
-   se le dice al usuario que lo cargue a mano.
+2. **Escritura en el tablero disponible**; si no, **no se escribe**: árbol como texto pegable
+   ([contexto-adicional](references/contexto-adicional.md) §«Precondición de escritura»).
 
 ## Flujo
 
@@ -115,7 +113,7 @@ duda, es duplicado**), con cada nodo marcado ALTA NUEVA / YA EXISTE / SOLAPA PAR
 contenido, dedup y lo que se completa en los YA EXISTE. Luego **preguntar y esperar el "sí" explícito**.
 
 ### 5. Crear/actualizar por MCP
-**Verificar primero el tablero autorizado** ([[tablero-autorizado]]): todo el lote va a org `{{AZURE_ORG}}` / proyecto `{{AZURE_PROYECTO}}` / team `{{AZURE_TEAM}}`. Si el destino fuera otro o no se puede determinar, **abortar el lote** con la advertencia — no se escribe nada.
+**Verificar primero el tablero autorizado** ([[tablero-autorizado]]): todo el lote va al destino que fija para el tablero de `DEC-006`. Si el destino fuera otro o no se puede determinar, **abortar el lote** con la advertencia — no se escribe nada.
 
 Con el "sí" dado, ejecutar en orden padre→hijo:
 

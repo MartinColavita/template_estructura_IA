@@ -60,7 +60,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# Dato duro. Fuente unica: contexto-proyecto (seccion Azure DevOps) y tablero-autorizado.md.
+# Dato duro. Fuente unica: tablero-autorizado.md (destino de Azure, solo si DEC-006 es azure).
 ORG_URL = "https://dev.azure.com/{{AZURE_ORG}}"
 PROYECTO = "{{AZURE_PROYECTO}}"
 API = "7.1"

@@ -2,7 +2,7 @@
 
 Lo genera `python -I bin/puerta-skills.py --generar` con la primera oración de cada descripción: no se edita a mano.
 
-- `arrancar-proyecto`: Arrancar un proyecto con este template conversando: preguntar en UN solo mensaje lo básico que hace falta (nuevo o existente, nombres, módulo, solo o equipo, tablero, quién sos, dónde está el código), mostrar el plan con los comandos exactos, y con el "sí" correr todo por script...
+- `arrancar-proyecto`: Arrancar un proyecto con este template conversando: preguntar en UN solo mensaje lo básico que hace falta (nuevo o existente, nombres, módulo, solo o equipo, tablero, quién sos, dónde está el código, forma de la app, dónde viven los repos, pipeline e infraestructura), mostrar el plan con los...
 - `atender-hallazgos`: Tomar el informe del Doctor y recorrer sus hallazgos UNO POR UNO, en turnos separados, proponiendo el arreglo concreto y esperando la decision del humano en cada caso.
 - `cerebro-knowledge`: Responder una pregunta del dominio, una regla, una decisión o el avance leyendo el Cerebro Digital (OKF): qué se lee, en qué orden y cómo se cita.
 - `cerebro-meet-analyst`: Habilidad para analizar transcripciones de reuniones del equipo del proyecto y extraerlas al OKF con estructura estandarizada.

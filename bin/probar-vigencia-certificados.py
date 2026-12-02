@@ -15,6 +15,8 @@ import subprocess
 import sys
 import tempfile
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'vigencia-certificados.py')
@@ -81,9 +83,8 @@ def main():
     repo = os.path.join(tmp, 'repo')
 
     def correr(*args):
-        r = subprocess.run([sys.executable, '-I', SCRIPT, '--raiz', repo] + list(args), capture_output=True, text=True,
-                           encoding='utf-8', errors='replace')
-        return r.returncode, r.stdout + r.stderr
+        rc, o, e = _prueba.lanzar(SCRIPT, ['--raiz', repo] + list(args))
+        return rc, o + e
 
     def plantado(nombre, dato):
         return escribir(os.path.join(tmp, nombre), dato if isinstance(dato, str) else json.dumps(dato))

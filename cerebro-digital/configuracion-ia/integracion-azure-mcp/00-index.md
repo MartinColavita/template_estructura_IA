@@ -59,7 +59,7 @@ Empezá siempre por **solo lectura**. Subís a escritura sólo cuando lo necesit
 
 ## Las herramientas por función (para cambiar de servidor sin reescribir las skills)
 
-Las skills y los GATEs de `AGENTS.md` nombran las herramientas del servidor elegido. Si se cambia de
+Las skills nombran las herramientas del servidor elegido (los GATEs de `AGENTS.md` hablan de cualquier tablero; los nombres de cada concepto, en [[tablero-autorizado]]). Si se cambia de
 servidor, se completa la tercera columna y se reemplaza en las skills; el GATE no cambia.
 
 | Función | `@tiberriver256/mcp-server-azure-devops` | Otro servidor | Tablero local (`bin/tablero-local.py`) | Jira (MCP de Atlassian; ⚠ verificar los nombres en tu versión) | GitLab Issues (MCP de GitLab; ⚠ verificar los nombres en tu versión) |

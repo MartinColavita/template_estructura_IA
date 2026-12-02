@@ -80,6 +80,9 @@ def org_actual():
 
 
 def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        # la instruccion a tipear lleva acentos, comillas y el signo de alerta: en UTF-8, no pasada a ASCII con "??"
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     ap = argparse.ArgumentParser(description='Asigna o cambia el tablero del proyecto (DEC-006).')
     ap.add_argument('--tablero', choices=['local', 'azure', 'gitlab', 'jira', 'otro'], required=True)
     ap.add_argument('--azure-org', default='')
@@ -142,6 +145,28 @@ def main():
                   (' (org ' + org + ')') if org else '', org or '<org>'))
         no_mira()
         return FRENA
+
+    if a.tablero == 'gitlab':
+        # M-083: al arrancar se dijo que el proyecto no usa GitLab y sus fichas quedaron "no aplica". GitLab Issues las
+        # necesita: no se asigna en silencio sobre un destino que dice no aplicar; lo reabre una persona.
+        arq = os.path.dirname(dec)
+        marcadas = []
+        for f in ('gitlab.md', 'gitlab-tablero.md'):
+            try:
+                with open(os.path.join(arq, f), encoding='utf-8-sig') as h:
+                    if inst.NO_APLICA_FICHA in h.read():
+                        marcadas.append('arquitectura/' + f)
+            except OSError:
+                pass
+        t10 = inst.tramo(texto, 'DEC-010')
+        if t10 and '**Estado:** **No aplica**' in texto[t10[0]:t10[1]]:
+            marcadas.append('DEC-010 (decisiones.md)')
+        if marcadas:
+            print('FRENA -- %s dice(n) que GitLab no aplica a este proyecto (se dijo al arrancar), y GitLab Issues las '
+                  'necesita. Si ahora si se usa GitLab, revertir a mano: %s Despues, volve a correr este comando. No se '
+                  'toco nada.' % (', '.join(marcadas), inst.REABRIR_GITLAB))
+            no_mira()
+            return FRENA
 
     linea_vieja = m.group(0)
     linea_nueva = inst.linea_estado(m.group('fecha'), m.group('modo'), nueva_desc, m.group('autor'))

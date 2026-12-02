@@ -10,6 +10,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -67,9 +69,8 @@ def main():
     inv = escribir(os.path.join(repo, 'cerebro-digital', 'modulo-a', 'operacion', 'inventario.md'), '# Inventario\n\n' + CABECERA + FILAS)
 
     def correr(*args, **kw):
-        r = subprocess.run([sys.executable, '-I', SCRIPT, '--raiz', kw.get('raiz', repo)] + list(args), capture_output=True,
-                           text=True, encoding='utf-8', errors='replace')
-        return r.returncode, r.stdout + r.stderr
+        rc, o, e = _prueba.lanzar(SCRIPT, ['--raiz', kw.get('raiz', repo)] + list(args))
+        return rc, o + e
 
     def con_plan(nombre, texto, *args, **kw):
         return correr('--plan', escribir(os.path.join(tmp, nombre), texto), *args, **kw)

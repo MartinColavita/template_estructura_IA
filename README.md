@@ -41,7 +41,7 @@ Acá viven el **Cerebro Digital** (la fuente única de verdad del negocio, en fo
 | `cerebro-digital/` | 🧠 **Cerebro Digital (bundle OKF)**. Fuente única de verdad del negocio, la metodología y la arquitectura; las **secciones** `arquitectura/`, `devops/`, `seguridad/`, `networking/`, `desarrollo/`, `qa/`, `diseno/`, `modernizacion/`, `conocimiento/` y `tickets/` (la portada de cada función, con su método, scripts, decisiones y, donde las hay, fuentes); y la configuración de IA (`configuracion-ia/`: agentes, skills, orquestador de desarrollo, integraciones) | Sí |
 | `entregables/` | Artefactos ya promovidos desde `borrador/` (diseños, especificaciones técnicas; presentaciones sólo en local) | Sí |
 | `borrador/` | 🧪 Borrador de trabajo (mockups, docs, presentaciones en curso, lotes de tickets). Nunca se versiona | No |
-| `tablero/` | 🎫 Toolkit para derivar tickets desde el Cerebro, para cualquier tablero (local por archivos, Azure DevOps, Jira u otro; `DEC-006`): método, plantillas, checklists, ejemplos e histórico por referencia | Sí |
+| `tablero/` | 🎫 Toolkit para derivar tickets desde el Cerebro, para cualquier tablero (local por archivos, Azure DevOps, GitLab Issues, Jira u otro; `DEC-006`): método, plantillas, checklists, ejemplos e histórico por referencia | Sí |
 | `bin/` | Scripts: sincronizar espejos, auditorías mecánicas de tickets, modo lote, pruebas de reglas, instanciación del template, y los de infraestructura, despliegue, servidores, seguridad y GitLab (`bin/README.md`) | Sí |
 | `doctor/` | 🩺 El Doctor: diagnóstico de salud del repositorio (y del código clonado), sólo lectura, informe HTML | Sí (menos `salida/`) |
 | `back/` · `front/` · `infra/` | Carpetas donde se **clonan** los repos de código (en `infra/`, el de infraestructura). Sólo aportan su README y, en back y front, las skills scoped de desarrollo | Sólo README (y skills en back y front) |
@@ -79,7 +79,7 @@ regenerarlo después de cambiar skills, scripts o decisiones.
 
 Registradas en `cerebro-digital/configuracion-ia/skills/` (fuente canónica) y reflejadas en los
 espejos versionados `.claude/skills/` y `.agents/skills/`: **9 del Cerebro Digital** + **14 del
-pipeline del tablero** (Azure DevOps por MCP o el tablero local) + **10 de desarrollo, QA y evolución** + **5 puertas
+pipeline del tablero** (el de `DEC-006`: local, Azure DevOps, GitLab Issues o Jira) + **10 de desarrollo, QA y evolución** + **5 puertas
 de función** (arquitectura e infraestructura, despliegue continuo, operación de servidores, seguridad, GitLab) + **1
 externa vendorizada** (Archify).
 
@@ -109,7 +109,7 @@ externa vendorizada** (Archify).
 - `cargar-a-azure`: crea o actualiza un work item; escribe con confirmación.
 - `tomar-tarea`: asigna la tarjeta y la pasa a Active; escribe con confirmación.
 - `comentar-tarea`: comenta la tarjeta (cierre de un desarrollo, pendientes a confirmar); lo único que entra en una tarjeta congelada.
-- `desarrollar-asignadas`: desarrolla en paralelo las Tareas asignadas, con Orca o sin Orca (IntelliJ o terminal), sobre Azure o el tablero local; escribe con confirmación o según `DEC-005`.
+- `desarrollar-asignadas`: desarrolla en paralelo las Tareas asignadas, con Orca o sin Orca (IntelliJ o terminal), sobre el tablero de `DEC-006`; escribe con confirmación o según `DEC-005`.
 - `atender-hallazgos`: recorre los hallazgos del Doctor uno por uno, con decisión humana en cada uno.
 
 ### Desarrollo, QA y evolución (10)

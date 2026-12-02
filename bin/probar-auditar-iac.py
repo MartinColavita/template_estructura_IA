@@ -11,6 +11,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402
+
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'auditar-iac.py')
 ESPERADOS = []
@@ -35,9 +38,9 @@ def sh(cwd, *cmd):
 
 
 def correr(*args, **kw):
-    r = subprocess.run([sys.executable, '-I', SCRIPT] + list(args), capture_output=True, text=True,
-                       encoding='utf-8', errors='replace', env=kw.get('env'))
-    return r.returncode, r.stdout + r.stderr
+    # M-085: bin/_prueba.py -- el primer caso lanza `python -I` de verdad; el resto corre en este proceso.
+    rc, o, e = _prueba.lanzar(SCRIPT, args, env=kw.get('env'))
+    return rc, o + e
 
 
 def auditar(raiz, *extra, **kw):

@@ -10,6 +10,8 @@
     python -I bin/instanciar.py --modo solo --tablero local --proyecto ... (sin Azure: el tablero son archivos del Cerebro)
     python -I bin/instanciar.py --modo equipo --proyecto ...   (sin --tablero: queda SIN ASIGNAR; bin/asignar-tablero.py lo asigna)
     python -I bin/instanciar.py --modo solo --desatendido ...  (quien instancia firma DEC-005, el modo desatendido)
+    python -I bin/instanciar.py ... --forma back --repos github --pipeline github-actions --infra no
+        (M-083: cada respuesta escribe su fila; lo que deja afuera queda "no aplica"; sin la bandera, a definir)
 
 QUE HACE, en orden:
   1. Reemplaza los placeholders {{PROYECTO}}, {{PRODUCTO}}, {{ORGANIZACION}}, {{AZURE_ORG}},
@@ -150,6 +152,227 @@ def archivos_con(pares):
     return out
 
 
+# M-083: la forma de la app, donde viven los repos, el pipeline y si hay infraestructura como codigo. Cada respuesta
+# EXPLICITA escribe su fila; lo que esa respuesta vuelve inaplicable queda "no aplica (<motivo>, al instanciar F)", sin
+# borrar nada. Sin la bandera no se toca nada (nunca se infiere): queda la marca de pendiente de siempre.
+FORMAS = {'back': 'sólo back', 'front': 'sólo front', 'ambos': 'back y front', 'monorepo': 'monorepo'}
+REPOS = {'github': 'GitHub', 'gitlab': 'GitLab', 'otro': 'otra plataforma'}
+PIPELINES = {'github-actions': 'GitHub Actions', 'gitlab-ci': 'GitLab CI', 'azure-pipelines': 'Azure Pipelines', 'otro': 'otra plataforma'}
+ALERTA = chr(0x26a0)
+NO_APLICA_FICHA = '> **No aplica** ('   # el renglon que se agrega debajo del titulo de una ficha que no aplica
+FILAS_FRONT = ('Lenguaje y framework del front', 'Runner de tests y simulación de la API en el front')
+FILAS_BACK = ('Lenguaje y framework del back', 'Herramienta de build y runner de tests del back')
+FILAS_IAC = ('Herramienta de infraestructura como código', 'Dónde vive el código de infraestructura', 'Estado', 'Módulos',
+             'Escáneres de infraestructura que frenan')
+
+
+# Reabrir un "no aplica" de GitLab es deshacer TODO lo que se marco, no un solo renglon (H4)
+REABRIR_GITLAB = ('Para reabrirlo: borrar este renglón «No aplica» en `gitlab.md`, `gitlab-config.md` y '
+                  '`gitlab-tablero.md`, y en `DEC-010` (decisiones.md) devolver el Estado a «⚠ A decidir» y cada '
+                  'celda «no aplica» a «—».')
+
+
+def contradicciones(a, modulo_dir, tablero):
+    """Lo que las banderas contradicen de lo YA escrito (H1): una lista de (que, como revertirlo a mano). Vacia = sigue."""
+    out = []
+    arq = os.path.join(modulo_dir, 'arquitectura')
+
+    def texto(f):
+        p = os.path.join(arq, f)
+        return (leer(p)[0] or '') if os.path.isfile(p) else ''
+    dec, esq = texto('decisiones.md'), texto('esqueleto-proyectos.md')
+    m = re.search(r'\*\*Forma de la app:\*\* (.+?) \(confirmado al instanciar', esq)
+    if a.forma and m and m.group(1) != FORMAS[a.forma]:
+        out.append(('--forma %s, y esqueleto-proyectos.md dice "%s"' % (a.forma, m.group(1)),
+                    'en esqueleto-proyectos.md, la linea "Forma de la app", las filas de repos, las lineas C-/F- y la seccion 2 '
+                    'marcadas "no aplica"; en DEC-003, sus filas "no aplica"'))
+    t7 = tramo(dec, 'DEC-007')
+    s7 = dec[t7[0]:t7[1]] if t7 else ''
+    fila = next((l for l in s7.splitlines() if l.startswith('| Plataforma de CI/CD')), '')
+    for flag, val, nombres, rot in (('repos', a.repos, REPOS, 'Repositorios en '), ('pipeline', a.pipeline, PIPELINES, 'pipeline en ')):
+        mm = re.search(re.escape(rot) + r'([^;(]+?) ?[;(]', fila, re.I)
+        if val and mm and mm.group(1).strip() != nombres[val]:
+            out.append(('--%s %s, y la fila de CI/CD de DEC-007 dice "%s"' % (flag, val, mm.group(1).strip()),
+                        'la ultima celda de esa fila, a "—"'))
+    t10 = tramo(dec, 'DEC-010')
+    s10 = dec[t10[0]:t10[1]] if t10 else ''
+    if '**Estado:** **No aplica**' in s10 and (a.repos == 'gitlab' or a.pipeline == 'gitlab-ci' or tablero.startswith('gitlab')):
+        out.append(('GitLab (repos, pipeline o tablero), y DEC-010 dice "No aplica"', REABRIR_GITLAB))
+    iac = next((l for l in s7.splitlines() if l.startswith('| Herramienta de infraestructura como código |')), '')
+    donde = next((l for l in s7.splitlines() if l.startswith('| Dónde vive el código de infraestructura |')), '')
+    if (a.infra == 'si' and 'no aplica' in iac.lower()) or (a.infra == 'no' and 'hay infraestructura como código' in donde):
+        out.append(('--infra %s, y DEC-007 dice lo contrario' % a.infra,
+                    'en DEC-007, las filas de infraestructura como codigo a "—"; en esqueleto-proyectos.md, la fila `<repo-infra>`'))
+    return out
+
+
+def no_aplica(motivo, hoy):
+    return 'no aplica (%s, al instanciar %s)' % (motivo, hoy)
+
+
+def tramo(texto, encabezado):
+    """(inicio, fin) de la seccion '## <encabezado>...' hasta la proxima '## ', o None."""
+    m = re.search(r'(?m)^## ' + re.escape(encabezado), texto)
+    if not m:
+        return None
+    fin = re.search(r'\r?\n## ', texto[m.end():])
+    return m.start(), (m.end() + fin.start()) if fin else len(texto)
+
+
+def en_seccion(texto, encabezado, fn):
+    t = tramo(texto, encabezado)
+    if t is None:
+        return texto
+    return texto[:t[0]] + fn(texto[t[0]:t[1]]) + texto[t[1]:]
+
+
+def ultima_celda(seccion, tema, nueva, solo_si=None):
+    """Reemplaza la ultima celda de la fila '| tema | ...' si hoy es '—' (o solo_si). Conserva el fin de linea."""
+    def cambiar(m):
+        celdas = m.group(1).split('|')
+        vieja = celdas[-2].strip()
+        if not (vieja == '—' or (solo_si and vieja == solo_si)):
+            return m.group(0)
+        celdas[-2] = ' %s ' % nueva
+        return '|'.join(celdas)
+    return re.sub(r'(?m)^(\| ' + re.escape(tema) + r' \|[^\r\n]*\|)[ \t]*(?=\r?$)', cambiar, seccion, count=1)
+
+
+def marcar_ficha(texto, motivo, hoy, que):
+    if NO_APLICA_FICHA in texto:
+        return texto
+    m = re.search(r'(?m)^# [^\r\n]*(\r?\n)', texto)
+    if not m:
+        return texto
+    nl = m.group(1)
+    renglon = '%s%s, al instanciar %s): %s %s' % (NO_APLICA_FICHA, motivo, hoy, que, REABRIR_GITLAB)
+    return texto[:m.end()] + nl + renglon + nl + texto[m.end():]
+
+
+def aplicar_respuestas(a, modulo_dir, tablero, hoy, dry_run):
+    """Escribe lo que dijeron --forma, --repos, --pipeline e --infra. Devuelve la lista de lo hecho (para imprimir)."""
+    hecho = []
+    arq = os.path.join(modulo_dir, 'arquitectura')
+    tablero_gitlab = tablero.startswith('gitlab')
+    sin_gitlab = a.repos in ('github', 'otro') and a.pipeline != 'gitlab-ci' and not tablero_gitlab
+    motivo_gl = 'repos en %s' % REPOS.get(a.repos, a.repos)
+
+    def editar(nombre, fn):
+        p = os.path.join(arq, nombre)
+        if not os.path.isfile(p):
+            return
+        texto, bom = leer(p)
+        if texto is None:
+            return
+        nuevo = fn(texto)
+        if nuevo != texto:
+            hecho.append(nombre)
+            if not dry_run:
+                escribir(p, nuevo, bom)
+
+    def dec(texto):
+        forma = FORMAS.get(a.forma, '')
+        if a.forma in ('back', 'front'):
+            filas = FILAS_FRONT if a.forma == 'back' else FILAS_BACK
+
+            def f3(s):
+                for tema in filas:
+                    s = ultima_celda(s, tema, no_aplica('forma ' + forma, hoy), solo_si=ALERTA + ' a definir')
+                return s
+            texto = en_seccion(texto, 'DEC-003', f3)
+        if a.repos or a.pipeline:
+            # H-B: si la celda ya tiene algo confirmado (una corrida anterior), se suma lo nuevo sin pisarlo; lo que
+            # contradice lo escrito ya freno antes (contradicciones)
+            tema_ci = 'Plataforma de CI/CD y dónde vive la aprobación de producción'
+            t7 = tramo(texto, 'DEC-007')
+            fila = next((l for l in (texto[t7[0]:t7[1]] if t7 else '').splitlines() if l.startswith('| ' + tema_ci + ' |')), '')
+            vieja = fila.strip().strip('|').split('|')[-1].strip() if fila else '—'
+            repos, pipeline = a.repos, a.pipeline
+            if vieja != '—' and '(confirmado al instanciar' in vieja:
+                for clave, nombres, rot in (('repos', REPOS, 'Repositorios en '), ('pipeline', PIPELINES, 'pipeline en ')):
+                    mm = re.search(re.escape(rot) + r'([^;(]+?) ?[;(]', vieja, re.I)
+                    previo = next((k for k, v in nombres.items() if mm and v == mm.group(1).strip()), '')
+                    if clave == 'repos':
+                        repos = repos or previo
+                    else:
+                        pipeline = pipeline or previo
+            # lo confirmado, con su fecha; despues, aparte, lo que sigue a decidir
+            dichos = [x for x in (('repositorios en %s' % REPOS[repos]) if repos else '',
+                                  ('pipeline en %s' % PIPELINES[pipeline]) if pipeline else '') if x]
+            faltan = [x for x in ('' if repos else 'dónde viven los repositorios', '' if pipeline else 'el pipeline',
+                                  'dónde vive la aprobación de producción') if x]
+            valor = '%s (confirmado al instanciar %s). %s' % ('; '.join(dichos), hoy, '; '.join(ALERTA + ' ' + f + ', a decidir' for f in faltan))
+            valor = valor[0].upper() + valor[1:]
+            valor = valor.replace('. %s d' % ALERTA, '. %s D' % ALERTA, 1).replace('. %s e' % ALERTA, '. %s E' % ALERTA, 1)
+            nuevo_dato = vieja == '—' or not all(d.lower() in vieja.lower() for d in dichos)
+            if nuevo_dato:
+                texto = en_seccion(texto, 'DEC-007', lambda s: ultima_celda(s, tema_ci, valor, solo_si=vieja))
+        if a.infra == 'no':
+            def f7(s):
+                for tema in FILAS_IAC:
+                    s = ultima_celda(s, tema, no_aplica('sin infraestructura como código propia', hoy))
+                return s
+            texto = en_seccion(texto, 'DEC-007', f7)
+        elif a.infra == 'si':
+            texto = en_seccion(texto, 'DEC-007', lambda s: ultima_celda(
+                s, 'Dónde vive el código de infraestructura',
+                'En su repositorio, en `infra/<repo>` (hay infraestructura como código: confirmado al instanciar %s); %s el nombre, a definir' % (hoy, ALERTA)))
+        if sin_gitlab:
+            def f10(s):
+                s = s.replace('**Estado:** %s **A decidir: propuesta del template.**' % ALERTA,
+                              '**Estado:** **No aplica** (%s, al instanciar %s): este proyecto no usa GitLab. %s '
+                              'Propuesta del template, por si se reabre:' % (motivo_gl, hoy, REABRIR_GITLAB), 1)
+                s = s.replace('| Recomendación (%s a decidir) | Decisión |' % ALERTA, '| Recomendación | Decisión |', 1)
+                return re.sub(r'(?m)^(\|[^\r\n]*\| )—( \|)[ \t]*(?=\r?$)', lambda m: m.group(1) + no_aplica(motivo_gl, hoy) + m.group(2), s)
+            texto = en_seccion(texto, 'DEC-010', f10)
+        return texto
+
+    editar('decisiones.md', dec)
+
+    def esq(texto):
+        if a.forma:
+            forma = FORMAS[a.forma]
+            na = no_aplica('forma ' + forma, hoy)
+            texto = texto.replace('**Forma de la app** (%s a definir): sólo back · sólo front · back y front · monorepo.' % ALERTA,
+                                  '**Forma de la app:** %s (confirmado al instanciar %s).' % (forma, hoy), 1)
+            sin = ()
+            if a.forma in ('back', 'monorepo'):
+                sin = (('`<repo-front-1>`', 'C-02', 'F-02'),)
+            elif a.forma == 'front':
+                sin = (('`<repo-back>`', 'C-01', 'F-01'),)
+            for repo, c, f in sin:
+                texto = re.sub(r'(?m)^(\| ' + re.escape(repo) + r' \|[^\r\n]*?\|[^|\r\n]*\|) ' + ALERTA + r' \| ' + ALERTA + r' nombre a definir \|',
+                               lambda m: m.group(1) + ' — | ' + na + ' |', texto, count=1)
+                for item in (c, f):
+                    texto = re.sub(r'(?m)^- \[' + item + r'\] ', lambda m: '- ' + na + ': ' + item + ' ', texto, count=1)
+            if a.forma != 'monorepo':
+                texto = texto.replace(ALERTA + ' **Monorepo soportado parcialmente:**',
+                                      '**Monorepo soportado parcialmente** — ' + na + ':', 1)
+            if a.forma == 'back':
+                def f2(s):
+                    if re.search(r'(?im)^> no aplica \(', s):   # ya marcado (cualquier fecha, cualquier mayuscula)
+                        return s
+                    s = re.sub(r'^(## 2\. Esqueleto del front[^\r\n]*)(\r?\n)', lambda m: m.group(1) + m.group(2) + m.group(2) + '> ' + na[0].upper() + na[1:] + '.' + m.group(2), s, count=1)
+                    return s.replace('- ' + ALERTA + ' <', '- <')
+                texto = en_seccion(texto, '2. Esqueleto del front', f2)
+        if a.infra:
+            if a.infra == 'no':
+                nuevo = '— | ' + no_aplica('sin infraestructura como código propia', hoy) + ' |'
+            else:
+                nuevo = ALERTA + ' | ' + ALERTA + ' nombre a definir (hay infraestructura como código: confirmado al instanciar %s) |' % hoy
+            texto = re.sub(r'(?m)^(\| `<repo-infra>` \|[^\r\n]*?\|[^|\r\n]*\|) ' + ALERTA + r' \| ' + ALERTA + r' a definir si existe \|',
+                           lambda m: m.group(1) + ' ' + nuevo, texto, count=1)
+        return texto
+
+    editar('esqueleto-proyectos.md', esq)
+
+    if sin_gitlab:
+        que = 'este proyecto no usa GitLab.'
+        for ficha in ('gitlab.md', 'gitlab-config.md', 'gitlab-tablero.md'):
+            editar(ficha, lambda t: marcar_ficha(t, motivo_gl, hoy, que))
+    return hecho
+
+
 def es_texto(ruta):
     nombre = os.path.basename(ruta)
     return nombre.endswith(TEXTO) or nombre in NOMBRES_TEXTO
@@ -250,6 +473,10 @@ def regenerar_espejos(dry_run):
 
 
 def main():
+    if hasattr(sys.stdout, 'reconfigure'):
+        # con la salida redirigida en Windows (cp1252) un mensaje con acentos o el signo de alerta tiraba la excepcion
+        # y se perdia la instruccion de que revertir
+        sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     ap = argparse.ArgumentParser(description='Instancia el TEMPLATE ESTRUCTURA IA para un proyecto.')
     ap.add_argument('--proyecto', required=True, help='nombre del proyecto, p. ej. "Gestion de Reservas"')
     ap.add_argument('--producto', required=True, help='nombre del producto/sistema, p. ej. "ReservaWeb"')
@@ -270,6 +497,11 @@ def main():
     ap.add_argument('--azure-org', default='', help='organizacion de Azure DevOps (solo si --tablero azure)')
     ap.add_argument('--azure-proyecto', default='', help='proyecto/board autorizado (solo si --tablero azure)')
     ap.add_argument('--azure-team', default='', help='team autorizado (solo si --tablero azure)')
+    ap.add_argument('--forma', choices=sorted(FORMAS), default='', help='forma de la app (esqueleto-proyectos.md): back, front, ambos o monorepo; sin esto queda a definir')
+    ap.add_argument('--repos', choices=sorted(REPOS), default='', help='donde viven los repositorios (DEC-007); github u otro dejan DEC-010 y las fichas de GitLab en "no aplica" (salvo tablero o pipeline de GitLab)')
+    ap.add_argument('--pipeline', choices=sorted(PIPELINES), default='', help='plataforma del pipeline (DEC-007)')
+    ap.add_argument('--infra', choices=['si', 'no'], default='', help='si hay infraestructura como codigo propia (infra/<repo>); no deja sus filas de DEC-007 en "no aplica"')
+    ap.add_argument('--sin-que-sigue', action='store_true', help='no imprimir la lista de lo que sigue (la imprime arrancar-proyecto.py, una sola)')
     ap.add_argument('--dry-run', action='store_true', help='mostrar que haria sin tocar nada')
     ap.add_argument('--sin-espejos', action='store_true', help='no regenerar .claude/ ni .agents/')
     a = ap.parse_args()
@@ -320,6 +552,14 @@ def main():
         print('ERROR: --desatendido es una firma: pasa --autor con el nombre de quien autoriza.')
         return 1
     autor = autor or 'equipo'
+    # H1 (M-083): una respuesta que contradice la ya escrita no se aplica encima (dejaria todo incoherente)
+    contras = contradicciones(a, os.path.join(RAIZ, 'cerebro-digital', a.modulo), tablero) if os.path.isfile(dec_previo) else []
+    if contras:
+        print('FRENA -- estas respuestas contradicen lo que ya quedo escrito al instanciar. No se toco nada.')
+        for que, revertir in contras:
+            print('  - %s. Para cambiarlo, revertir a mano: %s' % (que, revertir))
+        print('  Despues, volve a correr este comando con la respuesta nueva.')
+        return 1
     if not os.path.isdir(os.path.join(RAIZ, 'cerebro-digital')):
         print('SIN DATOS: no encuentro cerebro-digital/ al lado de bin/. Corre esto parado en la raiz del template.')
         return 2
@@ -423,6 +663,15 @@ def main():
         if (valor.strip() or cmd.strip()) and not a.dry_run:
             escribir(p, texto, bom)
         print('[2-quater] %s: %s' % (guia, ', '.join(x for x in (('stack' if valor.strip() else ''), ('comando de tests' if cmd.strip() else '')) if x) or 'sin cambios (queda en plantilla)'))
+    # 2-quinquies. forma, repos, pipeline e infraestructura (M-083): solo lo que se dijo, nunca inferido
+    if a.forma or a.repos or a.pipeline or a.infra:
+        mod_dir = os.path.join(RAIZ, 'cerebro-digital', a.modulo)
+        if not os.path.isdir(mod_dir) and a.dry_run:
+            mod_dir = origen
+        hecho = aplicar_respuestas(a, mod_dir, tablero, datetime.date.today().isoformat(), a.dry_run)
+        print('[2-quinquies] forma %s, repos %s, pipeline %s, infra %s -> %s' % (
+            a.forma or '(sin decir)', a.repos or '(sin decir)', a.pipeline or '(sin decir)', a.infra or '(sin decir)',
+            ', '.join(hecho) or 'sin cambios (ya estaba escrito)'))
     if estado_dec005 is None:
         # El modulo todavia no existe (dry-run de un template nuevo) o no tiene decisiones.md: no se miro nada.
         if a.desatendido and not a.dry_run:
@@ -440,7 +689,7 @@ def main():
         if not ruta.endswith('.md') or any(ruta.endswith(x) for x in EXCLUIR):
             continue
         texto, bom = leer(ruta)
-        nuevo = re.sub(r'^last_updated:[^\r\n]*$', 'last_updated: ' + hoy, texto, count=1, flags=re.M)
+        nuevo = re.sub(r'^last_updated:[^\r\n]*(?=\r?$)', 'last_updated: ' + hoy, texto, count=1, flags=re.M)
         if nuevo != texto:
             fechados += 1
             if not a.dry_run:
@@ -456,7 +705,14 @@ def main():
         print('[3/4] regenerando espejos')
         espejos_fallidos = regenerar_espejos(a.dry_run)
 
-    # 4. que sigue
+    # 4. que sigue (si lo llama arrancar-proyecto.py, la lista es la suya: una sola, sacada de los archivos)
+    if a.sin_que_sigue:
+        print('[4/4] listo (modo %s, tablero %s). Lo que falta: python -I bin/arrancar-proyecto.py --que-falta' % (a.modo, tablero))
+        if espejos_fallidos:
+            print('SIN DATOS -- no se regeneraron los espejos %s (arriba, por que). Corre  bin/sync-skills.sh  y  '
+                  'bin/sync-agents.sh  (o .ps1) cuando nada los tenga abiertos.' % ', '.join(espejos_fallidos))
+            return 2
+        return 0
     print('[4/4] listo (modo %s, tablero %s). Lo que sigue, a mano (nada de esto se inventa):' % (a.modo, tablero))
     if tablero == 'local':
         print('  - el tablero es cerebro-digital/%s/backlog/ (bin/tablero-local.py); el toolkit de Azure queda disponible por si se cambia' % a.modulo)
@@ -473,9 +729,9 @@ def main():
     print('  - cerebro-digital/%s/arquitectura/esqueleto-proyectos.md (incluida la convencion C8)' % a.modulo)
     print('  - skill desarrollo: references/metodo/tdd-stack-back.md y tdd-stack-front.md')
     print('  - back/README.md y front/README.md: tabla Stack')
-    print('  - diseno/diseno-sistema.md, entregables/disenos/logo.png; bin/probar-reglas.py: ID de una Historia real')
+    print('  - diseno/diseno-sistema.md, entregables/disenos/logo.png')
     print('  - MCP por maquina: integracion-azure-mcp/ e integracion-gitlab-mcp/ (nunca el token en un archivo)')
-    print('  - verificar: bash doctor/bin/doctor.sh  y  python -B bin/probar-*.py')
+    print('  - que falta y que etapa frena, sacado de los archivos:  python -I bin/arrancar-proyecto.py --que-falta')
     print('Detalle: COMO-USAR-ESTE-TEMPLATE.md')
     if espejos_fallidos:
         # lo demas quedo instanciado; sin los espejos, las herramientas leen las skills viejas: no se sigue como si nada

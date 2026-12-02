@@ -1,4 +1,4 @@
-# backlog — el tablero local (cuando el proyecto no usa Azure DevOps)
+# backlog — el tablero local (cuando `DEC-006` fija el tablero local)
 
 Acá viven los work items cuando `DEC-006` fija el **tablero local**: un archivo por ítem, con
 frontmatter (`id`, `tipo`, `estado`, `titulo`, `padre`, `etiqueta`, `asignado`, `iteracion`,
