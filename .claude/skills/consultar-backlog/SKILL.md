@@ -49,6 +49,8 @@ herramienta de escritura del MCP.
 
 `list_projects`, `get_work_item`, `search_work_items`, `list_work_items`,
 `get_work_item_comments`. Nunca `create_*` / `update_*` / `manage_*`.
+Para ver el tablero en pantalla: `python -I bin/tablero-visual.py --abrir` (herramienta de la persona: la IA no
+llama a su `/api`; escribe en el tablero por las skills de `tickets`, con sus GATEs).
 
 ## Flujo
 

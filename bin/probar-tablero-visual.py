@@ -1,0 +1,534 @@
+#!/usr/bin/env python3
+"""Prueba de bin/tablero-visual.py (M-096) sobre backlogs temporales, sin red: Azure se simula reemplazando la
+funcion que abre las URL. Se corre:  python -I -B bin/probar-tablero-visual.py   -> OK o FALLA, con cada caso."""
+
+import base64
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.error
+import urllib.request
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+import _prueba  # noqa: E402
+
+SCRIPT = os.path.join(AQUI, 'tablero-visual.py')
+LOCAL = os.path.join(AQUI, 'tablero-local.py')
+PAGINA = os.path.join(AQUI, 'tablero-visual')
+RAIZ = os.path.dirname(AQUI)
+TOKEN = 'token-de-prueba-que-no-debe-salir-9f3a'
+CASOS = []
+RESPUESTAS = []   # todo cuerpo que devolvio el servidor: el token no puede estar en ninguno
+
+DEC_LOCAL = '**Confirmado al instanciar (2026-12-03): modo solo, tablero local, autor yo.**'
+DEC_AZURE = '**Confirmado al instanciar (2026-12-03): modo equipo, tablero azure, autor yo.**'
+DEC_GITLAB = '**Confirmado al instanciar (2026-12-03): modo equipo, tablero gitlab (GitLab Issues; destino autorizado: arquitectura/gitlab.md), autor yo.**'
+DEC_SIN = ('**Confirmado al instanciar (2026-12-03): modo solo, autor yo.** ' + chr(0x26a0) +
+           ' tablero sin asignar (se asigna con `bin/asignar-tablero.py`).')
+
+
+def caso(nombre, ok, detalle=''):
+    CASOS.append(ok)
+    print('  %s %s%s' % ('ok  ' if ok else 'FALLA', nombre, ('  -- ' + str(detalle)[:300]) if (detalle and not ok) else ''))
+
+
+def modulo_tmp(tmp, nombre, linea_dec):
+    m = os.path.join(tmp, nombre)
+    os.makedirs(os.path.join(m, 'arquitectura'), exist_ok=True)
+    with open(os.path.join(m, 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8') as h:
+        h.write('# Decisiones\n\n## DEC-006 — Modo de trabajo y tablero\n\n**Estado:** %s\n\n## DEC-007 — x\n' % linea_dec)
+    return os.path.join(m, 'backlog')
+
+
+def ficha(tmp, org, proy, team):
+    p = os.path.join(tmp, 'tablero-autorizado-%s.md' % abs(hash((org, proy, team))))
+    with open(p, 'w', encoding='utf-8') as h:
+        h.write('## Azure DevOps\n\n- **Organización:** `%s` — `https://dev.azure.com/%s`\n- **Proyecto / board:** `%s`\n'
+                '- **Team:** `%s`\n' % (org, org, proy, team))
+    return p
+
+
+def local(tb, *args):
+    r = subprocess.run([sys.executable, '-I', LOCAL, '--tablero', tb] + list(args), capture_output=True, text=True,
+                       encoding='utf-8', errors='replace')
+    return r.returncode, r.stdout + r.stderr
+
+
+def cargar():
+    spec = importlib.util.spec_from_file_location('tablero_visual_prueba', SCRIPT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+class Srv:
+    def __init__(self, mod, **opc):
+        self.mod = mod
+        opc.setdefault('sin_apagado', True)
+        self.httpd, self.app = mod.crear_servidor(puerto=0, **opc)
+        self.puerto = self.httpd.server_address[1]
+        self.base = 'http://127.0.0.1:%d' % self.puerto
+        self.hilo = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+        self.hilo.start()
+
+    def pedir(self, metodo, ruta, cuerpo=None, host=None, origen='propio', tipo='application/json', crudo=None):
+        datos = crudo if crudo is not None else (json.dumps(cuerpo).encode() if cuerpo is not None else None)
+        req = urllib.request.Request(self.base + ruta, data=datos, method=metodo)
+        if host:
+            req.add_header('Host', host)
+        if origen == 'propio':
+            req.add_header('Origin', self.base)
+        elif origen:
+            req.add_header('Origin', origen)
+        if datos is not None and tipo:
+            req.add_header('Content-Type', tipo)
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                st, b = r.status, r.read()
+        except urllib.error.HTTPError as e:
+            st, b = e.code, e.read()
+        t = b.decode('utf-8', 'replace')
+        RESPUESTAS.append(t)
+        try:
+            return st, json.loads(t)
+        except ValueError:
+            return st, t
+
+    def bajar(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()
+
+
+def main():
+    print('== tablero-visual')
+    if not os.path.isfile(SCRIPT):
+        caso('existe bin/tablero-visual.py', False, 'no existe')
+        print('FALLA')
+        return 1
+    for f in ('index.html', 'app.js', 'styles.css'):
+        caso('existe la pagina bin/tablero-visual/%s' % f, os.path.isfile(os.path.join(PAGINA, f)))
+    tmp = tempfile.mkdtemp(prefix='probar-tablero-visual-')
+    try:
+        return correr_casos(tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+HOSTIL = r'''# Titulo **negrita** y *cursiva*
+<script>alert(1)</script>
+<img src=x onerror="alert(2)">
+![externa](https://malo.example/x.png)
+![otra tarjeta](adjuntos/8/a.png)
+![propia](adjuntos/7/captura.png)
+![trampa](adjuntos/7/../../0007-x.md)
+[b1](/\evil.com) [b2](/\\evil.com) [b3](/\/evil.com) [b4](a\b) [js](javascript:alert(3)) [datos](data:text/html,hola) [web](https://ejemplo.org/a) [local](/tarjeta/3) [dobles](//malo.example/x)
+- uno con `<b>codigo</b>`
+1. primero
+
+| a | b |
+|---|---|
+| <i>x</i> | [l](javascript:x) |
+
+```
+<script>dentro del bloque</script>
+```
+'''
+
+ARNES_NODE = r'''
+const {renderMarkdown} = require(process.argv[2]);
+class N { constructor(t){this.tag=t;this.children=[];this.attrs={};}
+  appendChild(c){this.children.push(c);return c;} append(...cs){for(const c of cs) this.children.push(typeof c==='string'?{tag:'#text',text:c}:c);}
+  setAttribute(k,v){this.attrs[k]=String(v);} set textContent(t){this.children=[{tag:'#text',text:String(t)}];} }
+const doc = {createElement:(t)=>new N(t), createTextNode:(t)=>({tag:'#text',text:String(t)})};
+const fs = require('fs');
+process.stdout.write(JSON.stringify(renderMarkdown(fs.readFileSync(process.argv[3],'utf8'), doc, 7)));
+'''
+
+
+def probar_render(tmp):
+    import shutil as _sh
+    nodo = _sh.which('node')
+    md = os.path.join(PAGINA, 'md.js')
+    if not nodo:
+        print('  SIN DATOS render del markdown: no hay node en esta maquina (no cuenta como OK)')
+        return
+    if not os.path.isfile(md):
+        caso('existe bin/tablero-visual/md.js (el renderer)', False, 'no existe')
+        return
+    arnes, entrada = os.path.join(tmp, 'arnes.js'), os.path.join(tmp, 'hostil.md')
+    with open(arnes, 'w', encoding='utf-8') as h:
+        h.write(ARNES_NODE)
+    with open(entrada, 'w', encoding='utf-8') as h:
+        h.write(HOSTIL)
+    r = subprocess.run([nodo, arnes, md, entrada], capture_output=True, text=True, encoding='utf-8', timeout=60)
+    try:
+        arbol = json.loads(r.stdout)
+    except ValueError:
+        caso('el renderer corre', False, r.stderr[:300])
+        return
+    nodos = []
+
+    def recorrer(n):
+        nodos.append(n)
+        for c in n.get('children', []):
+            recorrer(c)
+    recorrer(arbol)
+    tags = {n['tag'] for n in nodos}
+    caso('render: solo etiquetas de la lista (sin script, img sin permiso, iframe...)',
+         tags <= {'div', '#text', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p', 'strong', 'em', 'code', 'pre', 'ul', 'ol', 'li',
+                  'table', 'thead', 'tbody', 'tr', 'th', 'td', 'a', 'img', 'blockquote', 'hr', 'span'}, tags)
+    caso('render: ningun atributo on*', not any(k.lower().startswith('on') for n in nodos for k in n.get('attrs', {})))
+    imgs = [n['attrs'].get('src', '') for n in nodos if n['tag'] == 'img']
+    caso('render: solo la imagen adjunta de ESTA tarjeta; ni externa, ni de otra, ni con ..',
+         imgs == ['/adjuntos/7/captura.png'], imgs)
+    hrefs = [n['attrs'].get('href', '') for n in nodos if n['tag'] == 'a']
+    caso('render: enlaces solo http(s) o del propio servidor, con rel noopener noreferrer',
+         sorted(hrefs) == ['/tarjeta/3', 'https://ejemplo.org/a'] and
+         all('noopener' in n['attrs'].get('rel', '') and 'noreferrer' in n['attrs'].get('rel', '') for n in nodos if n['tag'] == 'a'), hrefs)
+    textos = ''.join(n.get('text', '') for n in nodos if n['tag'] == '#text')
+    caso('render: el HTML del texto queda como texto', '<script>alert(1)</script>' in textos and 'onerror' in textos, textos[:200])
+    caso('render: encabezado, negrita, cursiva, lista, tabla y codigo',
+         {'h1', 'strong', 'em', 'ul', 'ol', 'table', 'pre', 'code'} <= tags, tags)
+
+
+def correr_casos(tmp):
+    # --- proceso real (interfaz de linea de comandos): nunca abierto -> se apaga solo a su tope, con 0
+    tb0 = modulo_tmp(tmp, 'mod0', DEC_LOCAL)
+    t0 = time.time()
+    rc, out, err = _prueba.lanzar(SCRIPT, ['--puerto', '0', '--tablero', tb0, '--tope-arranque', '1'], real=True)
+    caso('nunca abierto: se apaga solo a su tope y sale 0', rc == 0 and 'me apago' in out and time.time() - t0 < 30, out + err)
+
+    mod = cargar()
+    caso('el destino de Azure sale de tablero/conocimiento/tablero-autorizado.md',
+         os.path.normcase(os.path.abspath(mod.FICHA_AUTORIZADO)) ==
+         os.path.normcase(os.path.join(RAIZ, 'tablero', 'conocimiento', 'tablero-autorizado.md')))
+
+    # --- local: vacio, crear, mover, terminal, congelada, comentar
+    tb = modulo_tmp(tmp, 'mod1', DEC_LOCAL)
+    s = Srv(mod, tablero=tb)
+    try:
+        st, html = s.pedir('GET', '/')
+        caso('GET / sirve la pagina', st == 200 and '<html' in str(html).lower())
+        st, d = s.pedir('GET', '/api/tablero')
+        caso('vacio: modo local, sin tarjetas, columnas del tablero local, texto de como crear la primera',
+             st == 200 and d.get('modo') == 'local' and d.get('tarjetas') == [] and
+             d.get('columnas') == ['New', 'Active', 'Resolved', 'Closed'] and 'primera' in d.get('vacio', ''), d)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'Reservas de salas', 'tipo': 'Epica'})
+        caso('crear una Epica (por tablero-local)', st == 201 and d.get('id') == 1, d)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'Crear reserva', 'tipo': 'Historia', 'padre': 1})
+        caso('crear una Historia hija', st == 201 and d.get('id') == 2, d)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'linea\nestado: Closed', 'tipo': 'Tarea'})
+        caso('crear con salto de linea: rechazado, sin escribir', st in (400, 409) and len(os.listdir(tb)) == 2, d)
+        rc, out = local(tb, 'listar', '--json')
+        caso('tablero-local ve las dos tarjetas', rc == 0 and len(json.loads(out)) == 2, out)
+        st, d = s.pedir('POST', '/api/mover', {'id': 2, 'estado': 'Active'})
+        rc, out = local(tb, 'ver', '2', '--json')
+        caso('mover a Active', st == 200 and json.loads(out)['campos']['estado'] == 'Active', d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 2, 'estado': 'Closed'})
+        rc, out = local(tb, 'ver', '2', '--json')
+        caso('estado terminal sin confirmado: 409 y no se mueve', st == 409 and json.loads(out)['campos']['estado'] == 'Active', d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 2, 'estado': 'Resolved'})
+        caso('Resolved sin confirmado: 409', st == 409, d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 2, 'estado': 'Closed', 'confirmado': True})
+        rc, out = local(tb, 'ver', '2', '--json')
+        caso('estado terminal con confirmado: se cierra', st == 200 and json.loads(out)['campos']['estado'] == 'Closed', d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Removed', 'confirmado': True})
+        caso('borrar no existe (Removed): 400', st == 400, d)
+        s.pedir('POST', '/api/crear', {'titulo': 'En sprint', 'tipo': 'Historia'})
+        local(tb, 'editar', '3', '--campo', 'iteracion', '--valor', 'Sprint 1')
+        local(tb, 'estado', '3', 'Active')
+        st, d = s.pedir('GET', '/api/tablero')
+        t3 = [t for t in d.get('tarjetas', []) if t['id'] == 3]
+        caso('local (modo solo): en un sprint y fuera de New es solo una marca, no congela',
+             t3 and t3[0].get('congelada') is False and t3[0].get('en_sprint') is True, d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 3, 'estado': 'New'})
+        caso('local (modo solo): esa tarjeta se mueve', st == 200, d)
+        st, d = s.pedir('POST', '/api/comentar', {'id': 3, 'texto': 'cambiar el criterio 2'})
+        rc, out = local(tb, 'ver', '3')
+        caso('comentar', st == 200 and 'cambiar el criterio 2' in out, d)
+        # --- valores que empiezan con "-": van como texto, no como opcion
+        st, d = s.pedir('POST', '/api/crear', {'titulo': '--confirmado', 'tipo': 'Tarea'})
+        nid_g = d.get('id')
+        st2, d2 = s.pedir('POST', '/api/comentar', {'id': 3, 'texto': '-x empieza con guion'})
+        rc, out = local(tb, 'ver', str(nid_g or 0), '--json')
+        caso('titulo y comentario que empiezan con "-": se escriben tal cual',
+             st == 201 and st2 == 200 and json.loads(out)['campos']['titulo'] == '--confirmado', (d, d2, out[:200]))
+        # --- la tarjeta completa (M-096 B)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'Con plantilla', 'tipo': 'Historia', 'padre': 1})
+        h = d.get('id')
+        st, d = s.pedir('GET', '/api/tarjeta?id=%s' % h)
+        caso('abrir: campos, descripcion con la plantilla del tipo, comentarios, hijos y relaciones',
+             st == 200 and d.get('campos', {}).get('tipo') == 'Historia' and '## Descripción' in d.get('descripcion', '') and
+             isinstance(d.get('comentarios'), list) and 'hijos' in d and 'relaciones' in d, d)
+        st, d = s.pedir('GET', '/api/tarjeta?id=1')
+        caso('abrir el padre: lista sus hijos', st == 200 and h in [x['id'] for x in d.get('hijos', [])], d)
+        # --- la tarjeta en una pestana nueva: /tarjeta/<id> sirve la misma pagina (con latidos), con control de Host
+        st, html = s.pedir('GET', '/tarjeta/%s' % h)
+        caso('/tarjeta/<id>: sirve la pagina (que manda latidos)', st == 200 and '<html' in str(html).lower() and 'app.js' in str(html), str(html)[:200])
+        st, html = s.pedir('GET', '/tarjeta/999')
+        st2, d2 = s.pedir('GET', '/api/tarjeta?id=999')
+        caso('/tarjeta/<id> inexistente: la pagina carga y la API dice "no existe" (404, sin error del servidor)',
+             st == 200 and st2 == 404 and 'no existe' in d2.get('error', ''), (st, d2))
+        st, d = s.pedir('GET', '/tarjeta/abc')
+        caso('/tarjeta/<no numerico>: 404', st == 404, d)
+        st, d = s.pedir('GET', '/tarjeta/%s' % h, host='malo.example')
+        caso('/tarjeta/<id> con Host ajeno: 403', st == 403, d)
+        # --- adjuntos
+        png = b'\x89PNG\r\n\x1a\n' + b'\x01' * 32
+        st, d = s.pedir('POST', '/api/adjuntar', {'id': h, 'nombre': '../../captura.png', 'datos': base64.b64encode(png).decode()})
+        ruta = d.get('ruta', '')
+        caso('adjuntar un png: queda en adjuntos/<id>/, nombre saneado, devuelve el markdown',
+             st == 200 and re.fullmatch(r'adjuntos/%d/[A-Za-z0-9._-]+\.png' % h, ruta) and '..' not in ruta and
+             d.get('markdown', '').startswith('!['), d)
+        r = urllib.request.urlopen(urllib.request.Request(s.base + '/' + ruta))
+        caso('el adjunto se sirve con su tipo y nosniff',
+             r.read() == png and r.headers.get('Content-Type') == 'image/png' and r.headers.get('X-Content-Type-Options') == 'nosniff')
+        st, d = s.pedir('POST', '/api/adjuntar', {'id': h, 'nombre': 'x.png', 'datos': base64.b64encode(b'texto plano').decode()})
+        caso('un .png que es texto: rechazado (409)', st == 409, d)
+        st, d = s.pedir('POST', '/api/adjuntar', {'id': h, 'nombre': 'g.png',
+                                                    'datos': base64.b64encode(b'\x89PNG\r\n\x1a\n' + b'\x00' * (5 * 1024 * 1024 + 10)).decode()})
+        caso('adjunto de mas de 5 MB: 413', st == 413, d)
+        pdf = b'%PDF-1.4\n%fin\n'
+        st, d = s.pedir('POST', '/api/adjuntar', {'id': h, 'nombre': 'informe.pdf', 'datos': base64.b64encode(pdf).decode()})
+        r = urllib.request.urlopen(urllib.request.Request(s.base + '/' + d.get('ruta', 'x')))
+        caso('un pdf se sirve como descarga (Content-Disposition)', r.headers.get('Content-Type') == 'application/pdf' and
+             'attachment' in (r.headers.get('Content-Disposition') or ''), dict(r.headers))
+        arch_t = [f for f in os.listdir(tb) if f.startswith('%04d-' % h)][0]
+        for mala in ('/adjuntos/%d/../%s' % (h, arch_t), '/adjuntos/../%s' % arch_t, '/adjuntos/%d/..%%2F%s' % (h, arch_t),
+                     '/adjuntos/%d/noexiste.png' % h):
+            st, d = s.pedir('GET', mala)
+            caso('servir %s: 404' % mala, st == 404, d)
+        st, d = s.pedir('GET', '/' + ruta, host='malo.example')
+        caso('adjunto con Host ajeno: 403', st == 403, d)
+        st, d = s.pedir('GET', '/api/tarjeta?id=%s' % h)
+        caso('el panel lista los adjuntos de la tarjeta', ruta in [x.get('ruta') for x in d.get('adjuntos', [])], d.get('adjuntos'))
+        caso('la pagina trae el enlace "Abrir en pestaña nueva" y arma /tarjeta/<id>',
+             'Abrir en pestaña nueva' in open(os.path.join(PAGINA, 'index.html'), encoding='utf-8').read() and
+             '/tarjeta/' in open(os.path.join(PAGINA, 'app.js'), encoding='utf-8').read())
+        s.pedir('POST', '/api/comentar', {'id': h, 'texto': 'primer comentario'})
+        st, d = s.pedir('POST', '/api/cuerpo', {'id': h, 'cuerpo': '## Descripción\n\nComo usuario quiero reservar.\n'})
+        caso('cuerpo sobre la plantilla sin tocar: sin confirmacion', st == 200, d)
+        st, d = s.pedir('POST', '/api/cuerpo', {'id': h, 'cuerpo': '## Descripción\n\nOtra cosa.\n'})
+        caso('pisar una descripcion escrita sin confirmado: 409, pide confirmacion y muestra el ANTES',
+             st == 409 and d.get('requiere_confirmacion') and 'reservar' in d.get('antes', ''), d)
+        st, d = s.pedir('POST', '/api/cuerpo', {'id': h, 'cuerpo': '## Descripción\n\nOtra cosa.\n', 'confirmado': True})
+        st2, d2 = s.pedir('GET', '/api/tarjeta?id=%s' % h)
+        caso('pisar con confirmado: cambia y los comentarios quedan (con fecha y autor)',
+             st == 200 and 'Otra cosa.' in d2.get('descripcion', '') and
+             any(c.get('texto') == 'primer comentario' and c.get('fecha') and c.get('autor') for c in d2.get('comentarios', [])), d2)
+        raro = 'Área Í ” y “comillas”'
+        st, d = s.pedir('POST', '/api/cuerpo', {'id': h, 'cuerpo': '## Descripción\n\n' + raro + '\n', 'confirmado': True})
+        arch = [os.path.join(tb, f) for f in os.listdir(tb) if f.startswith('%04d-' % h)][0]
+        with open(arch, encoding='utf-8') as f_:
+            txt = f_.read()
+        caso('descripcion con "Área Í ”": el archivo queda con ese texto y con sus comentarios',
+             st == 200 and raro in txt and 'primer comentario' in txt and 'titulo:' in txt, (d, txt[:300]))
+        st, d = s.pedir('POST', '/api/editar', {'id': h, 'campo': 'puntos', 'valor': '5'})
+        st2, d2 = s.pedir('POST', '/api/editar', {'id': h, 'campo': 'puntos', 'valor': '4'})
+        st3, d3 = s.pedir('GET', '/api/tarjeta?id=%s' % h)
+        caso('editar puntos: 5 si, 4 no (409)', st == 200 and st2 == 409 and d3.get('campos', {}).get('puntos') == '5', (d, d2))
+        s.pedir('POST', '/api/editar', {'id': h, 'campo': 'etiqueta', 'valor': 'reservas'})
+        st, d = s.pedir('POST', '/api/editar', {'id': h, 'campo': 'etiqueta', 'valor': ''})
+        caso('vaciar un campo con valor sin confirmado: 409', st == 409 and d.get('requiere_confirmacion'), d)
+        st, d = s.pedir('POST', '/api/editar', {'id': h, 'campo': 'puntos', 'valor': '', 'confirmado': True})
+        st2, d2 = s.pedir('GET', '/api/tarjeta?id=%s' % h)
+        caso('vaciar puntos con confirmado: queda vacio', st == 200 and not d2.get('campos', {}).get('puntos'), (d, d2))
+        st, d = s.pedir('POST', '/api/vincular', {'id': h, 'otro': h, 'relacion': 'Parent'})
+        caso('padre de si misma: 409', st == 409, d)
+        st, d = s.pedir('POST', '/api/editar', {'id': h, 'campo': 'tipo', 'valor': 'Bug'})
+        caso('editar un campo que no existe: 400', st == 400, d)
+        st, d = s.pedir('POST', '/api/vincular', {'id': h, 'otro': 3, 'relacion': 'Related'})
+        st2, d2 = s.pedir('GET', '/api/tarjeta?id=%s' % h)
+        caso('vincular una relacion desde el panel', st == 200 and 3 in [x['id'] for x in d2.get('relaciones', [])], d2)
+        st, d = s.pedir('POST', '/api/vincular', {'id': h, 'otro': 99, 'relacion': 'Parent'})
+        caso('vincular a una tarjeta que no existe: rechazado', st in (404, 409), d)
+        # --- barreras de la red
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'x', 'tipo': 'Tarea'}, host='malo.example:%d' % s.puerto)
+        caso('Host ajeno: 403', st == 403, d)
+        st, d = s.pedir('GET', '/api/tablero', host='malo.example')
+        caso('Host ajeno tambien en lectura: 403', st == 403, d)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'x', 'tipo': 'Tarea'}, origen='http://malo.example')
+        caso('Origin ajeno: 403', st == 403, d)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'x', 'tipo': 'Tarea'}, origen=None)
+        caso('sin Origin: 403', st == 403, d)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'x', 'tipo': 'Tarea'}, tipo='text/plain')
+        caso('Content-Type que no es JSON: 415', st == 415, d)
+        st, d = s.pedir('POST', '/api/comentar', crudo=b'{"id": 1, "texto": "' + b'a' * 70000 + b'"}')
+        caso('cuerpo demasiado grande: 413', st == 413, d)
+        rc, out = local(tb, 'listar', '--json')
+        caso('ninguna escritura rechazada llego al tablero', len(json.loads(out)) == 5, out)
+        r = urllib.request.urlopen(urllib.request.Request(s.base + '/', headers={'Host': '127.0.0.1:%d' % s.puerto}))
+        caso("CSP con base-uri 'none'", "base-uri 'none'" in (r.headers.get('Content-Security-Policy') or ''))
+        caso('el socket escucha en 127.0.0.1', s.httpd.server_address[0] == '127.0.0.1')
+        caso('topes por defecto: 150 s sin latido, 60 s nunca abierta', s.app.tope_latido == 150 and s.app.tope_arranque == 60)
+    finally:
+        s.bajar()
+
+    # --- sin asignar: se lee, no se escribe
+    tb2 = modulo_tmp(tmp, 'mod2', DEC_LOCAL)
+    local(tb2, 'crear', '--tipo', 'Historia', '--titulo', 'Una que ya estaba')
+    with open(os.path.join(os.path.dirname(tb2), 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8') as h:
+        h.write('## DEC-006 — Modo\n\n**Estado:** %s\n' % DEC_SIN)
+    s = Srv(mod, tablero=tb2)
+    try:
+        st, d = s.pedir('GET', '/api/tablero')
+        caso('sin asignar: lee las tarjetas y avisa bin/asignar-tablero.py',
+             st == 200 and len(d.get('tarjetas', [])) == 1 and 'asignar-tablero.py' in d.get('aviso', '') and d.get('escribe') is False, d)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'Otra', 'tipo': 'Historia'})
+        st2, d2 = s.pedir('POST', '/api/comentar', {'id': 1, 'texto': 'hola'})
+        st3, d3 = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Active'})
+        caso('sin asignar: crear, comentar y mover rechazados (403)', st == 403 and st2 == 403 and st3 == 403, (d, d2, d3))
+        rs = [s.pedir('POST', r, b)[0] for r, b in (('/api/editar', {'id': 1, 'campo': 'puntos', 'valor': '3'}),
+                                                       ('/api/cuerpo', {'id': 1, 'cuerpo': 'x', 'confirmado': True}),
+                                                       ('/api/vincular', {'id': 1, 'otro': 1, 'relacion': 'Related'}),
+                                                       ('/api/adjuntar', {'id': 1, 'nombre': 'a.png', 'datos': base64.b64encode(b'\x89PNG\r\n\x1a\n').decode()}))]
+        caso('sin asignar: editar, cuerpo, vincular y adjuntar rechazados (403)', rs == [403, 403, 403, 403], rs)
+        caso('sin asignar: el backlog no cambio', len(os.listdir(tb2)) == 1)
+    finally:
+        s.bajar()
+
+    # --- Azure simulado
+    llamadas = []
+
+    def falso(req, timeout=None):
+        url = req.full_url
+        llamadas.append((req.get_method(), url, req.data))
+        if '/_apis/work/teamsettings/iterations' in url:
+            return {'value': [{'id': '11111111-2222-3333-4444-555555555555', 'name': 'Sprint 1',
+                               'path': 'proyecto-prueba\\Sprint 1', 'attributes': {'timeFrame': 'current'}}]}
+        if '/_apis/wit/wiql' in url:
+            return {'workItems': [{'id': 10}, {'id': 11}]}
+        if '/_apis/wit/workitemsbatch' in url:
+            return {'value': [
+                {'id': 10, 'fields': {'System.Title': 'Nueva', 'System.WorkItemType': 'Task', 'System.State': 'New',
+                                      'System.IterationPath': 'proyecto-prueba\\Sprint 1', 'System.TeamProject': 'proyecto-prueba'}},
+                {'id': 11, 'fields': {'System.Title': 'En curso', 'System.WorkItemType': 'Task', 'System.State': 'Active',
+                                      'System.IterationPath': 'proyecto-prueba\\Sprint 1', 'System.TeamProject': 'proyecto-prueba'}}]}
+        m = re.search(r'/_apis/wit/workitems/(\d+)', url)
+        if m:
+            i = int(m.group(1))
+            estado = 'New' if i == 10 else 'Active'
+            return {'id': i, 'fields': {'System.Title': 't', 'System.State': estado, 'System.WorkItemType': 'Task',
+                                        'System.IterationPath': 'proyecto-prueba\\Sprint 1', 'System.TeamProject': 'proyecto-prueba'}}
+        raise RuntimeError('url no simulada ' + url + ' ' + TOKEN)
+
+    mod._abrir_url = falso
+    tba = modulo_tmp(tmp, 'mod3', DEC_AZURE)
+    con_ph = ficha(tmp, '{{AZURE_ORG}}', '{{AZURE_PROYECTO}}', '{{AZURE_TEAM}}')
+    os.environ['AZDO_PAT'] = TOKEN
+    try:
+        s = Srv(mod, tablero=tba, ficha=con_ph)
+        try:
+            st, d = s.pedir('GET', '/api/sprints')
+            st2, d2 = s.pedir('POST', '/api/mover', {'id': 10, 'estado': 'Active'})
+            caso('azure con placeholders: SIN DATOS, sin un solo pedido', d.get('sin_datos') and st2 in (403, 409) and not llamadas, (d, d2, llamadas))
+        finally:
+            s.bajar()
+        s = Srv(mod, tablero=tba)
+        try:
+            st, d = s.pedir('GET', '/api/sprints')
+            caso('azure con la ficha del template (placeholders): SIN DATOS, sin pedidos', d.get('sin_datos') and not llamadas, d)
+        finally:
+            s.bajar()
+        buena = ficha(tmp, 'org-prueba', 'proyecto-prueba', 'equipo-prueba')
+        del os.environ['AZDO_PAT']
+        s = Srv(mod, tablero=tba, ficha=buena)
+        try:
+            st, d = s.pedir('GET', '/api/sprints')
+            caso('azure sin AZDO_PAT: SIN DATOS, sin pedidos', d.get('sin_datos') and 'AZDO_PAT' in d.get('motivo', '') and not llamadas, d)
+        finally:
+            s.bajar()
+        os.environ['AZDO_PAT'] = TOKEN
+        s = Srv(mod, tablero=tba, ficha=buena)
+        try:
+            st, d = s.pedir('GET', '/api/sprints')
+            caso('azure: lista los sprints', st == 200 and d.get('sprints', [{}])[0].get('nombre') == 'Sprint 1', d)
+            st, d = s.pedir('GET', '/api/tablero?sprint=11111111-2222-3333-4444-555555555555')
+            cong = {t['id']: t.get('congelada') for t in d.get('tarjetas', [])}
+            caso('azure: arma el tablero del sprint; la Active en sprint, congelada', cong == {10: False, 11: True}, d)
+            antes = len(llamadas)
+            st, d = s.pedir('POST', '/api/mover', {'id': 11, 'estado': 'Resolved', 'confirmado': True})
+            caso('azure congelada: mover -> 409 y ningun PATCH', st == 409 and not any(m == 'PATCH' for m, _, _ in llamadas[antes:]), d)
+            st, d = s.pedir('POST', '/api/mover', {'id': 10, 'estado': 'Closed'})
+            caso('azure terminal sin confirmado: 409', st == 409, d)
+            st, d = s.pedir('POST', '/api/mover', {'id': 10, 'estado': 'Active'})
+            patch = [x for x in llamadas if x[0] == 'PATCH']
+            caso('azure: mover la New hace un PATCH de System.State', st == 200 and patch and b'System.State' in patch[-1][2], (d, patch))
+            st, d = s.pedir('GET', '/api/tablero?sprint=no-es-un-sprint')
+            caso('azure: sprint invalido, 400', st == 400, d)
+            caso('azure: todo pedido va al destino de la ficha',
+                 llamadas and all(u.startswith('https://dev.azure.com/org-prueba/proyecto-prueba/') for _, u, _ in llamadas), llamadas)
+        finally:
+            s.bajar()
+        tbs = modulo_tmp(tmp, 'mod3s', DEC_AZURE.replace('modo equipo', 'modo solo'))
+        s = Srv(mod, tablero=tbs, ficha=buena)
+        try:
+            st, d = s.pedir('GET', '/api/tablero?sprint=11111111-2222-3333-4444-555555555555')
+            cong = {t['id']: t.get('congelada') for t in d.get('tarjetas', [])}
+            caso('azure en modo solo: no congela (la regla es del modo equipo)', cong == {10: False, 11: False}, d)
+            st, d = s.pedir('POST', '/api/adjuntar', {'id': 10, 'nombre': 'a.png', 'datos': base64.b64encode(b'\x89PNG\r\n\x1a\n').decode()})
+            caso('azure: adjuntar todavia no (403, SIN DATOS)', st == 403 and 'SIN DATOS' in d.get('error', ''), d)
+            mod._abrir_url = lambda req, timeout=None: (_ for _ in ()).throw(RuntimeError('fallo con ' + TOKEN))
+            st, d = s.pedir('GET', '/api/sprints')
+            caso('azure: un error que trae el token no lo devuelve', TOKEN not in json.dumps(d), d)
+        finally:
+            s.bajar()
+    finally:
+        os.environ.pop('AZDO_PAT', None)
+
+    tbg = modulo_tmp(tmp, 'mod4', DEC_GITLAB)
+    s = Srv(mod, tablero=tbg)
+    try:
+        st, d = s.pedir('GET', '/api/tablero')
+        st2, d2 = s.pedir('POST', '/api/crear', {'titulo': 'x', 'tipo': 'Tarea'})
+        caso('gitlab: SIN DATOS, todavia no soportado; no escribe', d.get('sin_datos') and 'soportado' in d.get('motivo', '') and st2 == 403, (d, d2))
+    finally:
+        s.bajar()
+
+    caso('el token no aparece en ninguna respuesta', RESPUESTAS and not any(TOKEN in r for r in RESPUESTAS))
+
+    # --- apagado por latidos
+    s = Srv(mod, tablero=tb, sin_apagado=False, tope_latido=1.0, tope_arranque=60.0)
+    vigia = threading.Thread(target=s.app.vigilar, args=(s.httpd,), daemon=True)
+    vigia.start()
+    for _ in range(8):
+        s.pedir('POST', '/api/latido', {'pestana': 'a'})
+        time.sleep(0.25)
+    caso('con latidos: sigue vivo', vigia.is_alive())
+    vigia.join(6)
+    caso('sin latidos: se apaga solo', not vigia.is_alive())
+    s.httpd.server_close()
+    st_l = Srv(mod, tablero=tb)
+    try:
+        st, d = st_l.pedir('POST', '/api/latido', {'pestana': 'a'}, origen='http://malo.example')
+        caso('latido de otro origen: 403', st == 403, d)
+    finally:
+        st_l.bajar()
+
+    # --- render del markdown (bin/tablero-visual/md.js) con un DOM minimo en node: sin script, sin on*, sin externos
+    probar_render(tmp)
+
+    # --- higiene de los archivos nuevos
+    fuente = open(SCRIPT, encoding='utf-8').read()
+    caso('el servidor no escribe archivos por su cuenta (todo por tablero-local)',
+         not re.search(r"open\([^)]*['\"][wa]b?['\"]", fuente) and 'tablero-local.py' in fuente)
+    caso('el servidor no escucha en 0.0.0.0', '0.0.0.0' not in fuente)
+    textos = fuente + ''.join(open(os.path.join(PAGINA, f), encoding='utf-8').read() for f in os.listdir(PAGINA))
+    caso('sin dependencias ni CDN', not re.search(r"https?://(?!127\.0\.0\.1|localhost|dev\.azure\.com/%s|' \+ x|www\.w3\.org/2000/svg\")", textos), re.findall(r'https?://[^\s\'"]+', textos)[:5])
+    caso('ninguna URL de Azure con un valor escrito a mano', not re.search(r'dev\.azure\.com/[A-Za-z0-9]', textos))
+
+    ok = all(CASOS)
+    print('OK' if ok else 'FALLA')
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

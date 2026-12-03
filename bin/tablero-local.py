@@ -7,9 +7,16 @@
     python bin/tablero-local.py tomar 12 --quien yo            (asigna y pasa a Active; frena si ya es de otro y no esta en New)
     python bin/tablero-local.py estado 12 Active|Resolved|Closed|Removed [--confirmado]   (Closed/Removed exigen --confirmado; Resolved tambien, salvo una Tarea con DEC-005 firmada)
     python bin/tablero-local.py comentar 12 --texto "..." [--autor yo]
-    python bin/tablero-local.py vincular 12 15 [--relacion Related|Parent]
+    python bin/tablero-local.py vincular 12 15 [--relacion Related|Parent]   (Parent frena si es la misma tarjeta o un ciclo)
     python bin/tablero-local.py buscar "texto" [--etiqueta x] [--abiertos] [--json]       (deduplicacion por objetivo)
-    python bin/tablero-local.py editar 12 --campo titulo|etiqueta|iteracion|asignado --valor "..."
+    python bin/tablero-local.py editar 12 --campo titulo|etiqueta|iteracion|asignado|puntos --valor "..." [--confirmado]   (puntos: 1,2,3,5,8,13,20;
+        vaciar un campo con valor exige --confirmado)
+    python bin/tablero-local.py cuerpo 12 --desde archivo.md|- [--confirmado]   (la descripcion; pisar texto ya escrito
+        exige --confirmado; "## Comentarios" no se pisa nunca)
+    python bin/tablero-local.py adjuntar 12 --desde captura.png|- [--nombre "x.png"]   (png, jpg, gif, webp o pdf,
+        por sus primeros bytes; hasta 5 MB; a backlog/adjuntos/12/, nombre saneado, sin pisar; borrar, no)
+    crear ... --plantilla : el cuerpo nace con la plantilla del tipo de tablero/plantillas/ (sin las lineas de ayuda)
+    (un valor que empieza con "-" va pegado: --titulo=-algo)
     (un salto de linea en un campo del encabezado, en --quien o en --autor: FRENA sin escribir nada)
 
 Tres estados, nunca dos:  0 = hecho   1 = FRENA (una barrera; se dice cual)   2 = SIN DATOS (no hay tablero o no existe el item)
@@ -38,6 +45,34 @@ OK, FRENA, SIN_DATOS = 0, 1, 2
 TIPOS = ('Epica', 'Feature', 'Historia', 'Tarea', 'Bug', 'Habilitador')
 ESTADOS = ('New', 'Active', 'Resolved', 'Closed', 'Removed')
 TERMINALES = ('Closed', 'Removed')
+PUNTOS = ('1', '2', '3', '5', '8', '13', '20')   # la escala Fibonacci de estimar-story-points
+PLANTILLAS = {'Epica': 'epica.md', 'Feature': 'caracteristica.md', 'Historia': 'historia-de-usuario.md', 'Tarea': 'tarea.md',
+              'Bug': 'bug.md', 'Habilitador': 'habilitador-tecnico.md'}
+COMENTARIOS = '## Comentarios'
+TOPE_ADJUNTO = 5 * 1024 * 1024
+
+
+def tipo_adjunto(datos):
+    """La extension segun los primeros bytes (no segun el nombre), o None si no es png, jpg, gif, webp ni pdf."""
+    if datos.startswith(b'\x89PNG\r\n\x1a\n'):
+        return 'png'
+    if datos.startswith(b'\xff\xd8\xff'):
+        return 'jpg'
+    if datos[:6] in (b'GIF87a', b'GIF89a'):
+        return 'gif'
+    if datos[:4] == b'RIFF' and datos[8:12] == b'WEBP':
+        return 'webp'
+    if datos.startswith(b'%PDF-'):
+        return 'pdf'
+    return None
+
+
+def nombre_adjunto(nombre, ext):
+    """Sin rutas ni '..', solo [A-Za-z0-9._-], hasta 80, con la extension del tipo real."""
+    base = re.split(r'[\\/]', nombre or '')[-1]
+    base = os.path.splitext(base)[0]
+    base = re.sub(r'[^A-Za-z0-9._-]+', '-', slug(base) if base else '').strip('.-_')[:80]
+    return '%s.%s' % (base or 'adjunto', ext)
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
@@ -107,6 +142,43 @@ def tablero_sin_asignar(dir_tablero):
     return any(_dec006_bloquea(p) for p in glob.glob(os.path.join(RAIZ, 'cerebro-digital', '*', 'arquitectura', 'decisiones.md')))
 
 
+def plantilla(tipo):
+    """El bloque rellenable de la plantilla del tipo (tablero/plantillas/): desde '## PLANTILLA' o '## Título sugerido'
+    hasta el mapa de campos o el ejemplo, sin frontmatter, sin lineas de ayuda ('>') ni comentarios HTML. '' si no esta."""
+    try:
+        t = leer(os.path.join(RAIZ, 'tablero', 'plantillas', PLANTILLAS[tipo]))
+    except (OSError, KeyError):
+        return ''
+    m = re.search(r'^## (PLANTILLA[^\n]*|Título sugerido)\n', t, re.M)
+    if not m:
+        return ''
+    t = t[m.end() if m.group(1).startswith('PLANTILLA') else m.start():]
+    fin = re.search(r'^## (A qué campo|Ejemplo|Campos de Azure)', t, re.M)
+    t = t[:fin.start()] if fin else t
+    t = re.sub(r'<!--.*?-->', '', t, flags=re.S)
+    t = '\n'.join(l for l in t.split('\n') if not l.lstrip().startswith('>'))
+    return re.sub(r'\n{3,}', '\n\n', t).strip() + '\n'
+
+
+def partir(cuerpo):
+    """(descripcion, comentarios): los comentarios van desde la ultima '## Comentarios'."""
+    if cuerpo.startswith(COMENTARIOS):
+        return '', cuerpo
+    i = cuerpo.rfind('\n' + COMENTARIOS)
+    if i < 0:
+        return cuerpo, ''
+    return cuerpo[:i + 1], cuerpo[i + 1:]
+
+
+def descripcion_vacia(desc, d):
+    """True si la descripcion no tiene texto propio: vacia, la de crear sin cuerpo, o la plantilla del tipo tal cual."""
+    lineas = desc.strip().split('\n')
+    if lineas and re.match(r'^# #\d+ ', lineas[0]):
+        lineas = lineas[1:]
+    resto = '\n'.join(lineas).strip()
+    return resto in ('', '<descripcion>', plantilla(d.get('tipo', '')).strip())
+
+
 def leer(p):
     with open(p, 'r', encoding='utf-8-sig', errors='replace') as h:
         return h.read()
@@ -130,10 +202,12 @@ def parsear(texto):
 
 
 def serializar(datos, cuerpo):
-    orden = ('id', 'tipo', 'estado', 'titulo', 'padre', 'etiqueta', 'asignado', 'iteracion', 'creado', 'actualizado', 'relaciones')
+    orden = ('id', 'tipo', 'estado', 'titulo', 'padre', 'etiqueta', 'asignado', 'iteracion', 'puntos', 'creado', 'actualizado', 'relaciones')
     lineas = ['---']
     for k in orden:
         v = datos.get(k, '')
+        if k == 'puntos' and not v:
+            continue
         if isinstance(v, list):
             lineas.append('%s: [%s]' % (k, ', '.join(str(x) for x in v)))
         elif k == 'titulo':
@@ -154,9 +228,30 @@ def items(dir_):
 
 
 def guardar(p, datos, cuerpo):
-    datos['actualizado'] = hoy()
-    with open(p, 'w', encoding='utf-8', newline='\n') as h:
-        h.write(serializar(datos, cuerpo))
+    """Arma el texto ANTES de tocar el disco y escribe a un temporal en la misma carpeta + os.replace (atomico): un
+    error al codificar o al escribir deja la tarjeta como estaba, nunca vacia."""
+    datos = dict(datos, actualizado=hoy())
+    texto = serializar(datos, cuerpo).encode('utf-8')
+    tmp = '%s.tmp-%d' % (p, os.getpid())
+    try:
+        with open(tmp, 'wb') as h:
+            h.write(texto)
+        os.replace(tmp, p)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def desciende_de(todos, i, ancestro):
+    """True si i es ancestro o desciende de ancestro, recorriendo padres (con tope, por si ya hay un ciclo)."""
+    vistos = set()
+    while i and i not in vistos:
+        if i == ancestro:
+            return True
+        vistos.add(i)
+        padre = str(todos[i][1].get('padre', '')) if i in todos else ''
+        i = int(padre) if padre.isdigit() else 0
+    return False
 
 
 def salida(a, d, texto):
@@ -173,6 +268,7 @@ def main():
     c = sub.add_parser('crear'); c.add_argument('--tipo', choices=TIPOS, required=True); c.add_argument('--titulo', required=True)
     c.add_argument('--padre', type=int, default=0); c.add_argument('--etiqueta', default=''); c.add_argument('--cuerpo', default='')
     c.add_argument('--asignado', default=''); c.add_argument('--iteracion', default=''); c.add_argument('--json', action='store_true')
+    c.add_argument('--plantilla', action='store_true')
     l = sub.add_parser('listar'); l.add_argument('--tipo', default=''); l.add_argument('--estado', default=''); l.add_argument('--asignado', default=''); l.add_argument('--json', action='store_true')
     v = sub.add_parser('ver'); v.add_argument('id', type=int); v.add_argument('--json', action='store_true')
     t = sub.add_parser('tomar'); t.add_argument('id', type=int); t.add_argument('--quien', required=True); t.add_argument('--json', action='store_true')
@@ -180,7 +276,9 @@ def main():
     co = sub.add_parser('comentar'); co.add_argument('id', type=int); co.add_argument('--texto', required=True); co.add_argument('--autor', default='ia'); co.add_argument('--json', action='store_true')
     vi = sub.add_parser('vincular'); vi.add_argument('id', type=int); vi.add_argument('otro', type=int); vi.add_argument('--relacion', choices=('Related', 'Parent'), default='Related'); vi.add_argument('--json', action='store_true')
     b = sub.add_parser('buscar'); b.add_argument('texto'); b.add_argument('--etiqueta', default=''); b.add_argument('--abiertos', action='store_true'); b.add_argument('--json', action='store_true')
-    ed = sub.add_parser('editar'); ed.add_argument('id', type=int); ed.add_argument('--campo', choices=('titulo', 'etiqueta', 'iteracion', 'asignado'), required=True); ed.add_argument('--valor', required=True); ed.add_argument('--json', action='store_true')
+    ed = sub.add_parser('editar'); ed.add_argument('id', type=int); ed.add_argument('--campo', choices=('titulo', 'etiqueta', 'iteracion', 'asignado', 'puntos'), required=True); ed.add_argument('--valor', required=True); ed.add_argument('--confirmado', action='store_true'); ed.add_argument('--json', action='store_true')
+    aj = sub.add_parser('adjuntar'); aj.add_argument('id', type=int); aj.add_argument('--desde', required=True); aj.add_argument('--nombre', default=''); aj.add_argument('--json', action='store_true')
+    cu = sub.add_parser('cuerpo'); cu.add_argument('id', type=int); cu.add_argument('--desde', required=True); cu.add_argument('--confirmado', action='store_true'); cu.add_argument('--json', action='store_true')
     a = ap.parse_args()
 
     # M-074: el encabezado es clave: valor por linea; un salto en un campo inyectaria una clave (p. ej. estado).
@@ -195,7 +293,7 @@ def main():
     if dir_ is None:
         print('SIN DATOS -- no puedo ubicar el tablero: pasa --tablero <carpeta> (hay cero o varios modulos en cerebro-digital/).')
         return SIN_DATOS
-    if a.accion in ('crear', 'tomar', 'estado', 'comentar', 'vincular', 'editar') and tablero_sin_asignar(dir_):
+    if a.accion in ('crear', 'tomar', 'estado', 'comentar', 'vincular', 'editar', 'cuerpo', 'adjuntar') and tablero_sin_asignar(dir_):
         print('FRENA -- DEC-006 dice que el tablero esta sin asignar: no se escribe en ningun tablero, tampoco en el local. '
               'Se asigna con  python -I bin/asignar-tablero.py --tablero local  (vista previa; escribe con --confirmado). '
               'No se escribio nada.')
@@ -212,6 +310,8 @@ def main():
             return FRENA
         nid = (max(todos) + 1) if todos else 1
         cuerpo = leer(a.cuerpo) if a.cuerpo else ''
+        if not cuerpo.strip() and a.plantilla and plantilla(a.tipo):
+            cuerpo = '# #%d %s\n\n%s' % (nid, a.titulo, plantilla(a.tipo))
         if not cuerpo.strip():
             cuerpo = '# #%d %s\n\n<descripcion>\n' % (nid, a.titulo)
         if '## Comentarios' not in cuerpo:
@@ -294,6 +394,10 @@ def main():
             print('SIN DATOS -- no existe el item #%d.' % a.otro)
             return SIN_DATOS
         if a.relacion == 'Parent':
+            if desciende_de(todos, a.otro, a.id):
+                print('FRENA -- #%d no puede ser padre de #%d: %s. No se escribio nada.' % (
+                    a.otro, a.id, 'es la misma tarjeta' if a.otro == a.id else 'desciende de ella (seria un ciclo)'))
+                return FRENA
             d['padre'] = a.otro
         else:
             rel = d.get('relaciones') or []
@@ -309,7 +413,79 @@ def main():
         guardar(p, d, cuerpo)
         salida(a, {'id': a.id, 'otro': a.otro, 'relacion': a.relacion}, '#%d %s #%d' % (a.id, a.relacion, a.otro))
         return OK
+    if a.accion == 'adjuntar':
+        if a.desde == '-':
+            datos_ = sys.stdin.buffer.read(TOPE_ADJUNTO + 1)
+        else:
+            with open(a.desde, 'rb') as h:
+                datos_ = h.read(TOPE_ADJUNTO + 1)
+        if len(datos_) > TOPE_ADJUNTO:
+            print('FRENA -- el adjunto pasa de 5 MB. No se escribio nada.')
+            return FRENA
+        ext = tipo_adjunto(datos_)
+        if not ext:
+            print('FRENA -- tipo no admitido: solo png, jpg, gif, webp o pdf (se mira el contenido, no la extension). '
+                  'No se escribio nada.')
+            return FRENA
+        carpeta = os.path.join(dir_, 'adjuntos', str(a.id))
+        os.makedirs(carpeta, exist_ok=True)
+        nombre = nombre_adjunto(a.nombre or (os.path.basename(a.desde) if a.desde != '-' else ''), ext)
+        # El nombre se reserva de forma atomica (O_EXCL): dos subidas simultaneas con el mismo nombre nunca se pisan;
+        # la que pierde pasa al siguiente -N. Si la escritura falla, se borra lo reservado (nunca queda a medias).
+        base, n = nombre[:-len(ext) - 1], 1
+        while True:
+            destino = os.path.join(carpeta, nombre)
+            try:
+                fd = os.open(destino, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0), 0o644)
+                break
+            except FileExistsError:
+                n += 1
+                nombre = '%s-%d.%s' % (base, n, ext)
+                if n > 10000:
+                    print('FRENA -- demasiados adjuntos con ese nombre. No se escribio nada.')
+                    return FRENA
+        try:
+            with os.fdopen(fd, 'wb') as h:
+                h.write(datos_)
+        except BaseException:
+            os.remove(destino)
+            raise
+        ruta = 'adjuntos/%d/%s' % (a.id, nombre)
+        md = ('![%s](%s)' if ext != 'pdf' else '[%s](%s)') % (nombre, ruta)
+        salida(a, {'id': a.id, 'ruta': ruta, 'markdown': md}, '#%d: adjunto %s' % (a.id, ruta))
+        return OK
+    if a.accion == 'cuerpo':
+        # UTF-8 siempre: con -I en Windows, sys.stdin se lee como cp1252 y rompe los acentos (2da auditoria, H1)
+        try:
+            if a.desde == '-':
+                nuevo = sys.stdin.buffer.read().decode('utf-8-sig')
+            else:
+                with open(a.desde, 'rb') as h:
+                    nuevo = h.read().decode('utf-8-sig')
+        except UnicodeDecodeError:
+            print('FRENA -- la descripcion nueva no es UTF-8. No se escribio nada.')
+            return FRENA
+        nuevo = nuevo.replace('\r\n', '\n').replace('\r', '\n')
+        if re.search(r'^' + COMENTARIOS, nuevo, re.M):
+            print('FRENA -- el cuerpo nuevo trae "%s": los comentarios no se editan por aca. No se escribio nada.' % COMENTARIOS)
+            return FRENA
+        desc, coms = partir(cuerpo)
+        if desc.strip() != nuevo.strip() and not descripcion_vacia(desc, d) and not a.confirmado:
+            print('FRENA -- #%d ya tiene descripcion escrita: pisarla es edicion destructiva y exige --confirmado (el "si" '
+                  'despues de ver el ANTES y el DESPUES). No se escribio nada. ANTES:\n%s' % (a.id, desc.strip()[:2000]))
+            return FRENA
+        cuerpo = nuevo.rstrip('\n') + '\n\n' + (coms or COMENTARIOS + '\n')
+        guardar(p, d, cuerpo)
+        salida(a, {'id': a.id, 'cuerpo': 'actualizado'}, '#%d: descripcion actualizada' % a.id)
+        return OK
     if a.accion == 'editar':
+        if not a.valor.strip() and str(d.get(a.campo, '') or '').strip() and not a.confirmado:
+            print('FRENA -- vaciar %s de #%d (hoy "%s") es edicion destructiva: exige --confirmado. No se escribio nada.'
+                  % (a.campo, a.id, d.get(a.campo)))
+            return FRENA
+        if a.campo == 'puntos' and a.valor.strip() and a.valor not in PUNTOS:
+            print('FRENA -- puntos fuera de la escala (%s). No se escribio nada.' % ', '.join(PUNTOS))
+            return FRENA
         anterior = d.get(a.campo, '')
         d[a.campo] = a.valor
         guardar(p, d, cuerpo)

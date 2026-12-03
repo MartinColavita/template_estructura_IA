@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tablero visual</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="barra">
+    <h1>Tablero</h1>
+    <span id="modo" class="chip"></span>
+    <select id="sprint" hidden aria-label="Sprint"></select>
+    <span id="fechas" class="fechas"></span>
+    <div id="personas" class="personas" aria-label="Filtrar por persona"></div>
+    <nav class="vistas">
+      <button id="ver-tablero" class="activo" type="button">Tablero</button>
+      <button id="ver-arbol" type="button">Árbol</button>
+    </nav>
+    <input id="filtro" type="search" placeholder="Filtrar por texto o #id" aria-label="Filtrar">
+    <select id="filtro-tipo" aria-label="Tipo"><option value="">Todos los tipos</option></select>
+    <span id="actualizado" class="actualizado"></span>
+    <button id="recargar" type="button">Recargar</button>
+  </header>
+  <div id="aviso" class="aviso" hidden></div>
+  <form id="nueva" hidden>
+    <strong>Nueva tarjeta</strong>
+    <input id="nueva-titulo" maxlength="200" placeholder="Título" required>
+    <select id="nueva-tipo">
+      <option>Epica</option><option>Feature</option><option selected>Historia</option>
+      <option>Tarea</option><option>Bug</option><option>Habilitador</option>
+    </select>
+    <input id="nueva-padre" type="number" min="1" placeholder="Padre #">
+    <button type="submit">Crear</button>
+  </form>
+  <main>
+    <section id="tablero" class="tablero"></section>
+    <section id="arbol" class="arbol" hidden></section>
+    <p id="vacio" class="vacio" hidden></p>
+  </main>
+
+  <dialog id="panel" class="panel">
+    <div class="panel-cab">
+      <span id="p-cab" class="p-cab"></span>
+      <a id="p-pestana" href="/" target="_blank" rel="noopener noreferrer">Abrir en pestaña nueva</a>
+      <button type="button" id="p-cerrar">Cerrar</button>
+    </div>
+    <div id="panel-aviso" class="aviso" hidden></div>
+    <div class="panel-cuerpo">
+      <section class="izq">
+        <input id="p-titulo" class="p-titulo" maxlength="200" aria-label="Título">
+        <div class="seccion-cab"><h3>Descripción</h3><button type="button" id="p-editar">Editar</button></div>
+        <div id="p-desc-vista" class="md" title="Doble clic para editar"></div>
+        <div id="p-desc-edicion" hidden>
+          <textarea id="p-descripcion" rows="16" aria-label="Descripción en markdown"></textarea>
+          <p id="p-pendientes" class="pendientes" hidden></p>
+          <div class="acciones"><button type="button" id="p-desc-guardar" class="primario">Guardar</button>
+            <button type="button" id="p-desc-cancelar">Cancelar</button></div>
+        </div>
+        <div class="seccion-cab"><h3>Adjuntos</h3><button type="button" id="p-adjuntar">Adjuntar</button>
+          <input id="p-archivo" type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" hidden></div>
+        <p class="phi">No subas datos reales de personas (PHI): capturas con nombres, documentos o teléfonos, tapalos antes.
+          Los adjuntos no se versionan (pueden traer datos de personas); si el equipo decide versionarlos, se saca esa
+          línea del .gitignore. Imágenes (png, jpg, gif, webp) o pdf, hasta 5 MB. También podés pegar una imagen en el editor.</p>
+        <ul id="p-adjuntos" class="adjuntos"></ul>
+        <h3>Actividad</h3>
+        <ul id="p-comentarios" class="comentarios"></ul>
+        <div class="acciones"><input id="p-comentario" maxlength="2000" placeholder="Agregar un comentario">
+          <button type="button" id="p-comentar">Comentar</button></div>
+      </section>
+      <aside class="der">
+        <label>Estado <select id="p-estado"></select></label>
+        <label>Asignado <input id="p-asignado" maxlength="200"></label>
+        <label>Etiquetas <input id="p-etiqueta" maxlength="200"></label>
+        <label>Sprint / iteración <input id="p-iteracion" maxlength="200"></label>
+        <label>Puntos <select id="p-puntos"></select></label>
+        <label>Padre # <input id="p-padre" type="number" min="1"></label>
+        <button type="button" id="p-guardar" class="primario">Guardar campos</button>
+        <div class="campo"><strong>Tipo</strong> <span id="p-tipo"></span></div>
+        <div class="campo"><strong>Hijos</strong><div id="p-hijos"></div></div>
+        <div class="campo"><strong>Relaciones</strong><div id="p-relaciones"></div>
+          <div class="acciones"><input id="p-relacionar" type="number" min="1" placeholder="#">
+            <button type="button" id="p-vincular">Relacionar</button></div></div>
+        <div class="campo fechas-tarjeta" id="p-fechas"></div>
+      </aside>
+    </div>
+  </dialog>
+
+  <dialog id="antes-despues" class="panel chico">
+    <form method="dialog">
+      <p id="ad-texto"></p>
+      <div class="grilla2"><div><strong>ANTES</strong><pre id="ad-antes"></pre></div><div><strong>DESPUÉS</strong><pre id="ad-despues"></pre></div></div>
+      <menu><button value="no">Cancelar</button><button value="si" class="peligro">Sí, pisar</button></menu>
+    </form>
+  </dialog>
+  <dialog id="dialogo" class="chico">
+    <form method="dialog">
+      <p id="dialogo-texto"></p>
+      <menu><button value="no">Cancelar</button><button value="si" class="peligro" id="dialogo-si">Sí</button></menu>
+    </form>
+  </dialog>
+  <script src="/md.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
