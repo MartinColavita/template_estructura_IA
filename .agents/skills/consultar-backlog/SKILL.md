@@ -51,6 +51,9 @@ herramienta de escritura del MCP.
 `get_work_item_comments`. Nunca `create_*` / `update_*` / `manage_*`.
 Para ver el tablero en pantalla: `python -I bin/tablero-visual.py --abrir` (herramienta de la persona: la IA no
 llama a su `/api`; escribe en el tablero por las skills de `tickets`, con sus GATEs).
+Tablero local con columnas propias (`backlog/tablero.json`, M-100): el estado se lee con su **grupo** (`listar --json`
+da `grupo` y `equivalente`); «abierta» es inicial o en curso, «cerrada» es terminal, sin importar el nombre
+(«Bloqueado», «Cancelado»…). Al comparar con Azure se usa el `equivalente`, nunca el nombre propio.
 
 ## Flujo
 

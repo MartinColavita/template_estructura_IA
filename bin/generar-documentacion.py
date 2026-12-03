@@ -30,6 +30,19 @@ import re
 import subprocess
 import sys
 
+_TL = []
+
+
+def _tablero_local():
+    """bin/tablero-local.py como modulo (los grupos de estado del tablero local, M-100)."""
+    if not _TL:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('tablero_local_doc', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tablero-local.py'))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        _TL.append(m)
+    return _TL[0]
+
 OK, _, SIN_DATOS = 0, 1, 2
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -171,9 +184,11 @@ def cargar(raiz, mod):
         _, cuerpo = frontmatter(leer(lg))
         for m in re.finditer(r'^## (\d{4}-\d{2}-\d{2})\s*\(?(.*?)\)?\s*\n(.*?)(?=^## \d{4}|\Z)', cuerpo, re.S | re.M):
             datos['log'].append((m.group(1), m.group(2).strip(), re.sub(r'\s+', ' ', m.group(3)).strip()[:400]))
+    conf = _tablero_local().cargar_config(os.path.join(mod, 'backlog'))[0]   # M-100: el grupo de cada estado
     for p in sorted(glob.glob(os.path.join(mod, 'backlog', '[0-9]*.md'))):
         fm, _ = frontmatter(leer(p))
-        datos['backlog'].append({'id': fm.get('id', ''), 'tipo': fm.get('tipo', ''), 'estado': fm.get('estado', ''), 'titulo': fm.get('titulo', ''), 'actualizado': fm.get('actualizado', '')})
+        datos['backlog'].append({'id': fm.get('id', ''), 'tipo': fm.get('tipo', ''), 'estado': fm.get('estado', ''),
+                                 'grupo': _tablero_local().grupo_de(conf, fm.get('estado', '')), 'titulo': fm.get('titulo', ''), 'actualizado': fm.get('actualizado', '')})
     datos['diagramas'] = sorted(os.path.relpath(p, raiz).replace(os.sep, '/') for p in glob.glob(os.path.join(raiz, 'borrador', 'diagramas', '*.html')))
     return datos
 
@@ -445,7 +460,7 @@ def documento(tipo, datos, rad, raiz, salida, titulo):
         for fecha, t, d in datos['log']:
             H.append('<li><time>%s</time><b>%s</b>%s</li>' % (fecha, html.escape(t), html.escape(d)))
         H.append('</ul>')
-        cerrados = [b for b in datos['backlog'] if b['estado'] in ('Resolved', 'Closed')]
+        cerrados = [b for b in datos['backlog'] if b.get('grupo') == 'terminal']   # M-100: por grupo, no por nombre
         if datos['backlog']:
             H.append('<h3>Tablero local: %d ítems, %d cerrados</h3><table><tr><th>#</th><th>Tipo</th><th>Estado</th><th>Título</th><th>Actualizado</th></tr>' % (len(datos['backlog']), len(cerrados)) + ''.join('<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>' % tuple(html.escape(str(b[k])) for k in ('id', 'tipo', 'estado', 'titulo', 'actualizado')) for b in datos['backlog']) + '</table>')
         H.append('</section>')

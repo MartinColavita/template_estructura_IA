@@ -9,9 +9,10 @@
 <body>
   <header class="barra">
     <div class="marca">
-      <span class="logo" aria-hidden="true">T</span>
+      <span id="logo-letra" class="logo" aria-hidden="true">T</span>
+      <img id="logo-img" class="logo logo-img" alt="" hidden>
       <div>
-        <h1>Tablero</h1>
+        <h1 id="nombre-tablero">Tablero</h1>
         <p class="subtitulo"><span id="modo"></span> <span id="fechas"></span></p>
       </div>
     </div>
@@ -20,6 +21,7 @@
       <button id="crear" class="boton primario" type="button" hidden>+ Crear</button>
       <button id="compartir" class="boton" type="button" title="Bajar una foto de sólo lectura del tablero">Compartir</button>
       <button id="recargar" class="boton" type="button">Recargar</button>
+      <button id="configuracion" class="boton" type="button" hidden title="Nombre, logo y columnas del tablero">⚙ Configuración</button>
       <button id="tema" class="boton icono-boton" type="button" aria-label="Cambiar a tema oscuro" title="Cambiar tema"></button>
     </div>
   </header>
@@ -112,6 +114,55 @@
       <p id="ad-texto"></p>
       <div class="grilla2"><div><strong>ANTES</strong><pre id="ad-antes"></pre></div><div><strong>DESPUÉS</strong><pre id="ad-despues"></pre></div></div>
       <menu><button value="no" class="boton">Cancelar</button><button value="si" class="boton peligro">Sí, pisar</button></menu>
+    </form>
+  </dialog>
+  <dialog id="config-dialogo" class="panel config">
+    <div class="panel-cab"><h2 class="dialogo-titulo">Configuración del tablero</h2>
+      <button type="button" id="config-cerrar" class="icono-boton boton" title="Cerrar" aria-label="Cerrar">✕</button></div>
+    <div id="config-aviso" class="aviso" hidden></div>
+    <div class="config-cuerpo">
+      <section>
+        <h3>Nombre</h3>
+        <div class="acciones"><input id="config-nombre" maxlength="60" aria-label="Nombre del tablero" placeholder="Tablero">
+          <button type="button" id="config-nombre-guardar" class="boton primario">Guardar</button></div>
+        <h3>Logo</h3>
+        <div class="acciones logo-fila"><img id="config-logo" class="logo logo-img" alt="Logo actual" hidden>
+          <span id="config-sin-logo" class="nada">Sin logo</span>
+          <button type="button" id="config-logo-subir" class="boton">Subir imagen</button>
+          <button type="button" id="config-logo-quitar" class="boton">Quitar</button>
+          <input id="config-logo-archivo" type="file" accept="image/png,image/jpeg,image/webp" hidden></div>
+        <p class="nota">PNG, JPEG o WebP, hasta 1 MB (se mira el contenido, no la extensión). Es la imagen del proyecto:
+          no subas fotos de personas. Se guarda en el backlog y se versiona.</p>
+      </section>
+      <section>
+        <h3>Columnas</h3>
+        <p id="config-columnas-nota" class="nota"></p>
+        <ol id="config-columnas" class="config-columnas"></ol>
+        <form id="config-agregar" class="acciones agregar-columna">
+          <input id="config-col-nombre" maxlength="40" placeholder="Columna nueva" aria-label="Nombre de la columna nueva" required>
+          <select id="config-col-grupo" aria-label="Grupo"></select>
+          <label class="check"><input id="config-col-motivo" type="checkbox"> pide motivo</label>
+          <button type="submit" class="boton primario">Agregar</button>
+        </form>
+        <p class="nota">El grupo decide las barreras: <strong>inicial</strong> (uno solo), <strong>en curso</strong>,
+          <strong>terminal</strong> (cerrar pide confirmación) y <strong>eliminado</strong> (no se muestra). Al pasar a Azure,
+          cada columna va como su grupo: New, Active, Closed o Removed.</p>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="motivo-dialogo" class="chico">
+    <form method="dialog">
+      <h2 class="dialogo-titulo" id="motivo-titulo">Motivo</h2>
+      <label class="campo-form">¿Por qué? (queda como comentario)
+        <textarea id="motivo-texto" rows="3" maxlength="2000" required></textarea></label>
+      <menu><button value="no" class="boton" formnovalidate>Cancelar</button><button value="si" class="boton primario" id="motivo-si">Mover</button></menu>
+    </form>
+  </dialog>
+  <dialog id="elegir-dialogo" class="chico">
+    <form method="dialog">
+      <p id="elegir-texto"></p>
+      <select id="elegir-opciones" aria-label="Opciones"></select>
+      <menu><button value="no" class="boton">Cancelar</button><button value="si" class="boton primario">Seguir</button></menu>
     </form>
   </dialog>
   <dialog id="dialogo" class="chico">

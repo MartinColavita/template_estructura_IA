@@ -2,7 +2,15 @@
 // servidor (bin/tablero-visual.py). Todo dato se pone con textContent o con nodos armados a mano (md.js), nunca como HTML.
 "use strict";
 
-const TERMINALES = ["Resolved", "Closed"];
+// M-100: las columnas y su grupo vienen del servidor (backlog/tablero.json); la pantalla mira el grupo, nunca el nombre.
+const grupoDe = (col) => (estado.datos && estado.datos.grupos && estado.datos.grupos[col]) || "";
+const pideMotivo = (col) => !!(estado.datos && (estado.datos.piden_motivo || []).includes(col));
+const nombreTablero = () => (estado.datos && estado.datos.nombre) || "Tablero";
+function marcarEstado(nodo, valor) {
+  nodo.dataset.estado = valor;
+  nodo.dataset.grupo = grupoDe(valor);
+  nodo.classList.toggle("con-motivo", pideMotivo(valor));
+}
 const PESTANA = Math.random().toString(36).slice(2) + Date.now().toString(36);
 const APAGADO = "El servidor se apagó: volvé a correr  python -I bin/tablero-visual.py --abrir";
 const PHI = "No subas datos reales de personas (PHI): capturas con nombres, documentos o teléfonos, tapalos antes. ¿Adjunto el archivo?";
@@ -173,7 +181,7 @@ function tarjeta(c, escribe) {
   const e = el("article", "tarjeta");
   e.dataset.id = c.id;
   e.tabIndex = 0;
-  e.draggable = !!escribe && !c.congelada;
+  e.draggable = !!escribe && !c.congelada && c.grupo !== "desconocido";   // M2c: «Sin columna» es de solo lectura
   e.append(el("p", "titulo", c.titulo));
   if (c.extracto) e.append(el("p", "extracto", c.extracto));
   const et = etiquetas(c.etiqueta);
@@ -226,15 +234,15 @@ function pintarTablero() {
   const lista = filtradas();
   for (const col of d.columnas || []) {
     const c = el("section", "columna");
-    c.dataset.estado = col;
+    marcarEstado(c, col);
     const cab = el("header");
-    const de = lista.filter((x) => x.estado === col);
+    const de = lista.filter((x) => (x.columna || x.estado) === col);   // la columna resuelta por el servidor
     cab.append(el("h2", "", col), el("span", "cuenta", String(de.length)));
     const cuerpo = el("div", "lista");
     for (const t of de) cuerpo.append(tarjeta(t, d.escribe));
     if (!de.length) cuerpo.append(el("p", "vacia", "Sin tarjetas"));
     c.append(cab, cuerpo);
-    if (d.escribe) {
+    if (d.escribe && grupoDe(col) !== "desconocido") {
       c.addEventListener("dragover", (ev) => { ev.preventDefault(); c.classList.add("sobre"); });
       c.addEventListener("dragleave", (ev) => { if (!c.contains(ev.relatedTarget)) c.classList.remove("sobre"); });
       c.addEventListener("drop", (ev) => {
@@ -242,7 +250,7 @@ function pintarTablero() {
         c.classList.remove("sobre");
         const id = Number(ev.dataTransfer.getData("text/plain"));
         const t = (d.tarjetas || []).find((x) => x.id === id);
-        if (t && t.estado !== col) mover(t, col).catch(() => avisar(APAGADO));
+        if (t && (t.columna || t.estado) !== col) mover(t, col).catch(() => avisar(APAGADO));
       });
     }
     cont.append(c);
@@ -268,7 +276,7 @@ function pintarArbol() {
       const item = el("span", local() ? "abrible" : "", t.tipo + " #" + t.id + " " + t.titulo);
       if (local()) item.addEventListener("click", () => abrir(t.id).catch(() => avisar(APAGADO)));
       const est = el("span", "estado", t.estado + (t.congelada ? " · congelada" : ""));
-      est.dataset.estado = t.estado;
+      marcarEstado(est, t.estado);
       fila.append(icono(t.tipo), item, est);
       li.append(fila);
       if (hijos.has(t.id)) li.append(rama(t.id));
@@ -299,8 +307,10 @@ function pintar() {
   if (!d) return;
   $("modo").textContent = d.compartido ? "Vista compartida · solo lectura"
     : ({ local: "Tablero local", azure: "Azure DevOps", sin_asignar: "Sin asignar · solo lectura", no_soportado: "No soportado" }[d.modo] || d.modo);
-  if (!$("panel").open) avisar(d.sin_datos ? "SIN DATOS: " + d.motivo : d.aviso);
+  if (!$("panel").open) avisar(d.sin_datos ? "SIN DATOS: " + d.motivo : [d.aviso, d.aviso_config].filter(Boolean).join("\n"));
   $("crear").hidden = !(d.escribe && d.modo === "local");
+  $("configuracion").hidden = !(d.escribe && (d.modo === "local" || d.modo === "azure"));
+  pintarMarca();
   const tipos = [...new Set((d.tarjetas || []).map((t) => t.tipo))].sort();
   const sel = $("filtro-tipo");
   const previo = sel.value;
@@ -365,11 +375,25 @@ const confirmarAntesDespues = (texto, antes, despues) => preguntar("antes-despue
   $("ad-despues").textContent = despues || "(vacío)";
 });
 
+const pedirMotivo = (t, col) => new Promise((res) => {
+  const d = $("motivo-dialogo");
+  $("motivo-titulo").textContent = "Pasar " + (typeof t.id === "number" ? "#" + t.id : t.id) + " a " + col;
+  $("motivo-texto").value = "";
+  d.returnValue = "";
+  d.addEventListener("close", () => res(d.returnValue === "si" ? $("motivo-texto").value.trim() : ""), { once: true });
+  d.showModal();
+});
+
 async function mover(t, col) {
   const cuerpo = { id: t.id, estado: col };
-  if (TERMINALES.includes(col)) {
+  if (grupoDe(col) === "terminal") {
     if (!(await confirmar("¿Cerrar #" + t.id + " \"" + t.titulo + "\"? (pasa a " + col + ")"))) return false;
     cuerpo.confirmado = true;
+  }
+  if (pideMotivo(col)) {
+    const motivo = await pedirMotivo(t, col);
+    if (!motivo) { if (!PAGINA) await cargar(); return false; }
+    cuerpo.motivo = motivo;
   }
   const tarj = document.querySelector('.tarjeta[data-id="' + t.id + '"]');
   if (tarj) tarj.classList.add("guardando");
@@ -394,7 +418,7 @@ function enlaces(cont, items) {
     const b = el("button", "enlace-tarjeta");
     b.type = "button";
     const est = el("span", "estado", x.estado);
-    est.dataset.estado = x.estado;
+    marcarEstado(est, x.estado);
     b.append(icono(x.tipo), el("span", "id", "#" + x.id), el("span", "texto", x.titulo), est);
     b.addEventListener("click", () => abrir(x.id).catch(() => avisar(APAGADO)));
     cont.append(b);
@@ -583,8 +607,9 @@ async function abrir(id) {
   const est = $("p-estado");
   est.replaceChildren();
   for (const s of (estado.datos && estado.datos.columnas) || [c.estado]) est.append(el("option", "", s));
-  est.value = c.estado;
-  est.dataset.estado = c.estado;
+  const enTablero = (estado.datos?.tarjetas || []).find((x) => String(x.id) === String(c.id));
+  est.value = (enTablero && enTablero.columna) || c.estado;   // la columna resuelta (A1b)
+  marcarEstado(est, c.estado);
   const dl = $("p-detalles");
   dl.replaceChildren();
   filaDetalle(dl, "Asignado", "asignado", c.asignado);
@@ -760,7 +785,163 @@ $("p-copiar").addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(url); avisar("Link copiado: " + url); } catch (e) { avisar("Copialo a mano: " + url); }
 });
 $("p-cerrar").addEventListener("click", () => { if (PAGINA) location.href = "/"; else $("panel").close(); });
-$("panel").addEventListener("close", () => { estado.abierta = null; document.title = "Tablero visual"; });
+$("panel").addEventListener("close", () => { estado.abierta = null; document.title = nombreTablero(); });
+
+// ---- marca del tablero (M-100): el nombre y el logo reemplazan la «T» y «Tablero»; tambien en el titulo de la pestana
+let logoVersion = 0;
+function pintarMarca() {
+  const d = estado.datos || {};
+  const nombre = nombreTablero();
+  $("nombre-tablero").textContent = nombre;
+  $("logo-letra").textContent = (d.nombre || "T").trim().charAt(0).toUpperCase() || "T";
+  const conLogo = !!d.logo && !d.compartido;   // en la vista compartida el logo no se sirve
+  if (conLogo) {
+    const src = "/logo?v=" + logoVersion;
+    if ($("logo-img").getAttribute("src") !== src) $("logo-img").src = src;
+  }
+  $("logo-img").hidden = !conLogo;
+  $("logo-letra").hidden = conLogo;
+  if (!$("panel").open) document.title = nombre;
+}
+
+// ---- configuracion: nombre, logo y columnas. El servidor (tablero-local.py config) valida y aplica las barreras.
+const GRUPOS = [["inicial", "Inicial"], ["en_curso", "En curso"], ["terminal", "Terminal"], ["eliminado", "Eliminado"]];
+let conf = null;
+
+function avisoConfig(texto) {
+  $("config-aviso").hidden = !texto;
+  $("config-aviso").textContent = texto || "";
+}
+
+const elegir = (texto, opciones) => new Promise((res) => {
+  const d = $("elegir-dialogo");
+  $("elegir-texto").textContent = texto;
+  const sel = $("elegir-opciones");
+  sel.replaceChildren();
+  for (const o of opciones) sel.append(el("option", "", o));
+  d.returnValue = "";
+  d.addEventListener("close", () => res(d.returnValue === "si" ? sel.value : ""), { once: true });
+  d.showModal();
+});
+
+// Una accion de configuracion; si el servidor pide confirmacion (ANTES / DESPUES), la muestra y reintenta.
+async function accionConfig(cuerpo, exito) {
+  let r = await api("/api/config", cuerpo);
+  if (r.status === 409 && r.d.requiere_confirmacion) {
+    if (!(await confirmarAntesDespues(r.d.error, r.d.antes, r.d.despues))) return abrirConfig();
+    r = await api("/api/config", Object.assign({}, cuerpo, { confirmado: true }));
+  }
+  await cargar();
+  await abrirConfig();
+  avisoConfig(r.ok ? (exito || "Guardado.") : (r.d.error || "error " + r.status));
+  return r.ok;
+}
+
+function filaColumna(c, i, total, escribe) {
+  const li = el("li", "fila-columna");
+  marcarEstado(li, c.nombre);
+  const nombre = el("input");
+  nombre.value = c.nombre;
+  nombre.maxLength = 40;
+  nombre.disabled = !escribe;
+  nombre.setAttribute("aria-label", "Nombre de la columna " + c.nombre);
+  const renombrar = () => {
+    const nuevo = nombre.value.normalize("NFC").trim();   // NFD (macOS) -> NFC
+    if (!nuevo || nuevo === c.nombre) { nombre.value = c.nombre; return; }
+    seguro(accionConfig)({ accion: "columna-renombrar", nombre: c.nombre, nuevo }, "Columna renombrada; sus tarjetas fueron con ella.");
+  };
+  nombre.addEventListener("change", renombrar);   // Enter o salir del campo
+  const grupo = el("select");
+  for (const [v, t] of GRUPOS) { const o = el("option", "", t); o.value = v; grupo.append(o); }
+  grupo.value = c.grupo;
+  grupo.disabled = !escribe || c.grupo === "inicial";
+  grupo.setAttribute("aria-label", "Grupo de " + c.nombre);
+  grupo.addEventListener("change", () => seguro(accionConfig)({ accion: "columna-grupo", nombre: c.nombre, grupo: grupo.value }));
+  const info = el("span", "nota", (c.tarjetas || 0) + " tarj." + (c.pide_motivo ? " · pide motivo" : "") + " · Azure: " + (c.equivalente || ""));
+  li.append(nombre, grupo);
+  if (escribe) {
+    const boton = (texto, titulo, f, off) => {
+      const b = el("button", "boton icono-boton", texto);
+      b.type = "button";
+      b.title = titulo;
+      b.setAttribute("aria-label", titulo);
+      b.disabled = !!off;
+      b.addEventListener("click", seguro(f));
+      li.append(b);
+    };
+    boton("↑", "Subir " + c.nombre, () => accionConfig({ accion: "columna-mover", nombre: c.nombre, posicion: i }), i === 0);
+    boton("↓", "Bajar " + c.nombre, () => accionConfig({ accion: "columna-mover", nombre: c.nombre, posicion: i + 2 }), i === total - 1);
+    boton("✕", "Sacar " + c.nombre, async () => {
+      const cuerpo = { accion: "columna-sacar", nombre: c.nombre };
+      if (c.tarjetas) {
+        const otras = conf.columnas.filter((x) => x.nombre !== c.nombre && x.grupo !== "eliminado").map((x) => x.nombre);
+        const destino = await elegir("«" + c.nombre + "» tiene " + c.tarjetas + " tarjeta(s). ¿Adónde las muevo?", otras);
+        if (!destino) return;
+        cuerpo.mover_a = destino;
+        if (conf.columnas.some((x) => x.nombre === destino && x.pide_motivo)) {   // B4c: el destino pide motivo
+          const motivo = await pedirMotivo({ id: c.tarjetas + " tarjeta(s) de «" + c.nombre + "»" }, destino);
+          if (!motivo) return;
+          cuerpo.motivo = motivo;
+        }
+      } else if (!(await confirmar("¿Saco la columna «" + c.nombre + "»? (está vacía)", "Sí, sacar"))) {
+        return;
+      }
+      await accionConfig(cuerpo, "Columna sacada.");
+    }, c.grupo === "inicial");
+  }
+  li.append(info);
+  return li;
+}
+
+async function abrirConfig() {
+  const r = await api("/api/config");
+  if (!r.ok) return avisar(r.d.error || "error " + r.status);
+  conf = r.d;
+  $("config-nombre").value = conf.nombre || "";
+  for (const id of ["config-nombre", "config-nombre-guardar", "config-logo-subir", "config-logo-quitar"]) $(id).disabled = !conf.escribe_identidad;
+  $("config-logo").hidden = !conf.logo;
+  $("config-sin-logo").hidden = !!conf.logo;
+  $("config-logo-quitar").disabled = !conf.escribe_identidad || !conf.logo;
+  if (conf.logo) $("config-logo").src = "/logo?v=" + logoVersion;
+  const lista = $("config-columnas");
+  lista.replaceChildren();
+  const cols = conf.columnas || [];
+  cols.forEach((c, i) => lista.append(filaColumna(c, i, cols.length, conf.escribe_columnas)));
+  $("config-agregar").hidden = !conf.escribe_columnas;
+  $("config-columnas-nota").textContent = conf.escribe_columnas
+    ? "Renombrá escribiendo sobre el nombre (Enter). Sacar una columna con tarjetas pide adónde moverlas."
+    : (conf.modo === "azure" ? "Tablero vinculado: las columnas son las de la plataforma y no se cambian desde acá." : "Sólo lectura.");
+  const g = $("config-col-grupo");
+  if (!g.options.length) for (const [v, t] of GRUPOS.slice(1)) { const o = el("option", "", t); o.value = v; g.append(o); }
+  avisoConfig(conf.aviso || "");
+  if (!$("config-dialogo").open) $("config-dialogo").showModal();
+}
+
+$("configuracion").addEventListener("click", seguro(abrirConfig));
+$("config-cerrar").addEventListener("click", () => $("config-dialogo").close());
+$("config-nombre-guardar").addEventListener("click", seguro(() => accionConfig({ accion: "nombre", valor: $("config-nombre").value.trim() }, "Nombre guardado.")));
+$("config-nombre").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); $("config-nombre-guardar").click(); } });
+$("config-logo-subir").addEventListener("click", () => $("config-logo-archivo").click());
+$("config-logo-archivo").addEventListener("change", seguro(async () => {
+  const f = $("config-logo-archivo").files[0];
+  $("config-logo-archivo").value = "";
+  if (!f) return;
+  if (f.size > 1024 * 1024) return avisoConfig("El logo pasa de 1 MB.");
+  if (!(await confirmar("El logo es la imagen del proyecto: no subas fotos de personas. Se guarda en el backlog y se versiona. ¿Lo subo?", "Sí, subir", false))) return;
+  logoVersion += 1;
+  await accionConfig({ accion: "logo", datos: await leerBase64(f) }, "Logo guardado.");
+}));
+$("config-logo-quitar").addEventListener("click", seguro(async () => {
+  logoVersion += 1;
+  await accionConfig({ accion: "logo-quitar" }, "Logo quitado.");
+}));
+$("config-agregar").addEventListener("submit", seguro(async (ev) => {
+  ev.preventDefault();
+  const nombre = $("config-col-nombre").value.normalize("NFC").trim();
+  if (!nombre) return;
+  const ok = await accionConfig({ accion: "columna-agregar", nombre, grupo: $("config-col-grupo").value, pide_motivo: $("config-col-motivo").checked }, "Columna agregada.");
+  if (ok) { $("config-col-nombre").value = ""; $("config-col-motivo").checked = false; }
+}));
 
 // ---- crear: un boton que abre un dialogo chico
 $("crear").addEventListener("click", () => { $("nueva-titulo").value = ""; $("nueva-dialogo").showModal(); $("nueva-titulo").focus(); });

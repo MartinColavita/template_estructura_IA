@@ -17,11 +17,13 @@ QUE MUESTRA, segun DEC-006 (arquitectura/decisiones.md del modulo del tablero):
   - sin asignar (o sin DEC-006 que se pueda leer): solo lectura del backlog local, con el aviso; ninguna escritura.
 
 BARRERAS (las aplica el servidor; la pantalla solo ayuda):
-  - estado terminal (Resolved, Closed) solo con "confirmado": true en el pedido; borrar (Removed) no existe;
+  - columnas del tablero local segun backlog/tablero.json (M-100), y TODA barrera mira el GRUPO de la columna: terminal
+    solo con "confirmado": true; eliminado (borrar) no existe; una que pide motivo (Bloqueado), con "motivo";
+    /api/config cambia nombre, logo y columnas por tablero-local.py config (columnas: solo local; compartir: 403);
   - pisar una descripcion ya escrita o vaciar un campo con valor exige "confirmado": true (edicion destructiva);
-  - tarjeta congelada (en un sprint y con estado distinto de New), solo en modo equipo (Azure): solo admite
-    comentario, mover da 409 con el motivo; en el tablero local (modo solo) es solo una marca, como dice
-    tablero-autorizado.md;
+  - tarjeta congelada (en un sprint y fuera del grupo inicial), solo en modo equipo (Azure o el tablero local): solo
+    admite comentario; mover, editar, la descripcion y vincularla dan 409 (en el local lo frena tablero-local.py, que
+    ademas no deja renombrar, recalificar ni sacar una columna con congeladas); en modo solo es solo una marca;
   - escucha solo en 127.0.0.1; todo pedido a /api exige Host local; las escrituras, ademas, Origin local y
     Content-Type application/json, con el cuerpo acotado; el token nunca sale en una respuesta.
 
@@ -81,9 +83,13 @@ RUTA_TARJETA = re.compile(r'^/tarjeta/(\d{1,9})$')
 RUTA_ADJUNTO = re.compile(r'^/adjuntos/(\d{1,9})/([A-Za-z0-9][A-Za-z0-9._-]{0,120})$')
 TIPOS_ADJUNTO = {'png': 'image/png', 'jpg': 'image/jpeg', 'gif': 'image/gif', 'webp': 'image/webp', 'pdf': 'application/pdf'}
 TOPE_CUERPO_ADJUNTO = 7 * 1024 * 1024 + 512 * 1024   # 5 MB en base64 (x4/3) con margen; solo /api/adjuntar
-COLUMNAS = ['New', 'Active', 'Resolved', 'Closed']
-TERMINALES = ('Resolved', 'Closed')
+COLUMNAS = ['New', 'Active', 'Resolved', 'Closed']   # las del tablero vinculado (Azure): son de la plataforma
+GRUPOS_AZURE = {'New': 'inicial', 'Active': 'en_curso', 'Resolved': 'terminal', 'Closed': 'terminal', 'Removed': 'eliminado'}
 TOPE_CUERPO = 16 * 1024
+TOPE_CUERPO_CONFIG = 1024 * 1024 * 4 // 3 + 64 * 1024   # el logo (1 MB) en base64, con margen; solo /api/config
+TIPOS_LOGO = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp'}
+SIN_COLUMNA = 'Sin columna'   # M2c: tarjetas en una columna propia que la configuracion (rota o ausente) no tiene
+ACCIONES_COLUMNAS = ('iniciar', 'columna-agregar', 'columna-renombrar', 'columna-mover', 'columna-grupo', 'columna-sacar')
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
 API = 'api-version=7.1'
 AVISO_SIN_ASIGNAR = ('Tablero sin asignar (DEC-006): solo lectura. Se asigna con  python -I bin/asignar-tablero.py '
@@ -410,9 +416,42 @@ class App:
         return m, detalle
 
     def congela(self):
-        """La regla de la tarjeta congelada vale en modo equipo (aca solo Azure); sin asignar ya es solo lectura."""
+        """La regla de la tarjeta congelada vale en modo equipo (Azure o el tablero local); sin asignar ya es solo
+        lectura."""
         m, trabajo, _ = modo_dec006(self.tablero)
-        return m == 'azure' and trabajo == 'equipo'
+        return m in ('azure', 'local') and trabajo == 'equipo'
+
+    # -- configuracion del tablero local (M-100): las columnas y su grupo, el nombre y el logo
+    def _config(self):
+        conf, aviso = TL.cargar_config(self.tablero)
+        todos = TL.items(self.tablero) if os.path.isdir(self.tablero) else {}
+        return conf, TL.vista_config(conf, aviso, todos)
+
+    def _logo(self):
+        """(bytes, tipo) del logo de la configuracion, validado por sus bytes; o None."""
+        conf, _ = TL.cargar_config(self.tablero)
+        nombre = conf.get('logo') or ''
+        if not re.fullmatch(r'tablero-logo\.(png|jpg|webp)', nombre):
+            return None
+        p = os.path.join(self.tablero, nombre)
+        if not os.path.isfile(p):
+            return None
+        with open(p, 'rb') as h:
+            datos = h.read(TL.TOPE_LOGO + 1)
+        ext = TL.tipo_logo(datos)
+        if not ext or len(datos) > TL.TOPE_LOGO:
+            return None
+        return datos, TIPOS_LOGO[ext]
+
+    def get_config(self):
+        modo, _ = self.modo()
+        conf, v = self._config()
+        escribe = modo in ('local', 'azure') and not self.compartir
+        if modo == 'azure':
+            v = dict(v, columnas=[{'nombre': c, 'grupo': GRUPOS_AZURE[c], 'equivalente': c} for c in COLUMNAS],
+                     columnas_con_huerfanas=[], aviso='Tablero vinculado: las columnas son las de la plataforma (solo lectura).')
+        return dict(v, logo=bool(self._logo()), modo=modo, escribe_columnas=escribe and modo == 'local',
+                    escribe_identidad=escribe, compartido=self.compartir)
 
     def _token(self):
         t = os.environ.get('AZDO_PAT', '')
@@ -433,13 +472,16 @@ class App:
             return []
         out = []
         todos = TL.items(self.tablero)
+        conf, _ = TL.cargar_config(self.tablero)
+        grupo = lambda e: TL.grupo_de(conf, e)   # M-100: todo por grupo, nunca por nombre
+        congela = self.congela()
         hijos = {}
         for k, (_, d, _) in todos.items():
-            if str(d.get('padre', '')).isdigit() and d.get('estado') != 'Removed':
+            if str(d.get('padre', '')).isdigit() and grupo(d.get('estado', '')) != 'eliminado':
                 hijos.setdefault(int(d['padre']), []).append(d.get('estado', ''))
         for i, (_, d, cuerpo) in sorted(todos.items()):
             estado = d.get('estado', '')
-            if estado == 'Removed':
+            if grupo(estado) == 'eliminado':
                 continue
             iteracion = d.get('iteracion', '') or ''
             desc, coms = TL.partir(cuerpo)
@@ -449,8 +491,10 @@ class App:
                         'padre': int(d['padre']) if str(d.get('padre', '')).isdigit() else None,
                         'asignado': d.get('asignado', '') or '', 'etiqueta': d.get('etiqueta', '') or '',
                         'puntos': d.get('puntos', '') or '', 'iteracion': iteracion,
-                        'en_sprint': bool(iteracion) and estado != 'New', 'congelada': False,
-                        'extracto': extracto, 'hijos_total': len(h), 'hijos_hechos': sum(1 for e in h if e in TERMINALES),
+                        'en_sprint': TL.congelada(conf, d), 'congelada': congela and TL.congelada(conf, d),
+                        'grupo': grupo(estado),   # A1b: la columna resuelta; M2c: una desconocida, a "Sin columna"
+                        'columna': SIN_COLUMNA if grupo(estado) == 'desconocido' else TL.columna_de_tarjeta(conf, d),
+                        'extracto': extracto, 'hijos_total': len(h), 'hijos_hechos': sum(1 for e in h if grupo(e) == 'terminal'),
                         'adjuntos': 0 if self.compartir else len(self._adjuntos(i)),
                         'comentarios': len(_comentarios(coms))})
         return out
@@ -595,7 +639,24 @@ class App:
 
     def _get_tablero(self, sprint):
         modo, detalle = self.modo()
-        base = {'modo': modo, 'columnas': COLUMNAS, 'vacio': VACIO, 'escribe': modo in ('local', 'azure')}
+        conf, v = self._config()
+        if modo == 'azure':
+            cols, grupos, motivo = list(COLUMNAS), dict(GRUPOS_AZURE), []
+        else:
+            visibles = [c for c in v['columnas_con_huerfanas'] if c['grupo'] not in ('eliminado', 'desconocido')]
+            cols = [c['nombre'] for c in visibles]
+            grupos = dict((c['nombre'], c['grupo']) for c in v['columnas_con_huerfanas'] if c['grupo'] != 'desconocido')
+            motivo = [c['nombre'] for c in visibles if c.get('pide_motivo')]
+            if any(c['grupo'] == 'desconocido' for c in v['columnas_con_huerfanas']):
+                cols.append(SIN_COLUMNA)   # M2c: de solo lectura (no es una columna: no se mueve ni desde ni hacia)
+                grupos[SIN_COLUMNA] = 'desconocido'
+        base = {'modo': modo, 'columnas': cols, 'grupos': grupos, 'piden_motivo': motivo, 'vacio': VACIO,
+                'escribe': modo in ('local', 'azure'), 'nombre': conf.get('nombre', ''), 'logo': bool(self._logo()),
+                'sin_config': not os.path.isfile(os.path.join(self.tablero, TL.CONFIG)),
+                # el aviso de un archivo roto o de tarjetas huerfanas va en el tablero; el de "sin archivo", en la
+                # configuracion (no es un problema: son los cinco de siempre)
+                'aviso_config': v['aviso'] if modo != 'azure' and (
+                    os.path.isfile(os.path.join(self.tablero, TL.CONFIG)) or len(v['columnas_con_huerfanas']) != len(v['columnas'])) else ''}
         if modo == 'sin_asignar':
             return dict(base, aviso=AVISO_SIN_ASIGNAR, escribe=False, tarjetas=self._tarjetas_locales())
         if modo == 'no_soportado':
@@ -660,6 +721,8 @@ class App:
             if padre not in (None, '', 0):
                 args += ['--padre', _entero(padre)]
             return 201, self._correr_local(*args)
+        if ruta == '/api/config':
+            return 200, self._post_config(modo, d)
         i = _entero(d.get('id'))
         if ruta == '/api/comentar':
             texto = _texto(d, 'texto', 2000)
@@ -672,29 +735,41 @@ class App:
                         tipo='application/json-patch+json')
             return 200, {'id': i, 'comentado': True}
         if ruta == '/api/mover':
-            nuevo = _texto(d, 'estado', 20)
-            if nuevo == 'Removed':
-                raise Rechazo(400, 'borrar no existe en esta pantalla')
-            if nuevo not in COLUMNAS:
-                raise Rechazo(400, 'estado invalido')
+            nuevo = _texto(d, 'estado', 60)
             confirmado = d.get('confirmado') is True
+            motivo = re.sub(r'\s+', ' ', _texto(d, 'motivo', 2000) if 'motivo' in d else '').strip()
+            col, conf = None, None
+            if modo == 'local':   # M-100: el grupo de la columna decide la barrera, no su nombre
+                conf, _ = TL.cargar_config(self.tablero)
+                col = TL.columna(conf, nuevo)
+                grupo = col['grupo'] if col else None
+            else:
+                grupo = GRUPOS_AZURE.get(nuevo) if nuevo in COLUMNAS or nuevo == 'Removed' else None
+            if grupo == 'eliminado':
+                raise Rechazo(400, 'borrar no existe en esta pantalla')
+            if not grupo:
+                raise Rechazo(400, 'estado invalido')
             if modo == 'local':
                 todos = TL.items(self.tablero) if os.path.isdir(self.tablero) else {}
                 if i not in todos:
                     raise Rechazo(404, 'no existe la tarjeta #%d' % i)
                 f = todos[i][1]
-                titulo, congelada = f.get('titulo', ''), False   # modo solo: la regla no aplica
+                titulo, congelada = f.get('titulo', ''), self.congela() and TL.congelada(conf, f)   # modo equipo
             else:
                 f = self._item_azure(i)
                 titulo, congelada = f.get('System.Title', ''), self.congela() and self._congelada_azure(f)
             if congelada:
                 raise Rechazo(409, 'la tarjeta #%d esta congelada (en un sprint y fuera de New): solo admite comentario; '
                                    'lo que quieras cambiar, comentalo y lo aplica una persona' % i)
-            if nuevo in TERMINALES and not confirmado:
+            if grupo == 'terminal' and not confirmado:
                 raise Rechazo(409, '¿cerrar #%d "%s"? Pasar a %s es terminal: exige la confirmacion' % (i, titulo, nuevo),
                               requiere_confirmacion=True)
+            if col and col.get('pide_motivo') and not TL.motivo_valido(motivo):   # B3: al menos una letra o numero
+                raise Rechazo(409, 'pasar #%d "%s" a %s pide el motivo (queda como comentario)' % (i, titulo, nuevo),
+                              requiere_motivo=True)
             if modo == 'local':
-                return 200, self._correr_local('estado', i, nuevo, *(['--confirmado'] if confirmado else []), '--json')
+                return 200, self._correr_local('estado', i, nuevo, *(['--confirmado'] if confirmado else []),
+                                               *(['--motivo=' + motivo, '--autor', 'tablero-visual'] if motivo else []), '--json')
             self._azure('_apis/wit/workitems/%d' % i, 'PATCH', [{'op': 'add', 'path': '/fields/System.State', 'value': nuevo}],
                         tipo='application/json-patch+json')
             return 200, {'id': i, 'ahora': nuevo}
@@ -747,6 +822,66 @@ class App:
         raise Rechazo(404, 'no existe')
 
 
+    def _post_config(self, modo, d):
+        """M-100: la configuracion, siempre por tablero-local.py config (con su validacion). Las columnas, solo en el
+        tablero local; con el vinculado son las de la plataforma (403). Nombre y logo, en los dos."""
+        accion = _texto(d, 'accion', 30)
+        if accion not in ACCIONES_COLUMNAS + ('nombre', 'logo', 'logo-quitar'):
+            raise Rechazo(400, 'accion invalida')
+        if accion in ACCIONES_COLUMNAS and modo != 'local':
+            raise Rechazo(403, 'con el tablero vinculado las columnas son las de la plataforma: no se cambian desde aca. '
+                               'No se escribio nada.')
+        confirmado = ['--confirmado'] if d.get('confirmado') is True else []
+        nombre = lambda: '--nombre=' + _texto(d, 'nombre', 60)
+        if accion == 'iniciar':
+            args = ['config', 'iniciar']
+        elif accion in ('columna-agregar', 'columna-grupo'):
+            grupo = _texto(d, 'grupo', 20)
+            if grupo not in TL.GRUPOS:
+                raise Rechazo(400, 'grupo invalido (%s)' % ', '.join(TL.GRUPOS))
+            args = ['config', accion, nombre(), '--grupo', grupo]
+            if accion == 'columna-grupo':
+                args += confirmado
+            else:
+                args += (['--pide-motivo'] if d.get('pide_motivo') is True else []) + confirmado   # M1c
+                if d.get('posicion') not in (None, '', 0):
+                    args += ['--posicion', _entero(d.get('posicion'))]
+        elif accion == 'columna-renombrar':
+            args = ['config', accion, nombre(), '--nuevo=' + _texto(d, 'nuevo', 60)] + confirmado
+        elif accion == 'columna-mover':
+            args = ['config', accion, nombre(), '--posicion', _entero(d.get('posicion'))]
+        elif accion == 'columna-sacar':
+            args = ['config', accion, nombre()] + confirmado
+            if d.get('mover_a'):
+                args.append('--mover-a=' + _texto(d, 'mover_a', 60))
+            if d.get('motivo'):   # B4c: si el destino pide motivo
+                args.append('--motivo=' + re.sub(r'\s+', ' ', _texto(d, 'motivo', 2000)).strip())
+        elif accion == 'nombre':
+            args = ['config', 'nombre', '--valor=' + _texto(d, 'valor', 60)]
+        elif accion == 'logo-quitar':
+            args = ['config', 'logo', '--quitar']
+        else:
+            crudo = d.get('datos', '')
+            if not isinstance(crudo, str):
+                raise Rechazo(400, 'datos invalidos (base64)')
+            try:
+                datos = base64.b64decode(crudo, validate=True)
+            except ValueError:
+                raise Rechazo(400, 'datos invalidos (base64)')
+            if len(datos) > TL.TOPE_LOGO:
+                raise Rechazo(413, 'el logo pasa de 1 MB')
+            try:
+                return self._correr_local('config', 'logo', '--desde', '-', '--json', entrada=datos)
+            except Rechazo as r:
+                raise Rechazo(400 if r.status == 409 else r.status, r.motivo)
+        try:
+            return self._correr_local(*(args + ['--json']))
+        except Rechazo as r:
+            m = re.search(r'ANTES:\s*(.*)\nDESPUES:\s*(.*)', r.motivo)
+            if r.status == 409 and m:
+                raise Rechazo(409, r.motivo.split('\n', 1)[0], requiere_confirmacion=True, antes=m.group(1), despues=m.group(2))
+            raise
+
     # -- la foto (M-099): un HTML de solo lectura, autocontenido, sin adjuntos ni nada que hable con un servidor
     def exportar(self, sprint):
         tab = self.get_tablero(sprint)
@@ -757,7 +892,7 @@ class App:
                 desc, coms = TL.partir(cuerpo)
                 detalles[i] = ('' if TL.descripcion_vacia(desc, d) else sin_encabezado_titulo(desc, d.get('titulo', '')),
                                _comentarios(coms), d)
-        return armar_foto(tab, detalles)
+        return armar_foto(tab, detalles, titulo=tab.get('nombre') or '')
 
 
 def _comentarios(coms):
@@ -781,7 +916,9 @@ _CSS_FOTO = ('body.foto{height:auto;min-height:100%}.foto .tablero{flex:1}.tipo-
              '.foto .cerrar{margin-left:auto}')
 
 
-def armar_foto(tab, detalles, sprint_nombre=''):
+def armar_foto(tab, detalles, sprint_nombre='', titulo=''):
+    """La foto usa el nombre del tablero (escapado) pero NO embebe el logo (M-100): la imagen subida podria ser la de
+    una persona y la foto sale de la maquina; en su lugar va la inicial del nombre."""
     e = html.escape
     try:
         with open(os.path.join(PAGINA, 'styles.css'), encoding='utf-8') as h:
@@ -793,7 +930,7 @@ def armar_foto(tab, detalles, sprint_nombre=''):
     por_id = {t['id']: t for t in tarjetas}
     cols, dialogos = [], []
     for col in tab.get('columnas', []):
-        lista = [t for t in tarjetas if t.get('estado') == col]
+        lista = [t for t in tarjetas if t.get('columna', t.get('estado')) == col]   # A1b: por la columna resuelta
         items = []
         for t in lista:
             i = t['id']
@@ -837,11 +974,11 @@ def armar_foto(tab, detalles, sprint_nombre=''):
                     % (e(col), len(lista), ''.join(items)))
     cuando = time.strftime('%Y-%m-%d %H:%M')
     return ('<!doctype html>\n<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-            '<title>Tablero (foto %s)</title><style>%s\n%s</style></head><body class="foto">'
-            '<header class="barra"><div class="marca"><span class="logo">T</span><div><h1>Tablero</h1>'
+            '<title>%s (foto %s)</title><style>%s\n%s</style></head><body class="foto">'
+            '<header class="barra"><div class="marca"><span class="logo">%s</span><div><h1>%s</h1>'
             '<p class="subtitulo">Foto de solo lectura · %s%s · %d tarjetas</p></div></div></header>'
             '<main class="tablero">%s</main>%s<script>%s</script></body></html>'
-            % (e(cuando), css, _CSS_FOTO, e(cuando), (' · ' + e(sprint_nombre)) if sprint_nombre else '', len(tarjetas),
+            % (e(titulo or 'Tablero'), e(cuando), css, _CSS_FOTO, e((titulo or 'T')[:1].upper()), e(titulo or 'Tablero'), e(cuando), (' · ' + e(sprint_nombre)) if sprint_nombre else '', len(tarjetas),
                ''.join(cols), ''.join(dialogos), _JS_FOTO))
 
 
@@ -928,6 +1065,13 @@ def _manejador(app):
                     return self._enviar(404, {'error': 'no existe'})
                 with open(os.path.join(PAGINA, 'index.html'), 'rb') as h:
                     return self._enviar(200, h.read(), 'text/html; charset=utf-8', galleta=por_query)
+            if u.path == '/logo':
+                if app.compartir:   # como los adjuntos: una imagen subida no sale a la red
+                    return self._enviar(403, {'error': 'modo compartir: el logo no se sirve'})
+                r = app._logo()
+                if not r:
+                    return self._enviar(404, {'error': 'no hay logo'})
+                return self._enviar(200, r[0], r[1])
             if u.path.startswith('/adjuntos/'):
                 if app.compartir:
                     return self._enviar(403, {'error': 'modo compartir: los adjuntos no se muestran (pueden traer datos de personas)'})
@@ -948,6 +1092,8 @@ def _manejador(app):
                     if not v.isdigit():
                         return self._enviar(400, {'error': 'id invalido'})
                     return self._enviar(200, app.get_tarjeta(int(v)))
+                if u.path == '/api/config':
+                    return self._enviar(200, app.get_config())
                 if u.path == '/api/sprints':
                     return self._enviar(200, app.get_sprints())
                 return self._enviar(404, {'error': 'no existe'})
@@ -985,7 +1131,7 @@ def _manejador(app):
                     return self._rechazar(403, MODO_COMPARTIR, largo)
             if (self.headers.get('Content-Type') or '').split(';')[0].strip().lower() != 'application/json':
                 return self._rechazar(415, 'solo application/json', largo)
-            tope = TOPE_CUERPO_ADJUNTO if u.path == '/api/adjuntar' else TOPE_CUERPO   # el tope grande, solo ahi
+            tope = {'/api/adjuntar': TOPE_CUERPO_ADJUNTO, '/api/config': TOPE_CUERPO_CONFIG}.get(u.path, TOPE_CUERPO)
             if largo < 0 or largo > tope:
                 return self._rechazar(413, 'cuerpo demasiado grande o sin largo', largo)
             try:

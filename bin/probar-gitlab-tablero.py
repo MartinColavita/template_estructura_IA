@@ -416,6 +416,18 @@ def a_tablero(tmp):
     caso('el padre queda con el #ID local de la Historia', str(t4.get('padre')) == str(t3.get('id')) and t3.get('id'), '%s %s' % (t4, t3))
     caso('la Historia sin estado queda New', t3.get('estado') == 'New', str(t3))
     caso('no se copia el asignado (es una persona)', not t4.get('asignado'), str(t4))
+    # M-100: con columnas propias, el estado canonico del mapeo se traduce por su grupo a la columna del tablero
+    raizc = raiz_nueva(tmp, 'tl-cfg')
+    backc = os.path.join(raizc, 'cerebro-digital', 'mod', 'backlog')
+    os.makedirs(backc)
+    escribir(os.path.join(backc, 'tablero.json'), json.dumps({'nombre': '', 'logo': '', 'columnas': [
+        {'nombre': 'Por hacer', 'grupo': 'inicial'}, {'nombre': 'Bloqueado', 'grupo': 'en_curso', 'pide_motivo': True},
+        {'nombre': 'Haciendo', 'grupo': 'en_curso'}, {'nombre': 'Hecho', 'grupo': 'terminal'}]}))
+    rc, out = escribir_con_plan(raizc, exp)
+    porc = dict((i['titulo'], i) for i in items_locales(backc))
+    caso('M-100: con columnas propias, New -> la inicial (Por hacer) y Active -> la primera en curso sin motivo (Haciendo)',
+         rc == 0 and porc.get('Historia: reservar un turno', {}).get('estado') == 'Por hacer' and
+         porc.get('Tarea: endpoint de alta', {}).get('estado') == 'Haciendo', out[:600] + str(porc))
     todo = '\n'.join(cuerpos(backlog).values())
     cuerpo = [t for t in cuerpos(backlog).values() if 'endpoint de alta' in t]
     cuerpo = cuerpo[0] if cuerpo else ''

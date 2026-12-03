@@ -203,6 +203,194 @@ def probar_render(tmp):
          {'h1', 'strong', 'em', 'ul', 'ol', 'table', 'pre', 'code'} <= tags, tags)
 
 
+PNG_OK = b'\x89PNG\r\n\x1a\n' + b'\x02' * 48
+SVG_MALO = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+
+
+def probar_config(mod, tmp, falso):
+    """M-100: columnas propias con su grupo, Bloqueado con motivo, nombre y logo (premortem M-100)."""
+    print('== M-100 configuracion en el tablero visual')
+    b64 = lambda b: base64.b64encode(b).decode()
+    tb = modulo_tmp(tmp, 'mcfg', DEC_LOCAL)
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Una')
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Dos')
+    s = Srv(mod, tablero=tb)
+    try:
+        st, d = s.pedir('GET', '/api/tablero')
+        caso('sin tablero.json: las columnas de siempre, marcado sin configuracion (el aviso va en la configuracion)',
+             d.get('columnas') == ['New', 'Active', 'Resolved', 'Closed'] and d.get('sin_config') is True and not d.get('aviso_config'), d)
+        with open(os.path.join(tb, 'tablero.json'), 'w', encoding='utf-8') as h:
+            h.write('{roto')
+        st, d = s.pedir('GET', '/api/tablero')
+        caso('tablero.json roto: las columnas de siempre y el aviso en el tablero (no se cae la pagina)',
+             st == 200 and d.get('columnas') == ['New', 'Active', 'Resolved', 'Closed'] and 'roto' in d.get('aviso_config', ''), d)
+        os.remove(os.path.join(tb, 'tablero.json'))
+        st, d = s.pedir('GET', '/api/config')
+        caso('GET /api/config: columnas con su grupo; local escribe columnas, nombre y logo',
+             st == 200 and [x.get('grupo') for x in d.get('columnas', [])][:2] == ['inicial', 'en_curso'] and
+             d.get('escribe_columnas') is True and d.get('escribe_identidad') is True, d)
+        st, d = s.pedir('POST', '/api/config', {'accion': 'iniciar'})
+        st2, t = s.pedir('GET', '/api/tablero')
+        caso('iniciar: aparece Bloqueado (en curso, pide motivo)',
+             st == 200 and t.get('columnas') == ['New', 'Active', 'Bloqueado', 'Resolved', 'Closed'] and
+             t.get('grupos', {}).get('Bloqueado') == 'en_curso' and 'Bloqueado' in t.get('piden_motivo', []), (d, t))
+        st, d = s.pedir('POST', '/api/config', {'accion': 'columna-agregar', 'nombre': 'Cancelado', 'grupo': 'terminal'})
+        st2, d2 = s.pedir('POST', '/api/config', {'accion': 'columna-agregar', 'nombre': 'Descartado', 'grupo': 'eliminado'})
+        caso('agregar Cancelado (terminal) y Descartado (eliminado)', st == 200 and st2 == 200, (d, d2))
+        st, t = s.pedir('GET', '/api/tablero')
+        caso('una columna del grupo eliminado no se muestra', 'Descartado' not in t.get('columnas', []) and 'Cancelado' in t.get('columnas', []), t)
+        st, d = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Cancelado'})
+        caso('mover a Cancelado (terminal nuevo) sin confirmado: 409 y no se mueve',
+             st == 409 and d.get('requiere_confirmacion') and json.loads(local(tb, 'ver', '1', '--json')[1])['campos']['estado'] == 'New', d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'cancelado '})
+        st2, d2 = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Bloqueado '})
+        st3, d3 = s.pedir('POST', '/api/config', {'accion': 'columna-agregar', 'nombre': 'Closed ', 'grupo': 'en_curso'})
+        caso('A1 pantalla: "cancelado " pide confirmacion, "Bloqueado " pide motivo y "Closed " no se agrega',
+             st == 409 and d.get('requiere_confirmacion') and st2 == 409 and d2.get('requiere_motivo') and st3 in (400, 409) and
+             json.loads(local(tb, 'ver', '1', '--json')[1])['campos']['estado'] == 'New', (d, d2, d3))
+        st, d = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Descartado', 'confirmado': True})
+        caso('mover a Descartado (eliminado nuevo): 400, borrar no existe en la pantalla', st == 400, d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Bloqueado'})
+        caso('mover a Bloqueado sin motivo: 409 pide el motivo y no se mueve',
+             st == 409 and d.get('requiere_motivo') and json.loads(local(tb, 'ver', '1', '--json')[1])['campos']['estado'] == 'New', d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Bloqueado', 'motivo': 'falta el contrato'})
+        rc, out = local(tb, 'ver', '1')
+        caso('mover a Bloqueado con motivo: se mueve y queda el comentario', st == 200 and 'estado: Bloqueado' in out and 'falta el contrato' in out, d)
+        st, d = s.pedir('POST', '/api/mover', {'id': 2, 'estado': 'Cancelado', 'confirmado': True})
+        st2, t = s.pedir('GET', '/api/tablero')
+        caso('mover a Cancelado con confirmado: ok', st == 200 and [x['estado'] for x in t['tarjetas'] if x['id'] == 2] == ['Cancelado'], d)
+        # A1b: una tarjeta con "estado: cancelado" (a mano) se ubica en su columna resuelta, no como huerfana
+        p2 = [os.path.join(tb, f) for f in os.listdir(tb) if f.startswith('0002-')][0]
+        with open(p2, encoding='utf-8') as h:
+            t2 = h.read()
+        with open(p2, 'w', encoding='utf-8') as h:
+            h.write(t2.replace('estado: Cancelado', 'estado: cancelado'))
+        st, t = s.pedir('GET', '/api/tablero')
+        caso('A1b pantalla: "estado: cancelado" va en la columna Cancelado (el servidor manda la columna resuelta)',
+             [x.get('columna') for x in t['tarjetas'] if x['id'] == 2] == ['Cancelado'] and 'cancelado' not in t.get('columnas', []), t)
+        st, foto = s.pedir('GET', '/api/exportar')
+        caso('A1b la foto la pone en Cancelado', re.search(r'<h2>Cancelado</h2><span class="cuenta">1</span>', str(foto)) is not None, str(foto)[:200])
+        st, d = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Bloqueado', 'motivo': '​  '})
+        caso('B3 pantalla: un motivo invisible no vale (409 pide motivo)', st == 409 and d.get('requiere_motivo'), d)
+        local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Para B4')
+        nb4 = max(int(x['id']) for x in json.loads(local(tb, 'listar', '--json')[1]))
+        s.pedir('POST', '/api/config', {'accion': 'columna-agregar', 'nombre': 'Temporal', 'grupo': 'en_curso'})
+        local(tb, 'estado', str(nb4), 'Temporal')
+        st, d = s.pedir('POST', '/api/config', {'accion': 'columna-sacar', 'nombre': 'Temporal', 'mover_a': 'Bloqueado',
+                                                'confirmado': True, 'motivo': 'se reorganiza el tablero'})
+        caso('B4c sacar mandando las tarjetas a una columna que pide motivo: con el motivo, se puede desde la pantalla',
+             st == 200 and json.loads(local(tb, 'ver', str(nb4), '--json')[1])['campos']['estado'] == 'Bloqueado', d)
+        local(tb, 'estado', str(nb4), 'Active')
+        st, d = s.pedir('POST', '/api/config', {'accion': 'columna-sacar', 'nombre': 'Bloqueado'})
+        caso('sacar Bloqueado (con una tarjeta) sin decir adonde: 409', st == 409 and 'mover' in d.get('error', ''), d)
+        st, d = s.pedir('POST', '/api/config', {'accion': 'columna-sacar', 'nombre': 'Bloqueado', 'mover_a': 'Active'})
+        caso('sacar con mover_a sin confirmado: 409 con ANTES y DESPUES', st == 409 and d.get('requiere_confirmacion') and d.get('antes') and d.get('despues'), d)
+        st, d = s.pedir('POST', '/api/config', {'accion': 'columna-sacar', 'nombre': 'Bloqueado', 'mover_a': 'Active', 'confirmado': True})
+        caso('sacar con mover_a y confirmado: la tarjeta pasa a Active',
+             st == 200 and json.loads(local(tb, 'ver', '1', '--json')[1])['campos']['estado'] == 'Active', d)
+        st, d = s.pedir('POST', '/api/config', {'accion': 'columna-renombrar', 'nombre': 'Active', 'nuevo': 'En curso', 'confirmado': True})
+        caso('renombrar Active a "En curso": la tarjeta va con la columna',
+             st == 200 and json.loads(local(tb, 'ver', '1', '--json')[1])['campos']['estado'] == 'En curso', d)
+        st, d = s.pedir('POST', '/api/config', {'accion': 'columna-agregar', 'nombre': 'x\ny', 'grupo': 'en_curso'})
+        caso('un nombre de columna con salto de linea: 400', st == 400, d)
+        st, d = s.pedir('POST', '/api/config', {'accion': 'columna-mover', 'nombre': 'Cancelado', 'posicion': 1})
+        st2, t = s.pedir('GET', '/api/tablero')
+        caso('reordenar columnas', st == 200 and t.get('columnas', [''])[0] == 'Cancelado', (d, t))
+        st, d = s.pedir('POST', '/api/config', {'accion': 'nombre', 'valor': 'Reservas <b>de</b> salas'})
+        st2, t = s.pedir('GET', '/api/tablero')
+        caso('nombre del tablero', st == 200 and t.get('nombre') == 'Reservas <b>de</b> salas', (d, t))
+        st, d = s.pedir('POST', '/api/config', {'accion': 'logo', 'datos': b64(SVG_MALO)})
+        st2, d2 = s.pedir('POST', '/api/config', {'accion': 'logo', 'datos': b64(b'esto no es una imagen')})
+        st3, d3 = s.pedir('POST', '/api/config', {'accion': 'logo', 'datos': b64(b'\x89PNG\r\n\x1a\n' + b'\x00' * (1024 * 1024))})
+        caso('logo SVG, falso PNG o > 1 MB: rechazados', st in (400, 409, 413) and st2 in (400, 409) and st3 in (400, 409, 413), (st, st2, st3))
+        st, d = s.pedir('POST', '/api/config', {'accion': 'logo', 'datos': b64(PNG_OK)})
+        r = urllib.request.urlopen(urllib.request.Request(s.base + '/logo'))
+        caso('logo PNG: se guarda y /logo lo sirve con su tipo y nosniff',
+             st == 200 and r.read() == PNG_OK and r.headers.get('Content-Type') == 'image/png' and
+             r.headers.get('X-Content-Type-Options') == 'nosniff', d)
+        st, t = s.pedir('GET', '/api/tablero')
+        caso('el tablero dice que hay logo', t.get('logo') is True, t)
+        st, foto = s.pedir('GET', '/api/exportar')
+        foto = str(foto)
+        caso('la foto usa el nombre (escapado) y NO embebe el logo',
+             'Reservas &lt;b&gt;de&lt;/b&gt; salas' in foto and 'data:image' not in foto and '/logo' not in foto and '<img' not in foto.lower(), foto[:400])
+        caso('la foto arma las columnas de la configuracion', 'Cancelado' in foto and 'En curso' in foto)
+        # M2c: sin tablero.json, las tarjetas de columnas propias van a "Sin columna", de solo lectura
+        os.rename(os.path.join(tb, 'tablero.json'), os.path.join(tb, 'tablero.json.aparte'))
+        st, t = s.pedir('GET', '/api/tablero')
+        sc = [x for x in t.get('tarjetas', []) if x.get('columna') == 'Sin columna']
+        caso('M2c pantalla: sin la configuracion, la Cancelada va a "Sin columna" (grupo desconocido), con aviso',
+             'Sin columna' in t.get('columnas', []) and t.get('grupos', {}).get('Sin columna') == 'desconocido' and
+             2 in [x['id'] for x in sc] and t.get('aviso_config'), t)
+        st, d = s.pedir('POST', '/api/mover', {'id': 2, 'estado': 'Active'})
+        st2, d2 = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'Sin columna'})
+        caso('M2c pantalla: no se mueve desde ni hacia "Sin columna"', st == 409 and st2 == 400, (d, d2))
+        os.rename(os.path.join(tb, 'tablero.json.aparte'), os.path.join(tb, 'tablero.json'))
+    finally:
+        s.bajar()
+    # compartir: config 403, logo no se sirve
+    s = Srv(mod, tablero=tb, compartir=True, compartir_ip='127.0.0.1')
+    try:
+        cab = {'X-Tablero-Clave': s.app.clave}
+        st, d = s.pedir('POST', '/api/config', {'accion': 'nombre', 'valor': 'otro'}, cabeceras=cab)
+        st2, d2 = s.pedir('GET', '/logo', cabeceras=cab)
+        st3, d3 = s.pedir('GET', '/api/config', cabeceras=cab)
+        caso('compartir: escribir la configuracion 403; el logo no se sirve; la configuracion se ve en solo lectura',
+             st == 403 and st2 == 403 and st3 == 200 and d3.get('escribe_columnas') is False and d3.get('escribe_identidad') is False,
+             (st, st2, d3))
+    finally:
+        s.bajar()
+    # modo equipo en el tablero local: congelada por grupo (en un sprint y fuera del inicial), tambien en una columna nueva
+    tbe = modulo_tmp(tmp, 'mcfge', DEC_LOCAL.replace('modo solo', 'modo equipo'))
+    local(tbe, 'crear', '--tipo', 'Tarea', '--titulo', 'En revision')
+    local(tbe, 'crear', '--tipo', 'Tarea', '--titulo', 'En el inicial')
+    local(tbe, 'config', 'iniciar')
+    local(tbe, 'config', 'columna-agregar', '--nombre', 'En revisión', '--grupo', 'en_curso')
+    for i in ('1', '2'):
+        local(tbe, 'editar', i, '--campo', 'iteracion', '--valor', 'Sprint 1')
+    local(tbe, 'estado', '1', 'En revisión')
+    s = Srv(mod, tablero=tbe)
+    try:
+        st, t = s.pedir('GET', '/api/tablero')
+        cong = dict((x['id'], x.get('congelada')) for x in t.get('tarjetas', []))
+        caso('modo equipo local: congelada en una columna en curso de nombre nuevo; no en el inicial', cong == {1: True, 2: False}, t)
+        st, d = s.pedir('POST', '/api/mover', {'id': 1, 'estado': 'New'})
+        caso('modo equipo local: la congelada no se mueve (409)', st == 409 and 'congelada' in d.get('error', ''), d)
+        st, d = s.pedir('POST', '/api/editar', {'id': 1, 'campo': 'titulo', 'valor': 'otro'})
+        st2, d2 = s.pedir('POST', '/api/cuerpo', {'id': 1, 'cuerpo': 'otra', 'confirmado': True})
+        st4, d4 = s.pedir('POST', '/api/vincular', {'id': 1, 'otro': 2, 'relacion': 'Parent'})
+        caso('M1b pantalla: cambiar el padre de una congelada da 409', st4 == 409 and 'congelada' in d4.get('error', ''), d4)
+        st3, d3 = s.pedir('POST', '/api/comentar', {'id': 1, 'texto': 'pedir el cambio'})
+        caso('M1 modo equipo local: la congelada no se edita ni se pisa su descripcion (409); se comenta',
+             st == 409 and 'congelada' in d.get('error', '') and st2 == 409 and 'congelada' in d2.get('error', '') and st3 == 200, (d, d2, d3))
+    finally:
+        s.bajar()
+    # vinculado (Azure): las columnas son las de la plataforma, de solo lectura
+    mod._abrir_url = falso
+    tba = modulo_tmp(tmp, 'mcfga', DEC_AZURE)
+    os.environ['AZDO_PAT'] = TOKEN
+    try:
+        s = Srv(mod, tablero=tba, ficha=ficha(tmp, 'org-prueba', 'proyecto-prueba', 'equipo-prueba'))
+        try:
+            st, d = s.pedir('POST', '/api/config', {'accion': 'columna-agregar', 'nombre': 'Bloqueado', 'grupo': 'en_curso'})
+            st2, d2 = s.pedir('POST', '/api/config', {'accion': 'columna-sacar', 'nombre': 'Active'})
+            st3, d3 = s.pedir('GET', '/api/config')
+            caso('vinculado: cambiar columnas 403; la configuracion dice columnas de solo lectura',
+                 st == 403 and st2 == 403 and d3.get('escribe_columnas') is False and
+                 [x['nombre'] for x in d3.get('columnas', [])] == ['New', 'Active', 'Resolved', 'Closed'], (d, d2, d3))
+            caso('vinculado: no se creo ningun tablero.json', not os.path.exists(os.path.join(tba, 'tablero.json')))
+        finally:
+            s.bajar()
+    finally:
+        os.environ.pop('AZDO_PAT', None)
+    js = open(os.path.join(PAGINA, 'app.js'), encoding='utf-8').read()
+    caso('la pagina no usa innerHTML ni outerHTML ni insertAdjacentHTML',
+         not re.search(r'innerHTML|outerHTML|insertAdjacentHTML|document\.write', js))
+    caso('la pagina tiene el boton de Configuracion y el dialogo del motivo',
+         'id="configuracion"' in open(os.path.join(PAGINA, 'index.html'), encoding='utf-8').read() and
+         'id="motivo-dialogo"' in open(os.path.join(PAGINA, 'index.html'), encoding='utf-8').read())
+
+
 def correr_casos(tmp):
     # --- proceso real (interfaz de linea de comandos): nunca abierto -> se apaga solo a su tope, con 0
     tb0 = modulo_tmp(tmp, 'mod0', DEC_LOCAL)
@@ -628,6 +816,8 @@ def correr_casos(tmp):
         caso('latido de otro origen: 403', st == 403, d)
     finally:
         st_l.bajar()
+
+    probar_config(mod, tmp, falso)
 
     # --- render del markdown (bin/tablero-visual/md.js) con un DOM minimo en node: sin script, sin on*, sin externos
     probar_render(tmp)
