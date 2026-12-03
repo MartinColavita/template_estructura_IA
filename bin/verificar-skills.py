@@ -31,6 +31,9 @@ texto que se carga siempre: AGENTS.md o la skill del orquestador. Claude Code li
 skill que depende solo de su descripcion deja de dispararse, y nadie se entera (code.claude.com/docs, skills).
 Con la Puerta de Skills adoptada, una skill que declara metadata.seccion (o esta en ASIGNADAS) tambien pasa si
 la PUERTA de su seccion esta nombrada ahi: la puerta la rutea por su indice generado.
+Y el MAPA DEL REPO (M-090): cada carpeta o archivo VERSIONADO del primer nivel (git ls-files) tiene su fila en la
+tabla de README.md (Estructura del repositorio), de donde bin/generar-informe.py toma la descripcion. HALLAZGO en el
+template (AGENTS.md conserva el marcador del proyecto), AVISO en un proyecto instanciado; sin git, no se verifica.
 Y la PUERTA DE SKILLS (bin/puerta-skills.py, cargado como modulo): cada skill con su seccion, una puerta por
 seccion, el indice de cada puerta y skillOverrides de .claude/settings.json al dia. Sus problemas son HALLAZGO; si
 ninguna skill declara metadata.seccion, la Puerta no esta adoptada y no frena; si el modulo no se puede cargar, esa
@@ -126,6 +129,57 @@ def ruteo(raiz, puerta_de=None):
         return bool(n) and re.search(r'`%s`|\[\[%s(\]\]|[|#])' % (re.escape(n), re.escape(n)), texto) is not None
     puerta_de = puerta_de or {}
     return [n for n in nombres if not nombrada(n) and not nombrada(puerta_de.get(n))]
+
+
+def filas_mapa(texto):
+    """[(rutas, descripcion, se_versiona)] de la tabla de README.md §Estructura del repositorio; rutas = lo que va
+    entre acentos graves en la primera celda. La usa tambien bin/generar-informe.py (una sola fuente, M-090)."""
+    m = re.search(r'^## [^\n]*Estructura del repositorio[^\n]*\n(.*?)(?=^## |\Z)', texto, re.M | re.S)
+    filas = []
+    for l in (m.group(1) if m else '').split('\n'):
+        if not l.startswith('|') or l.startswith('|-'):
+            continue
+        c = [x.strip() for x in l.strip().strip('|').split('|')]
+        rutas = re.findall(r'`([^`]+)`', c[0])
+        if rutas and len(c) >= 2:
+            filas.append((rutas, c[1], c[2] if len(c) > 2 else ''))
+    return filas
+
+
+def es_template(raiz):
+    """Template = AGENTS.md todavia tiene el marcador del proyecto. Partido a proposito: instanciar.py reemplaza los
+    marcadores y el nombre del modulo de ejemplo en TODOS los archivos, este incluido (auditoria de M-090)."""
+    ruta = os.path.join(raiz, 'AGENTS.md')
+    if not os.path.isfile(ruta):
+        return False
+    with open(ruta, encoding='utf-8', errors='replace') as h:
+        return ('{{' + 'PROYECTO}}') in h.read()
+
+
+def mapa(raiz):
+    """M-090: las entradas VERSIONADAS del primer nivel (git ls-files) sin fila en la tabla del README.
+    {'verificado', 'template', 'faltan'}; sin README o sin git, verificado=False (no cambia el veredicto)."""
+    res = {'verificado': False, 'template': es_template(raiz), 'faltan': []}
+    ruta = os.path.join(raiz, 'README.md')
+    if not os.path.isfile(ruta):
+        res['motivo'] = 'no hay README.md'
+        return res
+    try:
+        import subprocess
+        r = subprocess.run(['git', '-C', raiz, 'ls-files', '-z'], capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        res['motivo'] = 'git no corrio (%s)' % type(e).__name__
+        return res
+    if r.returncode != 0:
+        res['motivo'] = 'no es un repositorio git'
+        return res
+    raices = sorted({p.split('/')[0] for p in r.stdout.decode('utf-8', 'replace').split('\0') if p})
+    with open(ruta, encoding='utf-8', errors='replace') as h:
+        filas = filas_mapa(h.read())
+    cubiertas = {x.strip().strip('/').split('/')[0] for rutas, _, _ in filas for x in rutas}
+    res['verificado'] = True
+    res['faltan'] = [n for n in raices if n not in cubiertas]
+    return res
 
 
 def puerta(raiz):
@@ -273,15 +327,16 @@ def main():
     pu = puerta(raiz)
     sin_ruteo = ruteo(raiz, pu.get('puerta_de'))
     probs_puerta = pu.get('problemas') or []
-    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta)
+    mp = mapa(raiz)
+    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or (mp['template'] and mp['faltan']))
     rc = HALLAZGO if hay_hallazgo else (SIN_DATOS if 'error' in pu else OK)
     veredicto = ['OK', 'HALLAZGO', 'SIN DATOS'][rc]
     if a.json:
         print(json.dumps({'veredicto': veredicto, 'skills': len(resultados), 'resultados': resultados, 'conteo': conteos,
-                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}},
+                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}, 'mapa': mp},
                          ensure_ascii=True, indent=1))
     else:
-        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s' % (
+        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s; mapa: %s' % (
             veredicto, len(resultados), len(con_hallazgo), len(con_aviso),
             '%d problema(s)' % len(conteos) if conteos else
             ('al dia' if documentos_de_conteo(raiz) else 'no se verificaron (no hay documentos que los anuncien)'),
@@ -289,7 +344,14 @@ def main():
             ('%d sin ruteo escrito' % len(sin_ruteo) if sin_ruteo else 'al dia'),
             'SIN DATOS (no se pudo cargar bin/puerta-skills.py: %s)' % pu['error'] if 'error' in pu else
             ('no adoptada (ninguna skill declara metadata.seccion)' if not pu['adoptada'] else
-             ('%d problema(s)' % len(probs_puerta) if probs_puerta else 'al dia'))))
+             ('%d problema(s)' % len(probs_puerta) if probs_puerta else 'al dia')),
+            ('no se verifico (%s)' % mp.get('motivo', '') if not mp['verificado'] else
+             ('%d sin fila en el README' % len(mp['faltan']) if mp['faltan'] else 'al dia'))))
+        if mp['faltan']:
+            print('  %s mapa: %s esta(n) versionado(s) en la raiz y no tiene(n) fila en la tabla de README.md '
+                  '(Estructura del repositorio): va una linea que diga que es, con el nombre entre acentos graves.%s' % (
+                      'HALLAZGO' if mp['template'] else 'AVISO   ', ' '.join(mp['faltan']),
+                      '' if mp['template'] else ' En un proyecto es AVISO: lo que agrega el proyecto no frena.'))
         for h in conteos:
             print('  HALLAZGO conteo: %s' % h)
         if sin_ruteo:

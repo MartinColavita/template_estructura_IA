@@ -29,18 +29,11 @@ OK, _, SIN_DATOS = 0, 1, 2
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SK = os.path.join(RAIZ, 'cerebro-digital', 'configuracion-ia', 'skills')
 MET = os.path.join(SK, 'desarrollo', 'references', 'metodo')
-GRUPOS = [
-    ('Cerebro Digital', ['cerebro-orquestador', 'cerebro-knowledge', 'cerebro-architect-ui', 'cerebro-mockup-design',
-                         'cerebro-ppt-generator', 'cerebro-meet-analyst', 'cognitive-doc-design', 'engram-memory-protocol', 'disenar-con-stitch']),
-    ('Pipeline Azure DevOps', ['tickets', 'redactar-tarea', 'estimar-story-points', 'consultar-backlog', 'analizar-tareas',
-                               'auditar-historia', 'auditar-tarea', 'sincronizar-backlog', 'planificar-lote',
-                               'cargar-a-azure', 'tomar-tarea', 'comentar-tarea', 'desarrollar-asignadas',
-                               'atender-hallazgos']),
-    ('Desarrollo, QA y evolución', ['arrancar-proyecto', 'desarrollo', 'absorber-aplicacion', 'planificar-modernizacion', 'caracterizar-comportamiento', 'modernizar-slice', 'disenar-pruebas', 'automatizar-e2e', 'mejorar-ecosistema', 'documentar-aplicacion']),
-    ('Puertas de función', ['arquitectura-e-infraestructura', 'despliegue-continuo', 'operacion-de-servidores',
-                            'seguridad', 'gestion-de-gitlab']),
-    ('Externa, a pedido (bin/instalar.py --con-archify; no viaja en el template)', ['archify']),
-]
+# Las 10 secciones de la Puerta de Skills (metadata.seccion; bin/puerta-skills.py), en el orden del README (M-090).
+TITULOS_SECCION = [('conocimiento', 'Conocimiento'), ('tickets', 'Tickets'), ('diseno', 'Diseño'),
+                   ('desarrollo', 'Desarrollo y QA'), ('modernizacion', 'Modernización'),
+                   ('arquitectura', 'Arquitectura e infraestructura'), ('despliegue', 'Despliegue'),
+                   ('operacion', 'Operación'), ('seguridad', 'Seguridad'), ('gitlab', 'GitLab')]
 ESCRIBEN_EN_EL_TABLERO = {'sincronizar-backlog', 'planificar-lote', 'cargar-a-azure', 'tomar-tarea', 'comentar-tarea', 'desarrollar-asignadas'}
 NUEVAS_HOY = {'arquitectura-e-infraestructura', 'despliegue-continuo', 'operacion-de-servidores', 'seguridad',
               'gestion-de-gitlab'}
@@ -181,6 +174,26 @@ def correr_doctor(rapido):
     return d['sondas'] if isinstance(d, dict) and 'sondas' in d else d
 
 
+def md_a_html(texto):
+    """El markdown de una celda del README, en HTML: escapa y pasa `codigo` y **negrita**."""
+    t = html.escape(texto, quote=False)
+    t = re.sub(r'`([^`]+)`', r'<code>\1</code>', t)
+    return re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t)
+
+
+def mapa_readme():
+    """Las filas de README.md §Estructura del repositorio, con el parser de bin/verificar-skills.py (el mismo que
+    controla que no falte ninguna): la descripcion de cada carpeta y archivo vive en un solo lugar (M-090)."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('vs_para_informe', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'verificar-skills.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.filas_mapa(leer(os.path.join(RAIZ, 'README.md')))
+    except Exception:
+        return []
+
+
 def sondas_readme():
     filas = []
     for l in leer(os.path.join(RAIZ, 'doctor', 'README.md')).split('\n'):
@@ -191,18 +204,36 @@ def sondas_readme():
     return filas
 
 
-def agrupar(sks):
-    """[(titulo, skills presentes)] de GRUPOS, sin los grupos vacios (archify no viaja: M-084), mas las sin grupo."""
-    agrupadas = []
-    vistos = set()
-    for titulo, lista in GRUPOS:
-        presentes = [n for n in lista if n in sks]
+def secciones_puerta():
+    """{seccion: {'puerta', 'skills'}} del modelo de bin/puerta-skills.py (cargado como modulo), o {} si no carga."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('pu_para_informe', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'puerta-skills.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.secciones(RAIZ)
+    except Exception:
+        return {}
+
+
+def agrupar(sks, secs):
+    """[(titulo, skills presentes, puerta)] por seccion de la Puerta, sin las vacias (archify no viaja: M-084), en el
+    orden de TITULOS_SECCION (las que no esten ahi, al final), mas las skills sin seccion."""
+    orden = [c for c, _ in TITULOS_SECCION] + sorted(c for c in secs if c not in dict(TITULOS_SECCION))
+    agrupadas, vistos = [], set()
+    for c in orden:
+        e = secs.get(c)
+        if not e:
+            continue
+        puerta = e.get('puerta')
+        presentes = [n for n in e['skills'] if n in sks]
+        presentes.sort(key=lambda n: (n != puerta, n))
         vistos.update(presentes)
         if presentes:
-            agrupadas.append((titulo, presentes))
+            agrupadas.append(('%s (%s)' % (dict(TITULOS_SECCION).get(c, c), c), presentes, puerta))
     sobrantes = [n for n in sks if n not in vistos]
     if sobrantes:
-        agrupadas.append(('Sin grupo asignado (revisar el informe)', sobrantes))
+        agrupadas.append(('Sin sección de la Puerta (revisar metadata.seccion)', sobrantes, None))
     return agrupadas
 
 
@@ -415,7 +446,7 @@ def generar(rapido):
     metodos = sorted(os.path.basename(p) for p in glob.glob(os.path.join(MET, '*.md')))
     total_casos = sum(int(re.match(r'(\d+)', d).group(1)) for _, e, d in pruebas if e == 'OK' and re.match(r'\d+', d))
     suites_ok = sum(1 for _, e, _ in pruebas if e == 'OK')
-    agrupadas = agrupar(sks)
+    agrupadas = agrupar(sks, secciones_puerta())
     ahora = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
 
     secciones = [
@@ -464,17 +495,14 @@ def generar(rapido):
 
     # 2 mapa
     H.append('<section id="mapa"><h2>02 · Mapa del esqueleto</h2><p class="lead">Un repositorio de conocimiento y reglas; el código de la aplicación vive en repositorios propios que se clonan adentro de <code>back/</code> y <code>front/</code> (DEC-001); las pruebas de punta a punta, en <code>qa/</code>, versionadas acá.</p>')
-    H.append('<table><tr><th>Carpeta</th><th>Qué es</th></tr>')
-    for c, q in (('AGENTS.md · CLAUDE.md · GEMINI.md · opencode.json', 'Las reglas y las barreras, una sola fuente; los otros tres la importan para Claude Code, Gemini CLI y opencode. Antigravity la lee nativa.'),
-                 ('cerebro-digital/', 'El Cerebro Digital (OKF): contexto, fuentes, roadmap, log, el módulo con sus seis pilares, la configuración de IA (agentes, skills, orquestador, mejoras, integraciones MCP).'),
-                 ('.claude/skills · .agents/skills', 'Espejos versionados de las skills, idénticos a la fuente (el hook y el instalador lo verifican). Los agentes se materializan por máquina.'),
-                 ('bin/', 'Scripts determinísticos (Python, biblioteca estándar, exit 0/1/2) y sus pruebas; instalador, instanciador, sincronizadores.'),
-                 ('doctor/', 'El Doctor: 23 sondas sobre el repositorio y, si hay código clonado, sobre el código.'),
-                 ('tablero/', 'El toolkit de tickets: método, plantillas, checklists, ejemplos neutros, guías HTML.'),
-                 ('back/ · front/ · infra/ · qa/', 'Dónde se clonan los repositorios de código, que traen sus skills scoped (back 6, front 5); en infra/, el de infraestructura; en qa/, las pruebas de punta a punta, versionadas acá.'),
-                 ('documentos/ · borrador/ · entregables/', 'Lo que se recibe del equipo funcional; el borrador de trabajo (no se versiona); lo promovido.'),
-                 ('.githooks/ · .gitlab-ci.yml', 'El hook pre-commit (espejos, conteos, BOM, control chars, especificación de skills) y el pipeline opcional del propio Cerebro.')):
-        H.append('<tr><td><code>%s</code></td><td>%s</td></tr>' % (html.escape(c), q))
+    H.append('<p>Una fila por carpeta y por archivo versionado de la raíz, tomada de la tabla del <code>README.md</code> (una sola fuente: M-090).</p>')
+    H.append('<table><tr><th>Carpeta o archivo</th><th>Qué es</th><th>Se versiona</th></tr>')
+    filas = mapa_readme()
+    if not filas:
+        H.append('<tr><td colspan="3">SIN DATOS: no se pudo leer la tabla del README (§Estructura del repositorio).</td></tr>')
+    for rutas, desc, version in filas:
+        H.append('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (
+            ' · '.join('<code>%s</code>' % html.escape(x) for x in rutas), md_a_html(desc), md_a_html(version)))
     H.append('</table><h3>El Cerebro, por dentro</h3>' + arbol_cerebro())
     H.append('<p>Los seis pilares del módulo: <b>funcional/</b> (el qué: reglas <code>RN-&lt;MOD&gt;-nnn</code>, flujos con su bloque <code>## Derivación a backlog</code>), <b>metodologia/</b> (cómo trabaja el equipo), <b>arquitectura/</b> (cómo se construye: <code>DEC-nnn</code>, esqueleto, C1..C8) , <b>aplicacion/</b> (qué existe y qué se aprendió: <code>mapa.md</code>, <code>AP-nnn</code>, <code>DT-nnn</code>), <b>operacion/</b> (lo que corre: el inventario autorizado, <code>RB-nnn</code>, <code>INC-nnn</code>) y <b>seguridad/</b> (política, <code>V-nnn</code>, modelos de amenazas). <code>pendientes.md</code> (<code>P-nnn</code>) cruza a todos.</p></section>')
 
@@ -535,11 +563,11 @@ def generar(rapido):
 
     # 8 skills
     H.append('<section id="skills"><h2>08 · Skills (%d canónicas + %d scoped)</h2><p class="lead">Una pregunta por skill, sin solapes. La fuente es <code>cerebro-digital/configuracion-ia/skills/</code>; los espejos se regeneran con <code>bin/sync-skills</code> y el hook exige que sean idénticos y que cada <code>SKILL.md</code> cumpla la especificación abierta (nombre igual a la carpeta, descripción de hasta 1024 caracteres).</p>' % (len(sks), len(sc['back']) + len(sc['front'])))
-    for titulo, lista in agrupadas:
+    for titulo, lista, puerta_sec in agrupadas:
         H.append('<h3>%s (%d)</h3><div class="cards">' % (html.escape(titulo), len(lista)))
         for n in lista:
             s = sks[n]
-            marcas = ''
+            marcas = badge('puerta', 'acento') if n == puerta_sec else ''
             if n in ESCRIBEN_EN_EL_TABLERO:
                 marcas += badge('escribe en el tablero', 'warn')
             if n in NUEVAS_HOY:

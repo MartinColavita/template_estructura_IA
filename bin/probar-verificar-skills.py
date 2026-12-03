@@ -231,6 +231,66 @@ def main():
          r.stdout[:300])
     shutil.rmtree(sin_mod, ignore_errors=True)
 
+    # M-090: el MAPA DEL REPO. Cada carpeta o archivo VERSIONADO del primer nivel tiene su fila en la tabla de
+    # README.md §Estructura del repositorio. HALLAZGO en el template (existe modulo-ejemplo/), AVISO en un proyecto.
+    mp = tempfile.mkdtemp(prefix='probar-skills-mapa-')
+    skill(mp, 'bien', '---\nname: bien\ndescription: x\n---\n')
+    readme = ('# P\n\n## \U0001F4C2 Estructura del repositorio\n\n| Carpeta o archivo | Qué es | Se versiona |\n'
+              '|---|---|---|\n| `cerebro-digital/` | El Cerebro | Sí |\n| `README.md` | Esta portada | Sí |\n'
+              '| `.github/workflows/x.yml` | El CI | Sí |\n\n## Skills del Ecosistema (1 habilidades)\n\n- `bien`\n'
+              '\n| `suelto.txt` | fuera de la tabla | |\n')
+    with open(os.path.join(mp, 'README.md'), 'w', encoding='utf-8', newline='\n') as h:
+        h.write(readme)
+    for rel in ('suelto.txt', '.github/workflows/x.yml', 'sin-versionar.txt'):
+        os.makedirs(os.path.dirname(os.path.join(mp, rel)) or mp, exist_ok=True)
+        open(os.path.join(mp, rel), 'w').write('x\n')
+    rc, out = correr(mp, '--json')
+    d = json.loads(out)
+    caso('mapa: sin repositorio git no se verifica y no cambia el veredicto',
+         rc == 0 and d.get('mapa', {}).get('verificado') is False, out[:300])
+    g = subprocess.run(['git', 'init', '-q', mp], capture_output=True)
+    subprocess.run(['git', '-C', mp, 'add', 'README.md', 'suelto.txt', '.github', 'cerebro-digital'], capture_output=True)
+    if g.returncode != 0:
+        caso('mapa: git disponible para la prueba', False, 'git init fallo')
+    rc, out = correr(mp, '--json')
+    d = json.loads(out)
+    caso('mapa en un proyecto: un archivo versionado sin fila es AVISO (no frena); lo sin versionar no cuenta',
+         rc == 0 and d.get('mapa', {}).get('faltan') == ['suelto.txt'] and d['mapa'].get('template') is False, out[:400])
+    rc, out = correr(mp)
+    caso('mapa en un proyecto: el texto lo dice como AVISO', 'AVISO    mapa' in out and 'suelto.txt' in out, out[:400])
+    # Un proyecto instanciado: instanciar.py renombra modulo-ejemplo/ y reemplaza ese texto EN TODOS LOS ARCHIVOS,
+    # tambien en este script. La marca de template tiene que sobrevivir a ese reemplazo (auditoria de M-090).
+    os.makedirs(os.path.join(mp, 'cerebro-digital', 'reservas'))
+    inst = tempfile.mkdtemp(prefix='probar-skills-instanciado-')
+    for nombre in ('verificar-skills.py', 'puerta-skills.py'):
+        with open(os.path.join(AQUI, nombre), encoding='utf-8') as h:
+            t_ = h.read().replace('modulo-' + 'ejemplo', 'reservas')
+        with open(os.path.join(inst, nombre), 'w', encoding='utf-8', newline='\n') as h:
+            h.write(t_)
+    r = subprocess.run([sys.executable, '-I', os.path.join(inst, 'verificar-skills.py'), mp, '--json'],
+                       capture_output=True, text=True, encoding='utf-8', errors='replace')
+    try:
+        d = json.loads(r.stdout)
+    except ValueError:
+        d = {}
+    caso('mapa con el script ya instanciado (modulo-ejemplo reemplazado): el faltante sigue siendo AVISO, no HALLAZGO',
+         r.returncode == 0 and d.get('mapa', {}).get('template') is False, r.stdout[:300])
+    shutil.rmtree(inst, ignore_errors=True)
+    # El template: AGENTS.md todavia tiene el marcador del proyecto sin reemplazar.
+    with open(os.path.join(mp, 'AGENTS.md'), 'w', encoding='utf-8', newline='\n') as h:
+        h.write('# ' + '{{' + 'PROYECTO}}\n\n**1 habilidades**\n')
+    rc, out = correr(mp, '--json')
+    d = json.loads(out)
+    caso('mapa en el template (AGENTS.md con el marcador del proyecto): el mismo faltante es HALLAZGO',
+         rc == 1 and d.get('mapa', {}).get('faltan') == ['suelto.txt'] and d['mapa'].get('template') is True, out[:400])
+    with open(os.path.join(mp, 'README.md'), 'w', encoding='utf-8', newline='\n') as h:
+        h.write(readme.replace('| `README.md` |', '| `README.md` · `suelto.txt` |'))
+    rc, out = correr(mp, '--json')
+    d = json.loads(out)
+    caso('mapa: con todo en la tabla (varios por fila, y una ruta cubre su carpeta) queda al dia',
+         rc == 0 and d.get('mapa', {}).get('faltan') == [] and d['mapa'].get('verificado') is True, out[:400])
+    shutil.rmtree(mp, ignore_errors=True)
+
     for d_ in (tmp, solo_bien, vacio):
         shutil.rmtree(d_, ignore_errors=True)
     fallas = [n for n, ok, _ in ESPERADOS if not ok]
