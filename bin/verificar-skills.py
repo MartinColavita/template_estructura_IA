@@ -18,7 +18,26 @@ scoped de back/ y front/, las que existan):
   - name: obligatorio, 1..64, ^[a-z0-9]+(-[a-z0-9]+)*$, igual al nombre de la carpeta;
   - description: obligatoria, 1..1024 caracteres (el texto ya plegado, como lo lee la herramienta);
   - sin BOM (rompe el frontmatter);
-  - AVISO (no frena) si el cuerpo pasa de 500 lineas: la especificacion recomienda mover detalle a references/.
+  - AVISO (no frena) si el cuerpo pasa de 500 lineas: la especificacion recomienda mover detalle a references/;
+  - el TAMANO frente a la compactacion: Claude Code re-inyecta cada skill usada hasta ~5.000 tokens y corta el final;
+    mas de 12500 caracteres (~5.000 tokens medidos) es HALLAZGO y mas de 12000, AVISO (salvo las VENDIDAS).
+Y una vez, sobre la fuente: que el numero de skills que anuncian AGENTS.md, README.md e INSTALACION.md sea el real,
+y que README.md y cerebro-digital/index.md las nombren a todas (CONTEOS y LISTAS). Un numero afirmado que nadie
+verifica envejece en silencio. Antes este control estaba copiado en el hook, los dos CI y el Doctor; ahora lo
+hace esto, y el Doctor toma de aca sus patrones.
+Y el RUTEO ESCRITO: que cada skill de la fuente este nombrada (entre acentos graves o doble corchete) en un
+texto que se carga siempre: AGENTS.md o la skill del orquestador. Claude Code lista las skills con un cupo (el
+1% del contexto) y, cuando se desborda, saca las DESCRIPCIONES de las menos usadas y deja solo el nombre: una
+skill que depende solo de su descripcion deja de dispararse, y nadie se entera (code.claude.com/docs, skills).
+Con la Puerta de Skills adoptada, una skill que declara metadata.seccion (o esta en ASIGNADAS) tambien pasa si
+la PUERTA de su seccion esta nombrada ahi: la puerta la rutea por su indice generado.
+Y el MAPA DEL REPO (M-090): cada carpeta o archivo VERSIONADO del primer nivel (git ls-files) tiene su fila en la
+tabla de README.md (Estructura del repositorio), de donde bin/generar-informe.py toma la descripcion. HALLAZGO en el
+template (AGENTS.md conserva el marcador del proyecto), AVISO en un proyecto instanciado; sin git, no se verifica.
+Y la PUERTA DE SKILLS (bin/puerta-skills.py, cargado como modulo): cada skill con su seccion, una puerta por
+seccion, el indice de cada puerta y skillOverrides de .claude/settings.json al dia. Sus problemas son HALLAZGO; si
+ninguna skill declara metadata.seccion, la Puerta no esta adoptada y no frena; si el modulo no se puede cargar, esa
+parte es SIN DATOS (2), nunca OK.
 
 QUE NO HACE. No lee el cuerpo ni juzga si la skill esta bien escrita. No modifica nada. Solo biblioteca
 estandar. ASCII puro.
@@ -35,12 +54,149 @@ RAICES = ('cerebro-digital/configuracion-ia/skills', '.agents/skills', '.claude/
           'back/.claude/skills', 'back/.agents/skills', 'front/.claude/skills', 'front/.agents/skills')
 NOMBRE = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 MAX_NOMBRE, MAX_DESC, MAX_LINEAS = 64, 1024, 500
+# Compactacion: Claude Code re-inyecta cada skill usada hasta 5.000 tokens (25.000 entre todas; la mas vieja se cae
+# primero) y corta el FINAL (code.claude.com/docs, context-window). Sin tokenizador se mide en caracteres. Medido el
+# 2026-11-25 con el modelo (uso de tokens de claude -p con y sin el archivo): nuestras skills, en castellano con
+# markdown, dan ~2,6 caracteres por token (cerebro-orquestador: 21.354 car. = ~8.350 tokens; 14.990 = ~5.690).
+# 5.000 tokens son ~12.800 caracteres con la peor relacion medida (2,56): mas de 12500 es HALLAZGO (se pierde el
+# final); mas de 12000, AVISO (margen).
+MAX_CARACTERES, AVISO_CARACTERES = 12500, 12000
 # Frases que quedaron de una fusion a medias o del proyecto de origen. Si una skill las dice, manda a un
 # flujo que ya no existe o contradice a DEC-005/DEC-006. Se buscan en todos los .md de la skill (SKILL.md
 # y references/), salvo en las skills vendidas de terceros (VENDIDAS), que no se editan.
 FRASES_MUERTAS = ('solo para Orca', 'Solo en Orca', 'trabajar-con-intellij', 'Tarea de Azure',
                   'verifica siempre el otro', 'exclusiva de su entorno', 'Sin el otro motor')
 VENDIDAS = {'archify'}
+CONTEOS = (('AGENTS.md', r'\*\*([0-9]+) habilidades\*\*'),
+           ('README.md', r'Skills del Ecosistema \(([0-9]+) habilid'),
+           ('INSTALACION.md', r'[Ll]as \*\*([0-9]+) skills\*\*'),
+           ('COMO-USAR-ESTE-TEMPLATE.md', r'Los agentes y las ([0-9]+) skills'))
+LISTAS = ('README.md', 'cerebro-digital/index.md')
+ORQUESTADOR = 'cerebro-orquestador'
+RUTEO = ('AGENTS.md', RAICES[0] + '/' + ORQUESTADOR + '/SKILL.md')
+
+
+def documentos_de_conteo(raiz):
+    """Los documentos de CONTEOS y LISTAS que existen en esta raiz (los que se pueden verificar)."""
+    return [a for a in dict.fromkeys([c[0] for c in CONTEOS] + list(LISTAS)) if os.path.isfile(os.path.join(raiz, a))]
+
+
+def conteo(raiz):
+    """Lo que no cierra entre las skills de la fuente y lo que anuncian los documentos (lista vacia = todo bien)."""
+    fuente = os.path.join(raiz, RAICES[0])
+    if not os.path.isdir(fuente):
+        return []
+    nombres = sorted(d for d in os.listdir(fuente) if os.path.isdir(os.path.join(fuente, d)) and not d.startswith('.'))
+    res = []
+    for arch, patron in CONTEOS:
+        ruta = os.path.join(raiz, arch)
+        if not os.path.isfile(ruta):
+            continue
+        with open(ruta, encoding='utf-8', errors='replace') as h:
+            m = re.search(patron, h.read())
+        if not m:
+            res.append('%s: no encontre el conteo de skills (si cambio la redaccion, actualizar CONTEOS en '
+                       'bin/verificar-skills.py)' % arch)
+        elif int(m.group(1)) != len(nombres):
+            res.append('%s dice %s skills y en la fuente hay %d' % (arch, m.group(1), len(nombres)))
+    for arch in LISTAS:
+        ruta = os.path.join(raiz, arch)
+        if not os.path.isfile(ruta):
+            continue
+        with open(ruta, encoding='utf-8', errors='replace') as h:
+            texto = h.read()
+        faltan = [n for n in nombres if n not in texto]
+        if faltan:
+            res.append('%s no nombra estas skills: %s (va el nombre en la lista, no solo el numero)' % (arch, ' '.join(faltan)))
+    return res
+
+
+def ruteo(raiz, puerta_de=None):
+    """Skills de la fuente que ningun texto de RUTEO nombra, o None si no hay orquestador (nada que verificar).
+    puerta_de = {skill: la puerta de su seccion}: una skill tambien pasa si su puerta esta nombrada."""
+    fuente = os.path.join(raiz, RAICES[0])
+    if not os.path.isfile(os.path.join(fuente, ORQUESTADOR, 'SKILL.md')):
+        return None
+    texto = ''
+    for arch in RUTEO:
+        ruta = os.path.join(raiz, arch)
+        if os.path.isfile(ruta):
+            with open(ruta, encoding='utf-8', errors='replace') as h:
+                texto += h.read() + ' '
+    nombres = sorted(d for d in os.listdir(fuente) if os.path.isdir(os.path.join(fuente, d)) and not d.startswith('.'))
+
+    def nombrada(n):
+        return bool(n) and re.search(r'`%s`|\[\[%s(\]\]|[|#])' % (re.escape(n), re.escape(n)), texto) is not None
+    puerta_de = puerta_de or {}
+    return [n for n in nombres if not nombrada(n) and not nombrada(puerta_de.get(n))]
+
+
+def filas_mapa(texto):
+    """[(rutas, descripcion, se_versiona)] de la tabla de README.md §Estructura del repositorio; rutas = lo que va
+    entre acentos graves en la primera celda. La usa tambien bin/generar-informe.py (una sola fuente, M-090)."""
+    m = re.search(r'^## [^\n]*Estructura del repositorio[^\n]*\n(.*?)(?=^## |\Z)', texto, re.M | re.S)
+    filas = []
+    for l in (m.group(1) if m else '').split('\n'):
+        if not l.startswith('|') or l.startswith('|-'):
+            continue
+        c = [x.strip() for x in l.strip().strip('|').split('|')]
+        rutas = re.findall(r'`([^`]+)`', c[0])
+        if rutas and len(c) >= 2:
+            filas.append((rutas, c[1], c[2] if len(c) > 2 else ''))
+    return filas
+
+
+def es_template(raiz):
+    """Template = AGENTS.md todavia tiene el marcador del proyecto. Partido a proposito: instanciar.py reemplaza los
+    marcadores y el nombre del modulo de ejemplo en TODOS los archivos, este incluido (auditoria de M-090)."""
+    ruta = os.path.join(raiz, 'AGENTS.md')
+    if not os.path.isfile(ruta):
+        return False
+    with open(ruta, encoding='utf-8', errors='replace') as h:
+        return ('{{' + 'PROYECTO}}') in h.read()
+
+
+def mapa(raiz):
+    """M-090: las entradas VERSIONADAS del primer nivel (git ls-files) sin fila en la tabla del README.
+    {'verificado', 'template', 'faltan'}; sin README o sin git, verificado=False (no cambia el veredicto)."""
+    res = {'verificado': False, 'template': es_template(raiz), 'faltan': []}
+    ruta = os.path.join(raiz, 'README.md')
+    if not os.path.isfile(ruta):
+        res['motivo'] = 'no hay README.md'
+        return res
+    try:
+        import subprocess
+        r = subprocess.run(['git', '-C', raiz, 'ls-files', '-z'], capture_output=True, timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        res['motivo'] = 'git no corrio (%s)' % type(e).__name__
+        return res
+    if r.returncode != 0:
+        res['motivo'] = 'no es un repositorio git'
+        return res
+    raices = sorted({p.split('/')[0] for p in r.stdout.decode('utf-8', 'replace').split('\0') if p})
+    with open(ruta, encoding='utf-8', errors='replace') as h:
+        filas = filas_mapa(h.read())
+    cubiertas = {x.strip().strip('/').split('/')[0] for rutas, _, _ in filas for x in rutas}
+    res['verificado'] = True
+    res['faltan'] = [n for n in raices if n not in cubiertas]
+    return res
+
+
+def puerta(raiz):
+    """La Puerta de Skills (bin/puerta-skills.py, cargado como modulo, como hace el Doctor con este script):
+    {'adoptada', 'problemas', 'notas', 'puerta_de'}, o {'error'} si no se pudo cargar o fallo (SIN DATOS, nunca OK)."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            'puerta_skills_para_verificar', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'puerta-skills.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        secs = mod.secciones(raiz)
+        return {'adoptada': mod.adoptada(raiz), 'problemas': [list(p) for p in mod.problemas(raiz)],
+                'notas': mod.notas(raiz),
+                'puerta_de': {n: e['puerta'] for e in secs.values() if e['puerta'] for n in e['skills']}}
+    except Exception as e:  # noqa: BLE001 -- cualquier falla de esta parte es SIN DATOS de esta parte
+        return {'error': '%s: %s' % (type(e).__name__, e)}
 
 
 def frontmatter(texto):
@@ -135,7 +291,15 @@ def revisar(carpeta, raiz_rel):
     lineas = texto.count('\n') + 1
     if lineas > MAX_LINEAS:
         avisos.append('SKILL.md de %d lineas (la especificacion recomienda menos de %d; mover detalle a references/)' % (lineas, MAX_LINEAS))
-    return {'skill': rel, 'name': nombre, 'description_len': len(desc), 'lineas': lineas,
+    caracteres = len(texto)
+    if nombre_carpeta not in VENDIDAS:
+        if caracteres > MAX_CARACTERES:
+            hallazgos.append('SKILL.md de %d caracteres (maximo %d, ~5.000 tokens): al compactar, Claude Code la re-inyecta '
+                             'cortada y se pierde el final; lo que no se negocia, arriba, y el detalle a references/' % (caracteres, MAX_CARACTERES))
+        elif caracteres > AVISO_CARACTERES:
+            avisos.append('SKILL.md de %d caracteres (mas de %d): cerca del tope de %d que sobrevive a la compactacion'
+                          % (caracteres, AVISO_CARACTERES, MAX_CARACTERES))
+    return {'skill': rel, 'name': nombre, 'description_len': len(desc), 'lineas': lineas, 'caracteres': caracteres,
             'hallazgos': hallazgos, 'avisos': avisos}
 
 
@@ -159,11 +323,46 @@ def main():
         return SIN_DATOS
     con_hallazgo = [x for x in resultados if x['hallazgos']]
     con_aviso = [x for x in resultados if x['avisos']]
-    veredicto = 'HALLAZGO' if con_hallazgo else 'OK'
+    conteos = conteo(raiz)
+    pu = puerta(raiz)
+    sin_ruteo = ruteo(raiz, pu.get('puerta_de'))
+    probs_puerta = pu.get('problemas') or []
+    mp = mapa(raiz)
+    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or (mp['template'] and mp['faltan']))
+    rc = HALLAZGO if hay_hallazgo else (SIN_DATOS if 'error' in pu else OK)
+    veredicto = ['OK', 'HALLAZGO', 'SIN DATOS'][rc]
     if a.json:
-        print(json.dumps({'veredicto': veredicto, 'skills': len(resultados), 'resultados': resultados}, ensure_ascii=True, indent=1))
+        print(json.dumps({'veredicto': veredicto, 'skills': len(resultados), 'resultados': resultados, 'conteo': conteos,
+                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}, 'mapa': mp},
+                         ensure_ascii=True, indent=1))
     else:
-        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso' % (veredicto, len(resultados), len(con_hallazgo), len(con_aviso)))
+        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s; mapa: %s' % (
+            veredicto, len(resultados), len(con_hallazgo), len(con_aviso),
+            '%d problema(s)' % len(conteos) if conteos else
+            ('al dia' if documentos_de_conteo(raiz) else 'no se verificaron (no hay documentos que los anuncien)'),
+            'no se verifico (no hay skill %s)' % ORQUESTADOR if sin_ruteo is None else
+            ('%d sin ruteo escrito' % len(sin_ruteo) if sin_ruteo else 'al dia'),
+            'SIN DATOS (no se pudo cargar bin/puerta-skills.py: %s)' % pu['error'] if 'error' in pu else
+            ('no adoptada (ninguna skill declara metadata.seccion)' if not pu['adoptada'] else
+             ('%d problema(s)' % len(probs_puerta) if probs_puerta else 'al dia')),
+            ('no se verifico (%s)' % mp.get('motivo', '') if not mp['verificado'] else
+             ('%d sin fila en el README' % len(mp['faltan']) if mp['faltan'] else 'al dia'))))
+        if mp['faltan']:
+            print('  %s mapa: %s esta(n) versionado(s) en la raiz y no tiene(n) fila en la tabla de README.md '
+                  '(Estructura del repositorio): va una linea que diga que es, con el nombre entre acentos graves.%s' % (
+                      'HALLAZGO' if mp['template'] else 'AVISO   ', ' '.join(mp['faltan']),
+                      '' if mp['template'] else ' En un proyecto es AVISO: lo que agrega el proyecto no frena.'))
+        for h in conteos:
+            print('  HALLAZGO conteo: %s' % h)
+        if sin_ruteo:
+            print('  HALLAZGO ruteo: %s no esta(n) nombrada(s) en AGENTS.md ni en la skill %s, ni la puerta de su '
+                  'seccion: su unico disparo es la descripcion, que se cae del listado cuando hay muchas skills. Va una '
+                  'linea de ruteo, con el nombre entre acentos graves (o el de la puerta, si la skill declara '
+                  'metadata.seccion).' % (' '.join(sin_ruteo), ORQUESTADOR))
+        for codigo, texto in probs_puerta:
+            print('  HALLAZGO puerta %s: %s' % (codigo, texto))
+        for n in pu.get('notas') or []:
+            print('  AVISO    puerta: %s' % n)
         for x in con_hallazgo:
             for h in x['hallazgos']:
                 print('  HALLAZGO %s: %s' % (x['skill'], h))
@@ -171,7 +370,7 @@ def main():
             for v in x['avisos']:
                 print('  AVISO    %s: %s' % (x['skill'], v))
         print('  Regla: name == carpeta, [a-z0-9-], <= %d; description 1..%d caracteres; sin BOM; sin frases muertas (%s). Fuente: agentskills.io/specification' % (MAX_NOMBRE, MAX_DESC, ', '.join(FRASES_MUERTAS)))
-    return HALLAZGO if con_hallazgo else OK
+    return rc
 
 
 if __name__ == '__main__':

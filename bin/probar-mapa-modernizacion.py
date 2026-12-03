@@ -11,6 +11,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'mapa-modernizacion.py')
@@ -25,8 +27,8 @@ def caso(nombre, ok, detalle=''):
 
 
 def correr(*args):
-    r = subprocess.run([sys.executable, '-I', SCRIPT] + list(args), capture_output=True, text=True, encoding='utf-8', errors='replace')
-    return r.returncode, r.stdout + r.stderr
+    rc, o, e = _prueba.lanzar(SCRIPT, args, env=None)
+    return rc, o + e
 
 
 def escribir(p, t):
@@ -88,7 +90,14 @@ def main():
     par = os.path.join(tmp, 'paridad.json')
     resultado_firmado(par, golden_firma=g['firma'])
     rc, out = correr('corte', mod, '--slice', 'reservas', '--paridad', par)
-    caso('corte con todo en orden (golden y resultado firmados): OK (0), 8 de 8', rc == 0 and '8 de 8' in out, out[:500])
+    caso('corte con todo en orden (golden y resultado firmados): OK (0), 9 de 9', rc == 0 and '9 de 9' in out, out[:500])
+    resultado_firmado(par, golden_firma=g['firma'], filas=[{'id': 'RC-03', 'resultado': 'SIN DATOS'}])
+    rc, out = correr('corte', mod, '--slice', 'reservas', '--paridad', par)
+    caso('un resultado en OK pero con un caso sin comparar (de un paridad.py viejo): HALLAZGO', rc == 1 and 'FALTA ningun caso de la paridad quedo sin comparar' in out, out[:500])
+    resultado_firmado(par, golden_firma=g['firma'], filas=[{'id': 'RC-03', 'resultado': 'sin comparar, aceptado'}])
+    rc, out = correr('corte', mod, '--slice', 'reservas', '--paridad', par)
+    caso('un caso sin comparar aceptado por una persona: OK, pero lo avisa', rc == 0 and 'AVISO casos sin comparar' in out and 'RC-03' in out, out[:500])
+    resultado_firmado(par, golden_firma=g['firma'])
     # resultado escrito a mano: no es evidencia
     with open(par, 'w', encoding='utf-8') as h:
         json.dump({'veredicto': 'OK', 'slice': 'reservas', 'fecha': datetime.date.today().isoformat(), 'golden': 'golden-reservas.json', 'aceptadas_sin_aprobar': []}, h)
@@ -126,6 +135,8 @@ def main():
     escribir(ver, '```\nVEREDICTO-INICIO\n5        verificar-tdd   : OK   -- script: OK (modo caracterizacion), criterio: ok\n5-bis    code-review     : OK\n5-ter    auditar-codigo  : OK\n5-quater C1..C8          : C1 OK\nBLOQUEANTES: 0   SIN DATOS (no se pudo mirar): 0   SIN DATOS (pendiente declarado): 0\nVerificado por: Claude Code\nVEREDICTO-FIN\n```\n')
     rc, out = correr('corte', mod, '--slice', 'usuarios', '--veredicto', ver)
     caso('refactor con veredicto en OK y caracterizacion: OK (0), 8 de 8', rc == 0 and '8 de 8' in out, out[:500])
+    rc, out = correr('corte', mod, '--slice', 'reservas', '--veredicto', ver)
+    caso('migracion con --veredicto y sin --paridad: SIN DATOS (2), el veredicto no reemplaza a la paridad', rc == 2 and 'paridad' in out, out[:300])
     rc, out = correr('corte', mod, '--slice', 'usuarios')
     caso('refactor sin --veredicto: SIN DATOS (2)', rc == 2 and 'veredicto' in out)
     escribir(ver, '```\nVEREDICTO-INICIO\n5        verificar-tdd   : HALLAZGO\nBLOQUEANTES: 1\nVEREDICTO-FIN\n```\n')

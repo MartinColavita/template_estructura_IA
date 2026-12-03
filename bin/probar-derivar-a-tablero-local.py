@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'derivar-a-tablero-local.py')
@@ -27,8 +29,8 @@ def caso(nombre, ok, detalle=''):
 
 
 def correr(*args):
-    r = subprocess.run([sys.executable, '-I', SCRIPT] + list(args), capture_output=True, text=True, encoding='utf-8', errors='replace')
-    return r.returncode, r.stdout + r.stderr
+    rc, o, e = _prueba.lanzar(SCRIPT, args, env=None)
+    return rc, o + e
 
 
 def main():
@@ -63,6 +65,19 @@ def main():
     caso('ficha con aviso pendiente: NO SE DERIVA (1)', rc == 1 and 'NO SE DERIVA' in out)
     rc, out = correr(os.path.join(funcional, 'no-existe.md'))
     caso('ficha inexistente: SIN DATOS (2)', rc == 2)
+    # M-077: con DEC-006 sin asignar, tablero-local.py frena y esto se informa como FRENA (1), no SIN DATOS
+    m2 = os.path.join(tmp, 'cerebro-digital', 'm2')
+    os.makedirs(os.path.join(m2, 'arquitectura'))
+    os.makedirs(os.path.join(m2, 'funcional'))
+    with open(os.path.join(m2, 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8', newline='\n') as h:
+        h.write('# D\n\n## DEC-006 — Modo\n\n**Estado:** **Confirmado al instanciar (2026-12-02): modo equipo, autor ana.** '
+                + AVISO + ' tablero sin asignar (se asigna con `bin/asignar-tablero.py`).\n')
+    ficha2 = os.path.join(m2, 'funcional', 'reservas.md')
+    with open(ficha2, 'w', encoding='utf-8', newline='\n') as h:
+        h.write(FICHA)
+    rc, out = correr(ficha2)
+    caso('DEC-006 sin asignar: FRENA (1), no SIN DATOS, y no crea nada', rc == 1 and 'FRENA' in out
+         and not os.path.isdir(os.path.join(m2, 'backlog')) or (rc == 1 and 'FRENA' in out and not os.listdir(os.path.join(m2, 'backlog'))), out[-300:])
     shutil.rmtree(tmp, ignore_errors=True)
     fallas = [n for n, ok, _ in ESPERADOS if not ok]
     print()

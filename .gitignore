@@ -38,6 +38,15 @@ secrets.env
 # Transcripciones en bruto de reuniones (no versionar en git)
 *.docx
 
+# documentos/: insumo crudo, puede traer datos de personas. Por que y como: documentos/README.md
+documentos/*
+!documentos/README.md
+!documentos/.gitkeep
+
+# Metricas de sesion de Claude Code (bin/registrar-sesion.py, hook SessionEnd): son por maquina, se
+# reescriben en cada sesion y guardan rutas locales. bin/tendencia.py las lee del disco.
+cerebro-digital/configuracion-ia/sesiones.jsonl
+
 # Doc del paquete Azure: los PDF se regeneran del HTML (no versionar)
 tablero/*.pdf
 
@@ -83,9 +92,16 @@ front/*
 !front/README.md
 !front/.claude/
 !front/.agents/
-# Idem para el repositorio de pruebas de aceptacion, si esta aparte (ver qa/README.md).
-qa/*
-!qa/README.md
+# El repositorio de infraestructura se clona en infra/<repo> (infra/README.md, M-059): sólo se versiona el README.
+infra/*
+!infra/README.md
+# qa/ se versiona: las pruebas de punta a punta viven aca (qa/README.md, M-045). Lo que generan al correr, no.
+qa/**/node_modules/
+qa/**/test-results/
+qa/**/playwright-report/
+qa/**/blob-report/
+qa/**/playwright/.auth/
+qa/**/.env
 
 # Config local de Gemini CLI: por maquina, puede llevar credenciales
 .gemini/*
@@ -95,3 +111,13 @@ qa/*
 # pueden traer nombres y datos de personas: NUNCA se versionan. La regla 3.1 manda los
 # borradores a borrador/, pero ese script escribe aca por defecto.
 scratch/
+
+# Obsidian como visor del Cerebro (INSTALACION.md): se versiona solo la configuracion compartida
+# (que carpetas se ocultan y los colores del grafo). El estado de cada maquina, los temas y todo
+# plugin de terceros quedan afuera: por aca no viaja codigo ajeno. /.trash/ es su papelera.
+/.obsidian/*
+!/.obsidian/app.json
+!/.obsidian/graph.json
+/.trash/
+# y si alguien abre una subcarpeta como boveda (no se recomienda), nada de su .obsidian/ entra al commit
+/*/**/.obsidian/

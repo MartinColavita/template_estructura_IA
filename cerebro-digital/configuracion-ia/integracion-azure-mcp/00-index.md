@@ -59,15 +59,15 @@ Empezá siempre por **solo lectura**. Subís a escritura sólo cuando lo necesit
 
 ## Las herramientas por función (para cambiar de servidor sin reescribir las skills)
 
-Las skills y los GATEs de `AGENTS.md` nombran las herramientas del servidor elegido. Si se cambia de
+Las skills nombran las herramientas del servidor elegido (los GATEs de `AGENTS.md` hablan de cualquier tablero; los nombres de cada concepto, en [[tablero-autorizado]]). Si se cambia de
 servidor, se completa la tercera columna y se reemplaza en las skills; el GATE no cambia.
 
-| Función | `@tiberriver256/mcp-server-azure-devops` | Otro servidor | Tablero local (`bin/tablero-local.py`) | Jira (MCP de Atlassian; ⚠ verificar los nombres en tu versión) |
-|---|---|---|---|---|
-| Leer un work item | `get_work_item` | `<completar>` | `ver <id>` | `getJiraIssue` |
-| Buscar work items | `search_work_items` / `list_work_items` | `<completar>` | `buscar "<texto>"` / `listar` | `searchJiraIssuesUsingJql` |
-| Crear un work item | `create_work_item` | `<completar>` | `crear --tipo … --titulo …` | `createJiraIssue` |
-| Actualizar un work item (campos, Estado, comentario vía `System.History`) | `update_work_item` | `<completar>` | `editar` / `estado` / `comentar` | `editJiraIssue` / `transitionJiraIssue` / `addCommentToJiraIssue` |
-| Vincular dos work items (Parent / Related) | `manage_work_item_link` | `<completar>` | `vincular <id> <otro> --relacion …` | ⚠ enlaces de issue (`createIssueLink` o el campo `parent`) |
-| Leer los comentarios | `get_work_item_comments` | `<completar>` | `ver <id>` (sección Comentarios) | `getJiraIssue` (campo `comment`) |
-| Saber quién soy (para `AssignedTo=@Me`) | `get_me` | `<completar>` | `--asignado <nombre>` en `listar` | `atlassianUserInfo` |
+| Función | `@tiberriver256/mcp-server-azure-devops` | Otro servidor | Tablero local (`bin/tablero-local.py`) | Jira (MCP de Atlassian; ⚠ verificar los nombres en tu versión) | GitLab Issues (MCP de GitLab; ⚠ verificar los nombres en tu versión) |
+|---|---|---|---|---|---|
+| Leer un work item | `get_work_item` | `<completar>` | `ver <id>` | `getJiraIssue` | `get_issue` |
+| Buscar work items | `search_work_items` / `list_work_items` | `<completar>` | `buscar "<texto>"` / `listar` | `searchJiraIssuesUsingJql` | `list_issues` (export → `bin/gitlab-tablero.py`) |
+| Crear un work item | `create_work_item` | `<completar>` | `crear --tipo … --titulo …` | `createJiraIssue` | `create_issue` |
+| Actualizar un work item (campos, Estado, comentario vía `System.History`) | `update_work_item` | `<completar>` | `editar` / `estado` / `comentar` | `editJiraIssue` / `transitionJiraIssue` / `addCommentToJiraIssue` | `update_issue` / `create_issue_note` |
+| Vincular dos work items (Parent / Related) | `manage_work_item_link` | `<completar>` | `vincular <id> <otro> --relacion …` | ⚠ enlaces de issue (`createIssueLink` o el campo `parent`) | `create_issue_link` |
+| Leer los comentarios | `get_work_item_comments` | `<completar>` | `ver <id>` (sección Comentarios) | `getJiraIssue` (campo `comment`) | `list_issue_discussions` |
+| Saber quién soy (para `AssignedTo=@Me`) | `get_me` | `<completar>` | `--asignado <nombre>` en `listar` | `atlassianUserInfo` | `whoami` |

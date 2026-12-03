@@ -66,10 +66,11 @@ que queda en la tarjeta ([[comentar-tarea]] §«Pendientes a confirmar») y se r
 | 7-bis | **Retroalimentación al Cerebro**, cada cosa a su lugar y nada se queda en el chat. (a) Lo que la Tarea **confirmó o descubrió del negocio** (una respuesta del humano a un pendiente, una regla que el código tuvo que precisar, un estado que no estaba escrito) pasa por la Consulta Interactiva de Decisión de [[cerebro-orquestador]] y, con el «sí», lo persiste `cerebro-curator` en `funcional/` o `decisiones.md`. (b) Lo que mostró de **la aplicación** va a `<modulo>/aplicacion/`: la fila de `mapa.md` (módulo tocado, qué expone, `#ID`, Merge Request; los datos salen de `datos-cierre.py`, no de memoria), un `AP-nnn` en `aprendizajes.md` si hubo un bug con causa, una trampa del stack o un patrón que conviene repetir, y un `DT-nnn` en `deuda.md` por lo que se dejó a propósito. (c) Lo que mostró del **ecosistema** va a [[mejorar-ecosistema]] | orquestador + humano |
 | 8 | **Resumen al humano**: qué se hizo y qué quedó pendiente, siempre, termine bien o mal | orquestador — ver §«Resumen al terminar cada Tarea» |
 
-> **El paso 7 no cambia el Estado de la Tarea.** Desde el paso 1 la Tarea está en un sprint y
-> tomada, o sea **congelada**: sólo se comenta ([[cambios-en-el-backlog]] §4). Pasarla a
+> **El paso 7 no cambia el Estado de la Tarea.** En modo equipo, desde el paso 1 la Tarea está en un
+> sprint y tomada, o sea **congelada**: sólo se comenta ([[cambios-en-el-backlog]] §4). Pasarla a
 > *Resolved* o *Closed* lo decide una persona, y antes se le muestran los pendientes sin
-> resolver de los comentarios ([[comentar-tarea]] §«Antes de cerrar una Tarea»). Y los **datos duros** del comentario salen del
+> resolver de los comentarios ([[comentar-tarea]] §«Antes de cerrar una Tarea»), salvo
+> [[desarrollar-asignadas]] 6.3, punto 4. Y los **datos duros** del comentario salen del
 > repositorio —`git`, el Merge Request leído de GitLab en sólo lectura, los veredictos que
 > devolvieron los controles—, nunca de la memoria del worker. Del resumen del worker sale sólo
 > la prosa, y sólo si no hay Merge Request de donde leerla. Lo que no se pudo leer va
@@ -148,7 +149,7 @@ La evidencia del rojo no se pierde por eso. Va así:
    en su rama: son commits de trabajo y **no van al Merge Request**.
 2. **La verificación** (`verificar-tdd`) corre sobre ese historial de trabajo, antes de tocarlo,
    y la hace un agente distinto del que programó.
-3. **Con el "Aprobar" del humano, antes del push**, se reorganiza la rama. El "sí" lo nombra:
+3. **Con el "Aprobar" del humano (o el automático de `DEC-005`), antes del push**, se reorganiza la rama. El "sí" lo nombra:
    *«…subo el respaldo `evidencia/<ID>`, reorganizo la rama en N commits y pusheo la rama de la
    Tarea»*.
    - se guarda el historial de trabajo en una rama de respaldo, `git branch evidencia/<ID> HEAD`,
@@ -194,13 +195,13 @@ el worker lee, interpreta y cada uno estructura distinto. Salen de
 
 | # | Regla | Cómo se chequea |
 |---|---|---|
-| C1 | Estructura del módulo ([[decisiones#DEC-002]]): `<modulo>/{api,application,domain,infra,exceptions}` + `shared/`. Toda regla de negocio en `<modulo>/domain`; `application` con una clase por caso de uso (recibe un comando, nunca un DTO de `api`), las interfaces a externos y a la base propia declaradas en `application` e implementadas en `infra`; `domain` sin dependencias del framework. Sin carpetas por tipo técnico (`util`, `model`, `service`, `impl`) | Una regla de negocio fuera de `domain`, un caso de uso que recibe un DTO de `api`, o un paquete por tipo técnico, es HALLAZGO |
+| C1 | Estructura del módulo ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]): `<modulo>/{api,application,domain,infra,exceptions}` + `shared/`. Toda regla de negocio en `<modulo>/domain`; `application` con una clase por caso de uso (recibe un comando, nunca un DTO de `api`), las interfaces a externos y a la base propia declaradas en `application` e implementadas en `infra`; `domain` sin dependencias del framework. Sin carpetas por tipo técnico (`util`, `model`, `service`, `impl`) | Una regla de negocio fuera de `domain`, un caso de uso que recibe un DTO de `api`, o un paquete por tipo técnico, es HALLAZGO |
 | C2 | Los errores del módulo viven en `<modulo>/exceptions` y el código de respuesta HTTP lo decide **un único** traductor de errores transversal (`shared`), con un formato de error único para toda la API; ningún adaptador HTTP mapea errores por su cuenta | Una excepción en otro paquete, o un adaptador que traduce errores a códigos HTTP, es HALLAZGO |
 | C3 | Idioma de los nombres: en español **sólo** los sustantivos del negocio que están en la base; verbos, roles técnicos y técnica en inglés. Nombres de tests con la misma regla; los textos visibles, los comentarios y los mensajes, en español. Campos del contrato y de la base, en español. Sin tildes ni ñ en los nombres. Si el contrato de la Tarea fija un nombre, gana el contrato; si el esqueleto del repo ya nombra en español, manda el esqueleto (y el contrato lo sigue), y ese estilo cubre **todo el archivo**, también las funciones privadas: coherencia antes que regla. Las descripciones de los tests (`it('…')`, nombres legibles del reporte) y las docstrings son texto visible: en español | Un sustantivo del negocio en inglés, un verbo técnico en español, una tilde o ñ en un nombre, o un comentario en inglés, es HALLAZGO |
-| C4 | Documentación resumida en español (1 a 3 líneas) arriba de cada clase de producción: qué es, para qué está en el módulo y qué `[RN-…]` o decisión implementa. Los métodos largos o complejos llevan una línea; las clases de test, una línea con qué prueban; los endpoints y métodos simples, nada | Una clase sin su resumen, un resumen en inglés o uno que repite el nombre, es HALLAZGO menor. Lo **provisorio** no se marca con comentarios: va a la descripción del Merge Request y como pendiente a confirmar en la tarjeta |
+| C4 | Documentación resumida en español (1 a 3 líneas) arriba de cada clase de producción: qué es, para qué está en el módulo y qué `[RN-…]` o decisión implementa. Los métodos largos o complejos llevan una línea; las clases de test, una línea con qué prueban; los endpoints y métodos simples, nada | Una clase sin su resumen, un resumen en inglés o uno que repite el nombre, es HALLAZGO menor. Un atajo deliberado se marca con **una** línea `atajo: <límite>; cuando <disparador> <#ID o DT-nnn>` (`refactor.md` de `desarrollo`, §«Deuda técnica») y, además, va a la descripción del Merge Request y como pendiente a confirmar en la tarjeta. En las líneas que agrega el diff, una marca sin límite o sin `cuando …` es HALLAZGO menor (lo cuenta `bin/atajos.py --base`) |
 | C5 | Un solo contrato: el `openapi.yaml` acordado; la documentación viva de la API sirve ese mismo archivo | Un endpoint o campo distinto entre el código y el `openapi.yaml` es HALLAZGO. Se valida con el linter de OpenAPI (Spectral) y el ruleset `bin/spectral-oas.yaml` del repositorio del Cerebro |
 | C6 | Si el repo contradice al Cerebro, manda el Cerebro | Un `docs/ARCHITECTURE.md` o `README.md` que diga otra cosa es HALLAZGO, y se corrige en el mismo Merge Request |
-| C7 | Una Tarea **modifica un solo módulo** (puede **usar** otro, sólo por su `application`). Entre módulos se llama sólo a `<otro>.application`; se pueden importar los tipos que esos casos de uso devuelven o lanzan (`<otro>.domain`, `<otro>.exceptions`); entidades de otro módulo se referencian por id ([[decisiones#DEC-002]]) | Un import de `api` o `infra` de otro módulo, o un diff que modifica dos módulos, es HALLAZGO |
+| C7 | Una Tarea **modifica un solo módulo** (puede **usar** otro, sólo por su `application`). Entre módulos se llama sólo a `<otro>.application`; se pueden importar los tipos que esos casos de uso devuelven o lanzan (`<otro>.domain`, `<otro>.exceptions`); entidades de otro módulo se referencian por id ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]) | Un import de `api` o `infra` de otro módulo, o un diff que modifica dos módulos, es HALLAZGO |
 | C8 | ⚠ **A completar por el equipo con las convenciones propias del stack** (anotaciones permitidas, inyección de dependencias, tareas programadas, política de librerías de utilidad). Se escriben en `arquitectura/esqueleto-proyectos.md` §«Convenciones de código» y se copian acá una vez decididas | Hasta que exista, el verificador reporta C8 como `SIN DATOS (pendiente DEC-003)`: se lista y no frena; nunca OK |
 
 En el **front** valen C3 a C6 y las reglas que el equipo escriba en `arquitectura/frontend/` (si el proyecto tiene front).
@@ -249,13 +250,13 @@ que no se pudo leer va `⚠ sin dato`.
 |---|---|
 | **El orquestador coordina, no ejecuta** | Rutea y adjudica; el trabajo lo hacen los workers ([[cerebro-orquestador]] §«Orquestación de sub-agentes») |
 | **Misión autocontenida** | El worker recibe objetivo + rutas + resultado esperado; el padre recibe solo el resumen final. Evita inflar el contexto |
-| **Las skills se pasan explícitamente** | No se heredan al delegar. Un worker sin `guiar-tdd` trabaja sin disciplina y **todo parece correcto igual** ([[cerebro-orquestador]] §«Herramientas y skills NO se heredan») |
+| **Las skills se pasan explícitamente** | No se heredan al delegar. Un worker sin `guiar-tdd` trabaja sin disciplina y **todo parece correcto igual** (`cerebro-digital/configuracion-ia/skills/cerebro-orquestador/references/orquestacion-de-sub-agentes.md` §«Herramientas y skills NO se heredan») |
 | **Paralelo solo si es independiente** | Las dependencias van en serie. Back y front pueden ir en paralelo **porque el contrato ya está cerrado en la Tarea** |
 | **Quien verifica ≠ quien produce** | Si el mismo agente codea y se aprueba, no hay control: hay una declaración. Verifica otro agente, en sólo lectura y sobre el mismo worktree: el otro LLM si hay dos; uno del mismo motor con contexto limpio si hay uno (`DEC-005`) |
 | **El orquestador queda atento** | Delegar no es irse: escucha a los workers hasta que el último termina, contesta sus preguntas al llegar y le avisa al humano de cada uno que termina. Si deja de escuchar, el aviso de terminado se pierde y el flujo se corta |
 | **Base al día antes de enviar** | Todo lo que se envía contempla lo último de la base, sin importar cuándo se empezó: antes de despachar un worker o verificador (también sobre un worktree existente) y antes de abrir o actualizar el MR se hace `fetch`, y si `develop` avanzó se trae con merge —nunca rebase—, se corre la suite completa y se anota el nuevo SHA de base. Si el conflicto cambia comportamiento o la suite se pone en rojo, se frena. Caso real: un ajuste sobre una rama con base vieja dejó el MR en conflicto con otro ya mergeado ([[desarrollar-asignadas]] §6, [[desarrollar-asignadas]] §«Modo sin Orca» §7) |
 | **Todo en español** | Cada misión lo dice: un sub-agente no hereda el idioma de la conversación |
-| **Umbrales de parada** | Cuándo delegar, auditar o replanificar sale de [[cerebro-orquestador]] §«Orquestación de sub-agentes», no del criterio del momento |
+| **Umbrales de parada** | Cuándo delegar, auditar o replanificar sale de la tabla de umbrales de [[cerebro-orquestador]] §«Orquestación de sub-agentes», no del criterio del momento |
 
 ## Lo que NO hace
 
@@ -272,15 +273,16 @@ que no se pudo leer va `⚠ sin dato`.
 
 - ✅ **¿Dónde se instala?** **CERRADO: repositorios separados** — uno de back y uno o más
   de front, uno por aplicación. Cada uno se clona adentro de la carpeta que le
-  corresponde (`back/<nombre>`, `front/<nombre-de-la-app>`), y ahí el orquestador trabaja con
+  corresponde (`back/<nombre>`, `front/<nombre-de-la-app>`, `infra/<nombre>` para la infraestructura), y ahí el orquestador trabaja con
   el código, las reglas del proyecto y la Tarea a la vista en una sola sesión.
   *Lo que esto define:* el orquestador vive en el repositorio raíz, no adentro de cada repo de
   código. Las skills scoped (`guiar-tdd`, `verificar-tdd`, `auditar-codigo`) sí viven en cada
   carpeta y aplican a lo que se clone adentro.
-- ✅ **¿Cuántos workers en paralelo por máquina?** **CERRADO: entre 4 y 8, nunca más.**
+- ✅ **¿Cuántos workers en paralelo por máquina?** **CERRADO: hasta 10, nunca más** (decisión del dueño, 2026-11-13;
+  antes, de 4 a 8).
   Pasado ese punto la máquina se arrastra y los runners de test compiten entre sí: el
   paralelismo empieza a costar más de lo que ahorra. El asistente dice cuántos hay abiertos
-  antes de crear otro, y **frena en el noveno**.
+  antes de crear otro, y **frena al llegar al techo**.
   *Detalle y el resto de las barreras:* **GATE de WORKTREE** en `AGENTS.md`.
 - ✅ **¿Cómo se persiste la evidencia del rojo?** **CERRADO: un commit por paso rojo, local.**
   El worker commitea `test(rojo): <n.º de ítem> <resumen>` con **solo el test**, y después

@@ -10,6 +10,8 @@ description: >-
   los canales normales (curator, sync-skills, tests), y lo deja asentado. Usar cuando se pida "¿qué
   mejorarías?", "revisá el ecosistema", "proponé mejoras", "/mejorar-ecosistema", y al cierre de
   cada Tarea o lote cuando quedaron señales acumuladas. Español (Argentina).
+metadata:
+  seccion: conocimiento
 ---
 
 # Mejorar el ecosistema — autocorrección consultada
@@ -22,6 +24,18 @@ nadie tiene, una decisión del Cerebro que el código contradice. Esta skill con
 > **Por qué consultada y no automática.** Un cambio en una skill o en un script cambia cómo trabajan
 > todos los agentes a partir de ese momento; un cambio de arquitectura cambia el código que se va a
 > escribir. Son decisiones de equipo. Que la IA las vea es el valor; que las aplique sola es el riesgo.
+
+## Barreras
+
+- **Nunca se aplica una propuesta sin su "sí" explícito**, ni por lote, ni porque "es obvia", ni porque ya se aprobó una parecida.
+- **Nunca se cambia una skill o un script sin la prueba que lo cubra en OK.**
+- **Quien construye no certifica**: nada se da por aplicado sin la auditoría de otro agente (o de una sesión nueva), con su veredicto en la fila; un lote abre con premortem y cierra con postmortem (`AGENTS.md` 8.1).
+- **Una propuesta no se repite** si ya fue rechazada con motivo; se cita la fila.
+- **No se proponen cambios al negocio por esta vía**: una regla de negocio nueva o cambiada sigue el flujo de curaduría (Vigilancia Semántica), no el de mejoras.
+- **Lo que es de la aplicación y no del ecosistema tampoco va acá**: un bug y su causa, una trampa del stack, una deuda aceptada son `AP-nnn` o `DT-nnn` en `<modulo>/aplicacion/`. Acá entra sólo lo que cambia cómo trabajan los agentes: reglas, skills, scripts, arquitectura.
+- **Una skill sin uso o redundante se propone sacar; nunca se saca sola.**
+- **Se propone de a una.** Diez propuestas juntas son una lista que nadie lee; una por vez es una decisión.
+- Todo en español (Argentina).
 
 ## De dónde salen las señales
 
@@ -63,32 +77,12 @@ puede querer decir «todavía no llegó esa etapa», y eso lo sabe la persona, n
 
 ## La tendencia, cada sesión (sin hacer nada)
 
-Al cerrar una sesión de Claude Code, el hook `SessionEnd` corre `bin/registrar-sesion.py`: deja **una línea de conteos** en el
-archivo `sesiones.jsonl` de `configuracion-ia/` (skills usadas, veredictos con sus bloqueantes y SIN DATOS, fricciones
-reportadas por los agentes, Tareas terminadas y fallidas, preguntas que frenaron, errores de script, duración). Nunca
-texto, nunca datos de personas. Al abrir la siguiente, el hook `SessionStart` muestra la frase de `bin/tendencia.py`:
+Los hooks `SessionEnd` (`bin/registrar-sesion.py`) y `SessionStart` (`bin/tendencia.py`) dicen al abrir cada sesión si el ecosistema viene MEJOR o PEOR. **Cuando dice PEOR**, se propone **un** ajuste: `references/ritual-mensual.md` §«La tendencia».
 
-```
-[tendencia] Ultimas 5 sesion(es): MEJOR que las 5 anteriores. Mejora: bloqueantes por veredicto 0,4 -> 0,0; fricciones por sesion 6,0 -> 2,0.
-```
+## El ritual mensual
 
-**Cuando dice PEOR**, esta skill mira qué cambió entre las sesiones buenas y las malas (qué skills se usaron, qué
-veredictos, qué fricciones) y propone **un** ajuste, como siempre: la persona decide, nada se aplica solo. Lo único que
-se escribe sin preguntar es la línea de métricas. Los hooks viajan en el `settings.json` de la carpeta `.claude/` (sin secretos) y
-`bin/instalar.py` avisa si faltan. Detalle completo: `python bin/tendencia.py` (sin `--breve`).
-
-## El ritual mensual (quince minutos)
-
-```
-python -B bin/medir-uso-skills.py --dias 60 --proyecto <ruta del núcleo>   # qué se usó, qué no, qué pesa
-bash doctor/bin/doctor.sh --comparar                                         # cómo venimos
-python -B bin/verificar-skills.py                                            # la especificación
-/doctor                     (en Claude Code: skills, MCP y plugins sin uso frente a su costo; CLAUDE.md derivable)
-/doctor prompt-audit        (en Claude Code: instrucciones viejas o contradictorias, con ediciones propuestas)
-```
-
-Lo que salga se convierte en propuestas, **de a una**, y se decide. Las dos herramientas de Claude Code informan
-primero y piden confirmación antes de tocar: encajan en esta regla sin cambiarla.
+Los comandos de la revisión mensual (uso de skills, Doctor comparado, especificación, `/doctor` de Claude Code):
+`references/ritual-mensual.md` (leerlo cuando toca la revisión mensual). Lo que salga se propone de a una.
 
 ## El registro: `cerebro-digital/configuracion-ia/mejoras.md`
 
@@ -98,7 +92,9 @@ Una fila por propuesta, siempre, antes de preguntar:
 |---|---|---|---|---|---|---|
 
 Estados: `propuesta` → `aceptada` / `rechazada` / `pospuesta` → `aplicada` (con el commit o la entrada de `log.md`).
-Una propuesta rechazada **queda escrita** con el motivo: así no se vuelve a proponer lo mismo.
+Una propuesta rechazada **queda escrita** con el motivo: así no se vuelve a proponer lo mismo. Al cerrar un lote,
+sus filas pasan sin cambios a `historial/mejoras-archivo.md`, que también se lee antes de proponer.
+La próxima `M-nnn` es el máximo de `mejoras.md` y `historial/mejoras-archivo.md`, más uno.
 
 ## Cómo se propone (una por vez)
 
@@ -126,16 +122,15 @@ Opciones fijas: **Aplicar** · **Rechazar** (con motivo) · **Editar y aplicar**
 ## Cómo se aplica (sólo lo aprobado)
 
 1. Se aplica **exactamente** lo mostrado; si al aplicarlo aparece algo distinto, se vuelve a preguntar.
-2. Se corre lo que verifica ese cambio (el `probar-*.py`, el Doctor en la sonda que corresponda, el hook).
-3. Se actualiza la fila del registro a `aplicada`, con el commit o la entrada de `log.md`.
+2. Se corre lo que verifica ese cambio (el `probar-*.py`, el Doctor en la sonda que corresponda, el hook) y pasa por **una auditoría** de otro agente con contexto limpio.
+3. Se actualiza la fila del registro a `aplicada AAAA-MM-DD · auditada (<veredicto>)`, con el commit o la entrada de `log.md`.
 4. Si el cambio es una skill o un script, se avisa en el resumen de cierre: **cambia cómo trabajan los agentes desde ahora.**
 
-## Barreras
+Cómo se pide la auditoría, cómo se anota, qué se mira antes y después de aplicar, y los moldes de premortem y postmortem: `references/auditoria-y-revisiones.md`.
 
-- **Nunca se aplica una propuesta sin su "sí" explícito**, ni por lote, ni porque "es obvia", ni porque ya se aprobó una parecida.
-- **Nunca se cambia una skill o un script sin la prueba que lo cubra en OK.**
-- **Una propuesta no se repite** si ya fue rechazada con motivo; se cita la fila.
-- **No se proponen cambios al negocio por esta vía**: una regla de negocio nueva o cambiada sigue el flujo de curaduría (Vigilancia Semántica), no el de mejoras.
-- **Lo que es de la aplicación y no del ecosistema tampoco va acá**: un bug y su causa, una trampa del stack, una deuda aceptada son `AP-nnn` o `DT-nnn` en `<modulo>/aplicacion/`. Acá entra sólo lo que cambia cómo trabajan los agentes: reglas, skills, scripts, arquitectura.
-- **Se propone de a una.** Diez propuestas juntas son una lista que nadie lee; una por vez es una decisión.
-- Todo en español (Argentina).
+## Cuándo leer cada referencia
+
+| Referencia | Cuándo |
+|---|---|
+| `references/ritual-mensual.md` | En la revisión mensual, cuando la persona pide revisarlo entero, o cuando la tendencia dice PEOR |
+| `references/auditoria-y-revisiones.md` | Al pedir una auditoría; al abrir o cerrar un lote |

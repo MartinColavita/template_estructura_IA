@@ -29,18 +29,14 @@ OK, _, SIN_DATOS = 0, 1, 2
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SK = os.path.join(RAIZ, 'cerebro-digital', 'configuracion-ia', 'skills')
 MET = os.path.join(SK, 'desarrollo', 'references', 'metodo')
-GRUPOS = [
-    ('Cerebro Digital', ['cerebro-orquestador', 'cerebro-knowledge', 'cerebro-architect-ui', 'cerebro-mockup-design',
-                         'cerebro-ppt-generator', 'cerebro-meet-analyst', 'cognitive-doc-design', 'engram-memory-protocol', 'disenar-con-stitch']),
-    ('Pipeline Azure DevOps', ['redactar-tarea', 'estimar-story-points', 'consultar-backlog', 'analizar-tareas',
-                               'auditar-historia', 'auditar-tarea', 'sincronizar-backlog', 'planificar-lote',
-                               'cargar-a-azure', 'tomar-tarea', 'comentar-tarea', 'desarrollar-asignadas',
-                               'atender-hallazgos']),
-    ('Desarrollo, QA y evolución', ['arrancar-proyecto', 'desarrollo', 'absorber-aplicacion', 'planificar-modernizacion', 'caracterizar-comportamiento', 'modernizar-slice', 'disenar-pruebas', 'automatizar-e2e', 'mejorar-ecosistema', 'documentar-aplicacion']),
-    ('Externa, vendorizada', ['archify']),
-]
+# Las 10 secciones de la Puerta de Skills (metadata.seccion; bin/puerta-skills.py), en el orden del README (M-090).
+TITULOS_SECCION = [('conocimiento', 'Conocimiento'), ('tickets', 'Tickets'), ('diseno', 'Diseño'),
+                   ('desarrollo', 'Desarrollo y QA'), ('modernizacion', 'Modernización'),
+                   ('arquitectura', 'Arquitectura e infraestructura'), ('despliegue', 'Despliegue'),
+                   ('operacion', 'Operación'), ('seguridad', 'Seguridad'), ('gitlab', 'GitLab')]
 ESCRIBEN_EN_EL_TABLERO = {'sincronizar-backlog', 'planificar-lote', 'cargar-a-azure', 'tomar-tarea', 'comentar-tarea', 'desarrollar-asignadas'}
-NUEVAS_HOY = {'disenar-pruebas', 'automatizar-e2e'}
+NUEVAS_HOY = {'arquitectura-e-infraestructura', 'despliegue-continuo', 'operacion-de-servidores', 'seguridad',
+              'gestion-de-gitlab'}
 
 BITACORA = [
     ('2026-10-22', 'Nace el template', 'Ingeniería inversa del proyecto de origen (rama develop): Cerebro OKF, 5 agentes, 26 skills, toolkit de Azure DevOps, Doctor, hook, scripts. Sin negocio ni lenguajes; placeholders e instanciador.'),
@@ -49,7 +45,7 @@ BITACORA = [
     ('2026-10-30', 'Vuelta 3 — ingeniería inversa', 'radiografiar-codigo.py (endpoints, entidades, estados, pantallas, reglas candidatas, integraciones, permisos, dependencias; cada hecho con archivo:línea; --mermaid dibuja módulos y tablas); método ingenieria-inversa.md (siete fuentes, marcas CONFIRMADO/INFERIDO/HUECO, evidencia por regla, matriz de cobertura, modo sólo documentar).'),
     ('2026-10-30', 'Vuelta 4 — auditoría completa', 'Dos auditores en paralelo (skills de desarrollo; Cerebro, pipeline y docs). Arreglos: dos clases de SIN DATOS; bloque canónico del veredicto; armar-mision.py (misión única para Orca e IntelliJ); verificar-tdd.py --modo; auditar-codigo operativa y sin solapes; 5-bis con code-review.md en cualquier motor; DoD en una sola fuente; Engram condicional; restos del origen limpiados; CI sin probar-reglas; Gemini CLI en la guía del MCP; instanciar.py fija last_updated. Propuestas M-004 a M-009.'),
     ('2026-10-30', 'Vuelta 5 — modo desatendido, Archify e informe', 'DEC-005 «modo desatendido» como borrador a confirmar y el GATE de WORKTREE acepta una autorización escrita; Archify declarado como herramienta externa opcional (instalar.py --con-archify); este informe, generado por bin/generar-informe.py.'),
-    ('2026-11-02', 'Vuelta 6 — modo solo, tablero local y fusión', 'El template se instancia en modo solo o equipo (DEC-006, se pregunta en cada proyecto); tablero local en archivos (bin/tablero-local.py) con los mismos GATEs; DEC-005 confirmada para el modo solo (Claude único, verificación por otro agente del mismo motor); DEC-002 confirmada para cualquier lenguaje; las dos skills de orquestación fusionadas en desarrollar-asignadas (modo sin Orca en references/sin-orca.md); Archify vendorizada con su licencia; adopción de proyectos que ya usan IA (relevar-config-ia.py + adoptar-proyecto-existente.md).'),
+    ('2026-11-02', 'Vuelta 6 — modo solo, tablero local y fusión', 'El template se instancia en modo solo o equipo (DEC-006, se pregunta en cada proyecto); tablero local en archivos (bin/tablero-local.py) con los mismos GATEs; DEC-005 confirmada para el modo solo (Claude único, verificación por otro agente del mismo motor); DEC-002 confirmada para cualquier lenguaje; las dos skills de orquestación fusionadas en desarrollar-asignadas (modo sin Orca en references/sin-orca.md); Archify incorporada con su licencia (hoy se instala a pedido); adopción de proyectos que ya usan IA (relevar-config-ia.py + adoptar-proyecto-existente.md).'),
     ('2026-11-02', 'Vuelta 7 — automejora, adopción en un comando, tablero genérico', 'Señales de automejora con las herramientas de Claude Code (/doctor, /doctor prompt-audit, /usage, auto memory, skill-creator con evals) y el script bin/medir-uso-skills.py (uso real de cada skill desde las transcripciones locales); criterio de poda y ritual mensual en mejorar-ecosistema; bin/adoptar-proyecto.py enchufa una carpeta existente al núcleo en un comando; archify ruteada para todo diagrama; el modo equipo acepta Azure, Jira u otro tablero por MCP.'),
     ('2026-11-02', 'Vuelta 8 — la puerta de entrada', 'Skill arrancar-proyecto: «arrancá un proyecto» o «agarrá el proyecto X» pregunta lo básico en un mensaje, muestra el plan y con el «sí» corre bin/arrancar-proyecto.py (instanciar, git init, instalar, enchufar, informe) en orden fijo e idempotente. bin/derivar-a-tablero-local.py baja una ficha validada al tablero local 1:1, sin MCP. Propuestas M-011 (hook duro de escrituras al tablero) y M-012 (exportar el tablero local a Azure o Jira).'),
     ('2026-11-02', 'Vuelta 9 — Stitch y los entregables de cierre', 'Google Stitch como herramienta de diseño UX/UI por MCP (integracion-stitch-mcp/00-index.md) y la skill disenar-con-stitch: brief desde la ficha, generar, pulir en Stitch, exportar a entregables/disenos/ como maqueta vigente, tokens al design system, bajada al front por cerebro-architect-ui. Skill documentar-aplicacion con bin/generar-documentacion.py: guía de uso (empezar en pocos pasos, flujos con pantallas y paso a paso dibujado, glosario, FAQ) y documentación técnica y funcional (14 secciones con grafo de módulos, modelo de datos, API, reglas, decisiones, bitácora, diagramas de Archify).'),
@@ -63,7 +59,7 @@ BITACORA = [
 
 PENDIENTES_HUMANO = [
     ('DEC-003 — el stack', 'cerebro-digital/<modulo>/arquitectura/decisiones.md y las guías tdd-stack-back.md / tdd-stack-front.md de la skill desarrollo. Hasta que exista, C8, SAST, cobertura y la guía del stack son SIN DATOS (pendiente declarado): se listan, no frenan.'),
-    ('DEC-005 — modo equipo', 'Confirmada para el modo solo (Claude único, auto-Aprobar con cero bloqueantes). La columna del modo equipo sigue en propuesta: quién aprueba, quién abre el Merge Request, el otro motor.'),
+    ('DEC-005 — modo equipo', 'El template la trae sin firmar; en modo solo la firma quien arranca el proyecto. La columna del modo equipo sigue en propuesta: quién aprueba, quién abre el Merge Request, el otro motor.'),
     ('DEC-002 — módulos de dominio', 'Confirmar la estructura <modulo>/{api,application,domain,infra,exceptions} + shared/ o cambiarla.'),
     ('Contexto del tablero', 'tablero/conocimiento/contexto-proyecto.md: slices, etiquetas temáticas, proceso del tablero. Y cerebro-digital/contexto.md.'),
     ('Propuestas M-001 a M-009', 'configuracion-ia/mejoras.md: cada una espera Aplicar / Rechazar / Posponer. Las que cambian reglas duras (M-004, M-006) son las que más pesan para el flujo automático.'),
@@ -178,23 +174,87 @@ def correr_doctor(rapido):
     return d['sondas'] if isinstance(d, dict) and 'sondas' in d else d
 
 
+def md_a_html(texto):
+    """El markdown de una celda del README, en HTML: escapa y pasa `codigo` y **negrita**."""
+    t = html.escape(texto, quote=False)
+    t = re.sub(r'`([^`]+)`', r'<code>\1</code>', t)
+    return re.sub(r'\*\*(.+?)\*\*', r'<b>\1</b>', t)
+
+
+def mapa_readme():
+    """Las filas de README.md §Estructura del repositorio, con el parser de bin/verificar-skills.py (el mismo que
+    controla que no falte ninguna): la descripcion de cada carpeta y archivo vive en un solo lugar (M-090)."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('vs_para_informe', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'verificar-skills.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.filas_mapa(leer(os.path.join(RAIZ, 'README.md')))
+    except Exception:
+        return []
+
+
 def sondas_readme():
     filas = []
     for l in leer(os.path.join(RAIZ, 'doctor', 'README.md')).split('\n'):
-        m = re.match(r'^\|\s*(\d+)\s*\|\s*\*\*(.+?)\*\*\s*\|\s*(.+?)\s*\|', l)
+        m = re.match(r'^\|\s*(\d+)\s*\|\s*\*\*(.+?)\*\*\s*(?:`([a-z_]+)`)?\s*\|\s*(.+?)\s*\|', l)
         if m:
-            filas.append((int(m.group(1)), m.group(2), re.sub(r'\s*\|\s*(back|front|ambos)\s*$', '', m.group(3))))
+            filas.append((int(m.group(1)), m.group(2), re.sub(r'\s*\|\s*(back|front|ambos)\s*$', '', m.group(4)),
+                          m.group(3)))
     return filas
+
+
+def secciones_puerta():
+    """{seccion: {'puerta', 'skills'}} del modelo de bin/puerta-skills.py (cargado como modulo), o {} si no carga."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('pu_para_informe', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'puerta-skills.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.secciones(RAIZ)
+    except Exception:
+        return {}
+
+
+def agrupar(sks, secs):
+    """[(titulo, skills presentes, puerta)] por seccion de la Puerta, sin las vacias (archify no viaja: M-084), en el
+    orden de TITULOS_SECCION (las que no esten ahi, al final), mas las skills sin seccion."""
+    orden = [c for c, _ in TITULOS_SECCION] + sorted(c for c in secs if c not in dict(TITULOS_SECCION))
+    agrupadas, vistos = [], set()
+    for c in orden:
+        e = secs.get(c)
+        if not e:
+            continue
+        puerta = e.get('puerta')
+        presentes = [n for n in e['skills'] if n in sks]
+        presentes.sort(key=lambda n: (n != puerta, n))
+        vistos.update(presentes)
+        if presentes:
+            agrupadas.append(('%s (%s)' % (dict(TITULOS_SECCION).get(c, c), c), presentes, puerta))
+    sobrantes = [n for n in sks if n not in vistos]
+    if sobrantes:
+        agrupadas.append(('Sin sección de la Puerta (revisar metadata.seccion)', sobrantes, None))
+    return agrupadas
+
+
+def sonda_de_hoy(sid, sondas_hoy):
+    """La sonda del Doctor de una fila del README, por su id (va en la fila, en `codigo`). Antes se emparejaban por
+    posicion y despues por parecido de palabras; el id no se confunde. Sin pareja (hoy no corrio), None."""
+    return next((s for s in (sondas_hoy or []) if sid and s.get('id') == sid), None)
 
 
 def mejoras():
     filas = []
-    p = os.path.join(RAIZ, 'cerebro-digital', 'configuracion-ia', 'mejoras.md')
-    for l in leer(p).split('\n'):
+    c = os.path.join(RAIZ, 'cerebro-digital', 'configuracion-ia')
+    # M-089: lo cerrado vive en historial/mejoras-archivo.md; el informe muestra las dos partes
+    texto = leer(os.path.join(c, 'mejoras.md'))
+    if os.path.isfile(os.path.join(c, 'historial', 'mejoras-archivo.md')):
+        texto += '\n' + leer(os.path.join(c, 'historial', 'mejoras-archivo.md'))
+    for l in texto.split('\n'):
         m = re.match(r'^\|\s*(M-\d+)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*$', l)
         if m:
             filas.append(m.groups())
-    return filas
+    return sorted(filas, key=lambda f: int(f[0][2:]))
 
 
 def decisiones():
@@ -386,22 +446,14 @@ def generar(rapido):
     metodos = sorted(os.path.basename(p) for p in glob.glob(os.path.join(MET, '*.md')))
     total_casos = sum(int(re.match(r'(\d+)', d).group(1)) for _, e, d in pruebas if e == 'OK' and re.match(r'\d+', d))
     suites_ok = sum(1 for _, e, _ in pruebas if e == 'OK')
-    agrupadas = []
-    vistos = set()
-    for titulo, lista in GRUPOS:
-        presentes = [n for n in lista if n in sks]
-        vistos.update(presentes)
-        agrupadas.append((titulo, presentes))
-    sobrantes = [n for n in sks if n not in vistos]
-    if sobrantes:
-        agrupadas.append(('Sin grupo asignado (revisar el informe)', sobrantes))
+    agrupadas = agrupar(sks, secciones_puerta())
     ahora = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
 
     secciones = [
         ('resumen', 'Resumen ejecutivo'), ('mapa', 'Mapa del esqueleto'), ('bucles', 'Los tres bucles'),
         ('codigo', 'Cómo se construye código'), ('pruebas', 'Pruebas: tres capas'), ('inversa', 'Ingeniería inversa, refactor y migración'),
         ('autocorreccion', 'Autocorrección consultada'), ('skills', 'Skills'), ('scripts', 'Scripts determinísticos'),
-        ('doctor', 'El Doctor'), ('instalacion', 'Instalación e instanciación'), ('bitacora', 'Bitácora'),
+        ('doctor', 'El Doctor'), ('instalacion', 'Arranque de un proyecto'), ('bitacora', 'Bitácora'),
         ('pendientes', 'Pendientes y decisiones'), ('regenerar', 'Cómo se regenera este informe'),
     ]
     H = []
@@ -409,7 +461,8 @@ def generar(rapido):
     H.append('<title>Informe del esqueleto — TEMPLATE ESTRUCTURA IA</title><style>%s</style></head><body>' % CSS)
     H.append('<header class="portada"><h1>TEMPLATE ESTRUCTURA IA — informe del esqueleto</h1>')
     H.append('<p>Qué tiene, cómo fluye, qué mide y qué falta. Un Cerebro Digital (OKF) con agentes, skills y scripts determinísticos para crear, absorber, refactorizar o migrar aplicaciones con IA, con un «sí» humano en cada barrera.</p>')
-    H.append('<p class="meta">Generado el %s por bin/generar-informe.py%s · raíz: %s</p></header>' % (ahora, ' (modo rápido: sin correr pruebas ni Doctor)' if rapido else ' (pruebas y Doctor corridos hoy)', html.escape(RAIZ)))
+    # Solo el nombre de la carpeta: la ruta completa es de la maquina de quien lo genero, y el informe se versiona.
+    H.append('<p class="meta">Generado el %s por bin/generar-informe.py%s · carpeta: %s</p></header>' % (ahora, ' (modo rápido: sin correr pruebas ni Doctor)' if rapido else ' (pruebas y Doctor corridos hoy)', html.escape(os.path.basename(RAIZ))))
     prompt, pasos, frases = prompt_maestro()
     if prompt:
         H.append('<section id="prompt" class="prompt-maestro"><h2>00 · Prompt maestro — para pegar en Claude Code con el template abierto</h2>')
@@ -441,20 +494,17 @@ def generar(rapido):
     H.append('<div class="nota"><b>Principios que sostienen todo.</b> Fuente única de verdad en <code>cerebro-digital/</code>. Nada se inventa: lo que no está es pendiente. Lo que se cuenta lo cuenta un script y un script que no corrió es <code>SIN DATOS</code>, no OK. Quien verifica no es quien produce. Nada se escribe en el tablero, en el Cerebro ni afuera sin un «sí» sobre lo ya mostrado. Sin PHI, nunca. Todo en español (Argentina).</div></section>')
 
     # 2 mapa
-    H.append('<section id="mapa"><h2>02 · Mapa del esqueleto</h2><p class="lead">Un repositorio de conocimiento y reglas; el código de la aplicación vive en repositorios propios que se clonan adentro de <code>back/</code>, <code>front/</code> y <code>qa/</code> (DEC-001).</p>')
-    H.append('<table><tr><th>Carpeta</th><th>Qué es</th></tr>')
-    for c, q in (('AGENTS.md · CLAUDE.md · GEMINI.md · opencode.json', 'Las reglas y las barreras, una sola fuente; los otros tres la importan para Claude Code, Gemini CLI y opencode. Antigravity la lee nativa.'),
-                 ('cerebro-digital/', 'El Cerebro Digital (OKF): contexto, fuentes, roadmap, log, el módulo con sus cuatro pilares, la configuración de IA (agentes, skills, orquestador, mejoras, integraciones MCP).'),
-                 ('.claude/skills · .agents/skills', 'Espejos versionados de las skills, idénticos a la fuente (el hook y el instalador lo verifican). Los agentes se materializan por máquina.'),
-                 ('bin/', 'Scripts determinísticos (Python, biblioteca estándar, exit 0/1/2) y sus pruebas; instalador, instanciador, sincronizadores.'),
-                 ('doctor/', 'El Doctor: 23 sondas sobre el repositorio y, si hay código clonado, sobre el código.'),
-                 ('tablero/', 'El toolkit de tickets: método, plantillas, checklists, ejemplos neutros, guías HTML.'),
-                 ('back/ · front/ · qa/', 'Dónde se clonan los repositorios de código y de pruebas de aceptación; traen sus skills scoped (back 6, front 5).'),
-                 ('documentos/ · borrador/ · entregables/', 'Lo que se recibe del equipo funcional; el borrador de trabajo (no se versiona); lo promovido.'),
-                 ('.githooks/ · .gitlab-ci.yml', 'El hook pre-commit (espejos, conteos, BOM, control chars, especificación de skills) y el pipeline opcional del propio Cerebro.')):
-        H.append('<tr><td><code>%s</code></td><td>%s</td></tr>' % (html.escape(c), q))
+    H.append('<section id="mapa"><h2>02 · Mapa del esqueleto</h2><p class="lead">Un repositorio de conocimiento y reglas; el código de la aplicación vive en repositorios propios que se clonan adentro de <code>back/</code> y <code>front/</code> (DEC-001); las pruebas de punta a punta, en <code>qa/</code>, versionadas acá.</p>')
+    H.append('<p>Una fila por carpeta y por archivo versionado de la raíz, tomada de la tabla del <code>README.md</code> (una sola fuente: M-090).</p>')
+    H.append('<table><tr><th>Carpeta o archivo</th><th>Qué es</th><th>Se versiona</th></tr>')
+    filas = mapa_readme()
+    if not filas:
+        H.append('<tr><td colspan="3">SIN DATOS: no se pudo leer la tabla del README (§Estructura del repositorio).</td></tr>')
+    for rutas, desc, version in filas:
+        H.append('<tr><td>%s</td><td>%s</td><td>%s</td></tr>' % (
+            ' · '.join('<code>%s</code>' % html.escape(x) for x in rutas), md_a_html(desc), md_a_html(version)))
     H.append('</table><h3>El Cerebro, por dentro</h3>' + arbol_cerebro())
-    H.append('<p>Los cuatro pilares del módulo: <b>funcional/</b> (el qué: reglas <code>RN-&lt;MOD&gt;-nnn</code>, flujos con su bloque <code>## Derivación a backlog</code>), <b>metodologia/</b> (cómo trabaja el equipo), <b>arquitectura/</b> (cómo se construye: <code>DEC-nnn</code>, esqueleto, C1..C8) y <b>aplicacion/</b> (qué existe y qué se aprendió: <code>mapa.md</code>, <code>AP-nnn</code>, <code>DT-nnn</code>). <code>pendientes.md</code> (<code>P-nnn</code>) cruza a los cuatro.</p></section>')
+    H.append('<p>Los seis pilares del módulo: <b>funcional/</b> (el qué: reglas <code>RN-&lt;MOD&gt;-nnn</code>, flujos con su bloque <code>## Derivación a backlog</code>), <b>metodologia/</b> (cómo trabaja el equipo), <b>arquitectura/</b> (cómo se construye: <code>DEC-nnn</code>, esqueleto, C1..C8) , <b>aplicacion/</b> (qué existe y qué se aprendió: <code>mapa.md</code>, <code>AP-nnn</code>, <code>DT-nnn</code>), <b>operacion/</b> (lo que corre: el inventario autorizado, <code>RB-nnn</code>, <code>INC-nnn</code>) y <b>seguridad/</b> (política, <code>V-nnn</code>, modelos de amenazas). <code>pendientes.md</code> (<code>P-nnn</code>) cruza a todos.</p></section>')
 
     # 3 bucles
     H.append('<section id="bucles"><h2>03 · Los tres bucles</h2><p class="lead">Construir, autocorregirse y alimentar el Cerebro. Cada uno con un «sí» humano en el punto que importa.</p>' + bucles())
@@ -470,7 +520,7 @@ def generar(rapido):
                     ('7-bis · Cerebro', 'funcional / aplicacion / mejoras', 'suave')], por_fila=5))
     H.append('<h3>Los cuatro controles, una pregunta cada uno</h3><table><tr><th>Control</th><th>Pregunta</th><th>Quién</th><th>Lo mecánico</th></tr>')
     for c, p, q, m in (('5 · verificar-tdd', '¿El ciclo rojo → verde ocurrió?', 'otro agente (DEC-005)', '<code>verificar-tdd.py --modo</code>: commits <code>test(rojo): n</code> sólo con tests, verde después, <code>evidencia/&lt;ID&gt;</code>'),
-                       ('5-bis · code-review.md', '¿El código está bien escrito?', 'el mismo verificador', 'cinco dimensiones; en Claude Code <code>/code-review</code> es un atajo'),
+                       ('5-bis · code-review.md', '¿El código está bien escrito?', 'el mismo verificador', 'seis dimensiones; en Claude Code <code>/code-review</code> es un atajo'),
                        ('5-ter · auditar-codigo', '¿La entrega cumple lo que el pipeline exige?', 'el mismo verificador', '<code>auditar-diff.py</code>: secretos, PHI, elegibilidad; contrato y límites de módulo'),
                        ('5-quater · C1..C8', '¿Cumple las convenciones del Cerebro?', 'el mismo verificador', 'un veredicto por regla; C8 es SIN DATOS (pendiente DEC-003) hasta que el equipo lo escriba')):
         H.append('<tr><td><b>%s</b></td><td>%s</td><td>%s</td><td>%s</td></tr>' % (c, p, q, m))
@@ -486,7 +536,7 @@ def generar(rapido):
 
     # 5 pruebas
     H.append('<section id="pruebas"><h2>05 · Pruebas: tres capas, ninguna redundante</h2>' + piramide())
-    H.append('<p>Las dos primeras prueban <b>piezas</b> y viven en los repositorios de código; la tercera prueba <b>el sistema desplegado</b> contra los Escenarios de la Historia, trazada al <code>#ID</code>, y vive en <code>qa/</code> o donde decida <code>DEC-003</code>. Un repositorio de QA existente se absorbe con <code>absorber-aplicacion</code>. Método: <code>pruebas-de-aceptacion.md</code>.</p></section>')
+    H.append('<p>Las dos primeras prueban <b>piezas</b> y viven en los repositorios de código; la tercera prueba <b>el sistema desplegado</b> contra los Escenarios de la Historia, trazada al <code>#ID</code>, y vive en <code>qa/</code>, versionada acá. Un repositorio de QA existente se copia a <code>qa/</code> sin su <code>.git</code>. Método: <code>pruebas-de-aceptacion.md</code>.</p></section>')
 
     # 6 inversa
     H.append('<section id="inversa"><h2>06 · Ingeniería inversa, refactor y migración</h2><p class="lead">La skill <code>absorber-aplicacion</code> lee una aplicación existente, la vuelca al Cerebro ítem por ítem con su marca de confianza, y recién después, si se quiere, decide con una persona si se refactoriza o se migra. También sirve <b>sólo para documentar</b>.</p>' + absorber())
@@ -513,11 +563,11 @@ def generar(rapido):
 
     # 8 skills
     H.append('<section id="skills"><h2>08 · Skills (%d canónicas + %d scoped)</h2><p class="lead">Una pregunta por skill, sin solapes. La fuente es <code>cerebro-digital/configuracion-ia/skills/</code>; los espejos se regeneran con <code>bin/sync-skills</code> y el hook exige que sean idénticos y que cada <code>SKILL.md</code> cumpla la especificación abierta (nombre igual a la carpeta, descripción de hasta 1024 caracteres).</p>' % (len(sks), len(sc['back']) + len(sc['front'])))
-    for titulo, lista in agrupadas:
+    for titulo, lista, puerta_sec in agrupadas:
         H.append('<h3>%s (%d)</h3><div class="cards">' % (html.escape(titulo), len(lista)))
         for n in lista:
             s = sks[n]
-            marcas = ''
+            marcas = badge('puerta', 'acento') if n == puerta_sec else ''
             if n in ESCRIBEN_EN_EL_TABLERO:
                 marcas += badge('escribe en el tablero', 'warn')
             if n in NUEVAS_HOY:
@@ -544,13 +594,11 @@ def generar(rapido):
 
     # 10 doctor
     H.append('<section id="doctor"><h2>10 · El Doctor</h2><p class="lead"><code>doctor/doctor.py</code> revisa el repositorio en reposo (13 sondas) y, si hay código clonado en back/ o front/, el código (10 sondas). Es periódico y manual, nunca por Tarea; sus hallazgos se atienden uno por uno con <code>atender-hallazgos</code>. También existe <code>bin/verificar-skills.py</code> para la especificación de las skills y <code>bin/instalar.py</code> para el estado de un clone.</p>')
-    hoy = {s.get('id'): s for s in (sondas_hoy or [])}
     H.append('<table><tr><th>#</th><th>Sonda</th><th>Qué mira</th>%s</tr>' % ('<th>Hoy</th>' if sondas_hoy else ''))
-    ids = [s.get('id') for s in (sondas_hoy or [])]
-    for n, t, d in sondas:
+    for n, t, d, sid in sondas:
         celda = ''
         if sondas_hoy:
-            s = hoy.get(ids[n - 1]) if n - 1 < len(ids) else None
+            s = sonda_de_hoy(sid, sondas_hoy)
             if s:
                 est = s.get('estado', '')
                 celda = '<td>%s<br><span style="color:var(--muted);font-size:12px">%s</span></td>' % (badge(est, 'ok' if est == 'OK' else ('bad' if est == 'HALLAZGO' else '')), html.escape((s.get('resumen') or '')[:150]))
@@ -563,11 +611,11 @@ def generar(rapido):
     H.append('</section>')
 
     # 11 instalacion
-    H.append('<section id="instalacion"><h2>11 · Instalación e instanciación</h2>' + flujo([('1 · Copiar', 'la carpeta del template, renombrarla', ''), ('2 · Instanciar', 'bin/instanciar.py: placeholders, módulo, espejos, fechas', 'acento'),
-                                                                                           ('3 · git init + instalar', 'bin/instalar.py: hook, agentes, espejos, spec', 'acento'), ('4 · Completar el Cerebro', 'contexto, DEC-002/003/005, tablero, autores', ''),
-                                                                                           ('5 · MCP por máquina', 'Azure DevOps, GitLab; opcional Engram, Archify', ''), ('6 · Verificar', 'doctor + probar-*.py + hook', ''), ('7 · Primera ficha', 'plantilla-ficha-flujo → sincronizar-backlog', 'suave')], por_fila=4))
-    H.append('<pre>python -I bin/instanciar.py --proyecto "Gestión de Reservas" --producto "ReservaWeb" --organizacion "Acme" --modulo reservas --azure-org acme-devops --azure-proyecto "Reservas" --azure-team "Reservas Team"\ngit init\npython -I bin/instalar.py            # --con-archify para sumar Archify (opcional, Node)\nbash doctor/bin/doctor.sh            # o .ps1\nfor t in bin/probar-*.py; do python -B "$t"; done</pre>')
-    H.append('<p>Quien clona después corre sólo <code>python -I bin/instalar.py</code>. Guía completa: <code>COMO-USAR-ESTE-TEMPLATE.md</code> e <code>INSTALACION.md</code>.</p></section>')
+    H.append('<section id="instalacion"><h2>11 · Arranque de un proyecto</h2><p class="lead">El camino recomendado es la skill <code>arrancar-proyecto</code>: pregunta lo básico en un mensaje, muestra el plan y con el «sí» corre <code>bin/arrancar-proyecto.py</code>, que instancia, hace <code>git init</code>, instala, enchufa y arma el informe en orden fijo e idempotente.</p>' + flujo([('1 · Copiar', 'la carpeta del template, renombrarla', ''), ('2 · Pedirlo', '«arrancá un proyecto»: la skill pregunta lo que falte', 'acento'),
+                                                                                           ('3 · Arrancar', 'bin/arrancar-proyecto.py con --modo, --tablero, --forma, --repos, --pipeline, --infra', 'acento'), ('4 · Lo que falta', '--que-falta: una lista por etapa', ''),
+                                                                                           ('5 · MCP por máquina', 'tablero, GitLab, Stitch; opcional Engram. Archify a pedido: python -I bin/instalar.py --con-archify', ''), ('6 · Primera ficha', 'plantilla-ficha-flujo → sincronizar-backlog', 'suave')], por_fila=3))
+    H.append('<pre>python -I bin/arrancar-proyecto.py --proyecto "Gestión de Reservas" --producto "ReservaWeb" --organizacion "Acme" --modulo reservas \\\n  --modo solo --tablero local --forma ambos --repos gitlab --pipeline gitlab-ci --infra no\n# sin --tablero, el tablero queda sin asignar (bin/asignar-tablero.py lo asigna después)\npython -I bin/arrancar-proyecto.py --que-falta    # qué falta y qué etapa frena</pre>')
+    H.append('<p>Quien clona después corre sólo <code>python -I bin/instalar.py</code>. <b>Mantenedor del template</b> (no hace falta para arrancar): <code>bin/instanciar.py</code> e <code>bin/instalar.py</code> por separado, el Doctor (<code>doctor/bin/doctor.sh</code> o <code>.ps1</code>) y las pruebas de <code>bin/probar-*.py</code>. Guía completa: <code>COMO-USAR-ESTE-TEMPLATE.md</code> e <code>INSTALACION.md</code>.</p></section>')
 
     # 12 bitacora
     H.append('<section id="bitacora"><h2>12 · Bitácora</h2><ul class="timeline">')

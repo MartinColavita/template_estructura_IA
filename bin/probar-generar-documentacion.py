@@ -9,6 +9,8 @@ import subprocess
 import sys
 import tempfile
 from html.parser import HTMLParser
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'generar-documentacion.py')
@@ -28,8 +30,8 @@ def escribir(raiz, rel, texto):
 
 
 def correr(*args):
-    r = subprocess.run([sys.executable, '-I', SCRIPT] + list(args), capture_output=True, text=True, encoding='utf-8', errors='replace')
-    return r.returncode, r.stdout + r.stderr
+    rc, o, e = _prueba.lanzar(SCRIPT, args, env=None)
+    return rc, o + e
 
 
 class Contador(HTMLParser):
@@ -79,6 +81,12 @@ def armar(raiz):
 
 def main():
     print('== generar-documentacion')
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('gendoc', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'generar-documentacion.py'))
+    gd = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gd)
+    caso('wikilink con alias: muestra el alias (M-060)', gd.md_inline('[[cerebro-digital/fuentes|fuentes]]') == '<i>fuentes</i>'
+         and gd.md_inline('[[decisiones#DEC-002 - X|DEC-002]]') == '<i>DEC-002</i>' and gd.md_inline('[[decisiones#DEC-001]]') == '<i>decisiones</i>')
     tmp = tempfile.mkdtemp(prefix='probar-doc-')
     app = armar(tmp)
     rc, out = correr('--tipo', 'manual', '--raiz', tmp, '--modulo', 'm', '--salida', os.path.join(tmp, 'out', 'guia.html'))

@@ -127,6 +127,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
@@ -145,7 +146,7 @@ DEL_SET = ('ALTA', 'PISA', 'EXISTE')
 TIPOS_MISION = ('redactar', 'auditar', 'corregir')
 PALABRAS = {'redactar': 150, 'auditar': 200, 'corregir': 120}
 VEREDICTOS = ('COMPLETA', 'CON HUECOS', 'NO AUDITABLE', 'CIERRA')
-# (fase, minimo, maximo) en minutos: la tabla "Tiempos esperados" de planificar-lote.
+# (fase, minimo, maximo) en minutos: la tabla "Tiempos esperados" de planificar-lote (references/por-que-y-tiempos.md).
 FASES = (('preparar', 5, 5), ('arranque', 5, 5), ('redactar', 10, 12), ('auditar', 5, 8),
          ('cierre', 5, 5), ('escribir', 5, 5))
 NOMBRES_FASES = ', '.join(f for f, _, _ in FASES)
@@ -169,8 +170,9 @@ ESQUEMA = {
     'id': '#ID en Azure: obligatorio en PISA y EXISTE; null hasta que se escribe',
     'ficha': 'ficha fuente (default: la del lote)',
     'flujo': 'Historia: el [F-nn] de la ficha',
-    'dedup': 'opcional: columna Dedup del cierre (N consultas, 0 cand. / #ID); sin el: SIN DATOS',
-    'gates': 'opcional: columna GATES y 2b del cierre (OK / FRENA: cual); sin el: SIN DATOS',
+    'dedup': 'opcional: columna Dedup del cierre (N consultas . 0 cand. / N consultas . #ID=veredicto / no aplica); '
+             'sin el: SIN DATOS',
+    'gates': 'opcional: columna GATES y 2b del cierre (OK / FRENA: cual / no aplica); sin el: SIN DATOS',
     'cambia': 'PISA: que cambia, en dos lineas',
     '_rutas': 'relativas a la carpeta del lote, o al repo, o absolutas',
 }
@@ -179,24 +181,37 @@ _SK = 'cerebro-digital/configuracion-ia/skills/'
 _AZ = 'tablero/'
 SKILLS = {
     'redactar-tarea': _SK + 'redactar-tarea/SKILL.md',
+    # El detalle que las skills mudaron a references/ (para que SKILL.md entre entero al compactar): el worker
+    # lo necesita para redactar o auditar, asi que la mision lo lista igual que la skill.
+    'redactar-tarea/bloques-por-tipo': _SK + 'redactar-tarea/references/bloques-por-tipo.md',
+    'redactar-tarea/dor-tarea': _SK + 'redactar-tarea/references/dor-tarea.md',
+    'redactar-tarea/autochequeo': _SK + 'redactar-tarea/references/autochequeo.md',
+    'redactar-tarea/reparar-historia': _SK + 'redactar-tarea/references/reparar-historia.md',
+    'redaccion-de-tickets': _AZ + 'conocimiento/redaccion-de-tickets.md',
     'plantillas/tarea': _AZ + 'plantillas/tarea.md',
     'plantillas/historia-de-usuario': _AZ + 'plantillas/historia-de-usuario.md',
     'checklists/mapa-campos-azure': _AZ + 'checklists/mapa-campos-azure.md',
     'estimar-story-points': _SK + 'estimar-story-points/SKILL.md',
     'auditar-tarea': _SK + 'auditar-tarea/SKILL.md',
+    'auditar-tarea/chequeos': _SK + 'auditar-tarea/references/chequeos.md',
     'auditar-historia': _SK + 'auditar-historia/SKILL.md',
+    'auditar-historia/chequeos': _SK + 'auditar-historia/references/chequeos.md',
     'analizar-tareas': _SK + 'analizar-tareas/SKILL.md',
 }
 SKILLS_DE = {
-    ('redactar', 'Tarea'): ('redactar-tarea', 'plantillas/tarea', 'checklists/mapa-campos-azure',
-                            'estimar-story-points'),
-    ('redactar', 'Historia'): ('redactar-tarea', 'plantillas/historia-de-usuario',
+    ('redactar', 'Tarea'): ('redactar-tarea', 'redactar-tarea/bloques-por-tipo', 'redactar-tarea/dor-tarea',
+                            'redactar-tarea/autochequeo', 'redaccion-de-tickets', 'plantillas/tarea',
+                            'checklists/mapa-campos-azure', 'estimar-story-points'),
+    ('redactar', 'Historia'): ('redactar-tarea', 'redactar-tarea/bloques-por-tipo', 'redactar-tarea/autochequeo',
+                               'redaccion-de-tickets', 'plantillas/historia-de-usuario',
                                'checklists/mapa-campos-azure', 'estimar-story-points'),
-    ('auditar', 'Tarea'): ('auditar-tarea',),
-    ('auditar', 'Historia'): ('auditar-historia',),
+    ('auditar', 'Tarea'): ('auditar-tarea', 'auditar-tarea/chequeos'),
+    ('auditar', 'Historia'): ('auditar-historia', 'auditar-historia/chequeos'),
     ('auditar', 'set'): ('analizar-tareas',),
-    ('corregir', 'Tarea'): ('redactar-tarea', 'plantillas/tarea', 'checklists/mapa-campos-azure'),
-    ('corregir', 'Historia'): ('redactar-tarea', 'plantillas/historia-de-usuario',
+    ('corregir', 'Tarea'): ('redactar-tarea', 'redactar-tarea/dor-tarea', 'redactar-tarea/autochequeo',
+                            'redaccion-de-tickets', 'plantillas/tarea', 'checklists/mapa-campos-azure'),
+    ('corregir', 'Historia'): ('redactar-tarea', 'redactar-tarea/reparar-historia', 'redactar-tarea/autochequeo',
+                               'redaccion-de-tickets', 'plantillas/historia-de-usuario',
                                'checklists/mapa-campos-azure'),
 }
 
@@ -359,8 +374,73 @@ def _cargar(carpeta):
 
 def _guardar(carpeta, datos):
     items = [_ordenar_campos(i) for i in _ordenados(datos['items'])]
-    _escribir_json(os.path.join(carpeta, 'items.json'),
-                   {'_esquema': ESQUEMA, 'lote': datos.get('lote', {}), 'items': items})
+    ruta = os.path.join(carpeta, 'items.json')
+    # se escribe aparte y se reemplaza de una: quien lee al mismo tiempo nunca ve un json a medias
+    _escribir_json(ruta + '.nuevo', {'_esquema': ESQUEMA, 'lote': datos.get('lote', {}), 'items': items})
+    for _ in range(100):
+        try:
+            os.replace(ruta + '.nuevo', ruta)
+            return
+        except PermissionError:
+            # Windows no deja reemplazar un archivo que otro proceso tiene abierto (un lector de lote.py, OneDrive,
+            # el antivirus): se reintenta unos 5 s
+            time.sleep(0.05)
+    try:
+        os.remove(ruta + '.nuevo')
+    except OSError:
+        pass
+    raise Falla(SIN_DATOS, 'SIN DATOS -- no se pudo reemplazar %s: otro proceso lo tiene abierto (OneDrive, el '
+                'antivirus, un editor). items.json quedo como estaba: volve a correr el comando.' % _mostrar(ruta))
+
+
+def _trabar(fd):
+    if os.name == 'nt':
+        import msvcrt
+        os.lseek(fd, 0, os.SEEK_SET)
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+    else:
+        import fcntl
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _destrabar(fd):
+    try:
+        if os.name == 'nt':
+            import msvcrt
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fd, fcntl.LOCK_UN)
+    except OSError:
+        pass
+
+
+def _con_bloqueo(carpeta, accion, espera=60):
+    """Un escritor por vez en items.json. Los redactores corren en paralelo, y un leer-cambiar-escribir sin
+    bloqueo perdia items: dos leian la misma version y el segundo pisaba al primero. El bloqueo es del sistema
+    operativo (msvcrt en Windows, fcntl en los demas) sobre items.json.lock: si el proceso muere, el sistema lo
+    suelta, asi que no hay un bloqueo vencido que adivinar ni que sacar. El archivo queda en la carpeta del lote
+    (en borrador/, que no se versiona): borrarlo con otro proceso esperando abriria la puerta a dos escritores."""
+    lock = os.path.join(carpeta, 'items.json.lock')
+    fd = os.open(lock, os.O_CREAT | os.O_RDWR)
+    limite = time.time() + espera
+    try:
+        while True:
+            try:
+                _trabar(fd)
+                break
+            except OSError:
+                if time.time() > limite:
+                    raise Falla(SIN_DATOS, 'SIN DATOS -- items.json esta bloqueado hace mas de %d s por otro '
+                                'proceso de lote.py (%s)' % (espera, _mostrar(lock)))
+                time.sleep(0.05)
+        try:
+            return accion()
+        finally:
+            _destrabar(fd)
+    finally:
+        os.close(fd)
 
 
 def _buscar(datos, clave):
@@ -640,6 +720,12 @@ def _desde_json(carpeta, clave):
 
 
 def cmd_item(a):
+    if not os.path.isdir(a.carpeta):
+        raise Falla(SIN_DATOS, 'SIN DATOS -- no existe la carpeta del lote: ' + a.carpeta)
+    return _con_bloqueo(a.carpeta, lambda: _cmd_item(a))
+
+
+def _cmd_item(a):
     carpeta = a.carpeta
     datos = _cargar(carpeta)
     clave = a.clave.strip().strip('[]').upper()
@@ -1360,13 +1446,47 @@ def _antes(carpeta, it):
 def _col_gates(carpeta, it):
     if it.get('accion') == 'PISA' and (not it.get('id') or not os.path.isfile(_antes(carpeta, it))):
         return 'FRENA: falta el ANTES (antes/' + (it.get('id') or '?') + '.html)'
-    return it.get('gates') or 'SIN DATOS'
+    g = (it.get('gates') or '').strip()
+    if not g:
+        return 'SIN DATOS'
+    # el resultado del checklist de forma (2b): OK o FRENA con cual; otro texto no es un resultado
+    if g != 'OK' and not g.startswith(('FRENA', 'SIN DATOS', 'no aplica')):
+        return 'FRENA: GATES "' + g[:40] + '" no es OK ni FRENA (va el resultado de auditar-tarea.py, 2b)'
+    if g.startswith('no aplica') and it.get('accion') in ESCRIBIBLES:
+        return 'FRENA: GATES "no aplica" en una fila que escribe contenido (ALTA o PISA): va el resultado de 2b'
+    return g
 
 
 def _col_dedup(it):
-    if it.get('dedup'):
-        return it['dedup']
-    return 'SIN DATOS' if it.get('accion') == 'ALTA' else 'no aplica'
+    """La columna Dedup del cierre. El formato es el de planificar-lote (Fase 0, paso 3): cuantas consultas se
+    corrieron y, por candidato, su #ID y su veredicto (equivalente / solapa / distinto)."""
+    d = (it.get('dedup') or '').strip()
+    alta = it.get('accion') == 'ALTA'
+    if not d:
+        return 'SIN DATOS' if alta else 'no aplica'
+    if d.startswith(('SIN DATOS', 'FRENA')):
+        return d
+    if d.startswith('no aplica'):
+        return 'FRENA: un alta lleva su dedup ("no aplica" es para una fila que no crea)' if alta else d
+    # un "OK" suelto no muestra que se busco
+    if not re.search(r'\b[1-9][0-9]*\s+consultas?\b', d):
+        return ('FRENA: el dedup no dice cuantas consultas se corrieron ("N consultas . 0 cand.", o '
+                '"N consultas . #ID=veredicto" por candidato)')
+    # cada candidato, con un veredicto de un vocabulario cerrado: el texto libre se lee mal ("no es equivalente")
+    ids = re.findall(r'#[0-9]+', d)
+    pares = re.findall(r'#([0-9]+)=(distinto|solapa|equivalente-cerrado|equivalente|duda)(?![\w-])', d)
+    if len(pares) != len(ids):
+        return ('FRENA: cada candidato va como #ID=veredicto (distinto, solapa, equivalente, equivalente-cerrado o '
+                'duda)')
+    cuantos = re.search(r'\b([0-9]+)\s+cand', d)
+    if cuantos and int(cuantos.group(1)) > len(pares):
+        return 'FRENA: el dedup dice %s candidato(s) y trae %d con su veredicto' % (cuantos.group(1), len(pares))
+    bloquean = ['#' + n for n, v in pares if v in ('solapa', 'equivalente', 'duda')]
+    if alta and bloquean:
+        # deduplicacion-antes-de-crear: un equivalente abierto bloquea el alta, y ante la duda es duplicado; uno
+        # cerrado no (no se reabre: el alta es el bug o el evolutivo que deriva de el)
+        return 'FRENA: ' + ', '.join(bloquean) + ' bloquea el alta: se actualiza el existente o se pregunta'
+    return d
 
 
 def _frena(*celdas):
@@ -1565,6 +1685,10 @@ def _aplicar_mapa(s, mapa):
 
 
 def cmd_ids(a):
+    return _con_bloqueo(os.path.abspath(a.carpeta), lambda: _cmd_ids(a))
+
+
+def _cmd_ids(a):
     carpeta = os.path.abspath(a.carpeta)
     datos = _cargar(carpeta)
     mapa = _leer_mapa(a.mapa or 'mapa-ids.json', carpeta)

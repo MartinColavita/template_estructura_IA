@@ -11,6 +11,8 @@ description: >-
   "absorbé esta app", "hacé ingeniería inversa de esta aplicación", "sacá todo lo que hace este repo
   y metelo en el Cerebro", "/absorber-aplicacion". NO modifica la aplicación: sólo la lee. Español
   (Argentina).
+metadata:
+  seccion: modernizacion
 ---
 
 # Absorber una aplicación existente
@@ -33,6 +35,18 @@ el lugar, migración, subir de versión o nada) lo decide la persona en [[planif
 - **No infiere reglas de negocio del código sin decirlo.** Una validación en el código es una
   *regla candidata* (`⚠`), no una regla: puede ser un bug. Se marca de dónde sale y se pregunta.
 - **No escribe en el Cerebro** por su cuenta: lo hace `cerebro-curator` con lo validado.
+
+## Barreras
+
+- **Sólo lectura sobre la aplicación existente**, siempre. Si hay que clonarla, afuera de este repositorio y en una carpeta que se pregunta.
+- **Nada entra al Cerebro sin la Consulta Interactiva por ítem** (o la tabla por módulo con su "sí").
+- **Una regla sacada del código es candidata `⚠` hasta que una persona la confirme.** El código puede estar mal.
+- **Sin PHI**: datos reales encontrados en código, fixtures o bases se describen con marcadores y se reportan como riesgo.
+- **Refactor o migración lo decide el humano** con la tabla a la vista (`DEC-004`). La skill no arranca el plan sin esa decisión.
+- **Un inventario o una radiografía que no corrieron son `SIN DATOS`**, no una descripción de memoria.
+- **Una regla candidata sin `archivo:línea` y sin fragmento no se presenta**: es una impresión.
+- **La base y los logs se consultan sólo con un "sí"**, por esquema, conteos y agregados; nunca filas con datos de personas.
+- Todo en español (Argentina).
 
 ## Fase 0 — Encuadre (un turno)
 
@@ -92,17 +106,10 @@ README y contrato → carpetas de primer nivel → **un flujo entero** → los t
 módulo o flujo se completa un borrador en `borrador/absorcion/<fecha>/02-<modulo>.md` con estas
 secciones, y **cada ítem** se marca con su origen (`archivo:línea`, test, commit) y su confianza:
 
-| Sección del borrador | Qué va | Cómo se detecta | Destino en el Cerebro |
-|---|---|---|---|
-| **Entidades y estados** | Los sustantivos del negocio y sus ciclos de vida | Modelos, tablas, enums, transiciones en el código y en los tests | `funcional/<ficha>.md` (glosario y estados) |
-| **Roles y permisos** | Quién puede hacer qué | Anotaciones de seguridad, chequeos de rol, pantallas por perfil | `funcional/<ficha>.md` |
-| **Reglas candidatas** `⚠` | Validaciones, cálculos, condiciones, límites | Validaciones, ramas condicionales, aserciones de tests | `funcional/<ficha>.md` como `RN-<MOD>-nnn` **sólo si el humano la confirma** |
-| **Flujos** | Los casos de uso de punta a punta | Endpoints, pantallas, jobs, colas | `funcional/<ficha>.md` con su bloque `## Derivación a backlog` propuesto `⚠` |
-| **Integraciones** | Con qué sistemas habla y cómo | Clientes HTTP, colas, bases, archivos | `contexto.md` §Integraciones |
-| **Decisiones implícitas** | Lo que el código decidió sin que nadie lo escribiera | Estructura, patrones, librerías, convenciones | `arquitectura/decisiones.md` como `DEC-nnn` `⚠` |
-| **Mapa de lo que existe** | Módulos, qué expone cada uno, integraciones y ambientes reales | Inventario, contratos, pipeline, lectura de un flujo | `aplicacion/mapa.md` |
-| **Deuda y riesgos** | Lo que está mal o frágil | TODO/FIXME, tests ausentes, duplicación, secretos en el repo | `aplicacion/deuda.md` (`DT-nnn`) y la tabla de [[planificar-modernizacion]] |
-| **Dudas** | Lo que el código no contesta | Comportamientos sin test, ramas muertas, nombres ambiguos | `pendientes.md` |
+Las secciones (entidades y estados, roles y permisos, reglas candidatas `⚠`, flujos, integraciones, decisiones
+implícitas, mapa, deuda y riesgos, dudas), con qué va, cómo se detecta y su destino en el Cerebro:
+`references/secciones-del-borrador.md` (leerlo antes de escribir el borrador). Una regla candidata entra como
+`RN-<MOD>-nnn` **sólo si el humano la confirma**; una decisión implícita, como `DEC` con `⚠`.
 
 Cada afirmación lleva su **marca de confianza**: **CONFIRMADO** (sale del código y se cita con
 `archivo:línea`), **INFERIDO** (se deduce de un patrón y puede estar mal: entra sólo como `⚠`) o **HUECO**
@@ -122,27 +129,18 @@ registran en `fuentes.md` como `[DOC-nn] Código de <app>, commit <sha>`.
 **Sin PHI.** Si en el código, los fixtures o la base hay datos reales de personas, **no se copian al
 borrador**: se describe la estructura con marcadores y se anota como riesgo.
 
-## Lo que sigue (otras skills, no ésta)
+## Lo que sigue
 
-Con el Cerebro poblado y la matriz de cobertura entregada, esta skill **termina**. Lo que viene tiene dueño:
-
-| Qué | Skill | Qué produce |
-|---|---|---|
-| Comparar estrategias con la tabla medida, curar cada regla (migrar / descartar / decide el humano), escribir `DEC-004`, ordenar los slices | [[planificar-modernizacion]] | `DEC-004` confirmada, fichas por slice, la tabla de `aplicacion/modernizacion.md` |
-| Ponerle la red a un slice: corpus desde la radiografía, golden grabado contra la vieja, tests de caracterización | [[caracterizar-comportamiento]] | `corpus.json`, `golden.json` firmado, commits `test(caracterizacion)` |
-| Ejecutar un slice: contrato del código viejo, construcción, paridad, corte con barrera, apagado | [[modernizar-slice]] | el slice avanza en `modernizacion.md` con su evidencia |
+Con el Cerebro poblado y la matriz de cobertura entregada, esta skill termina. Qué skill toma cada paso
+siguiente ([[planificar-modernizacion]], [[caracterizar-comportamiento]], [[modernizar-slice]]):
+`references/lo-que-sigue.md` (leerlo al cerrar la fase 2).
 
 Las filas medibles de la decisión ya las trae el inventario (bloque «Para DEC-004»); el método de cada Tarea es
 [refactor-y-migracion.md](../../skills/desarrollo/references/metodo/refactor-y-migracion.md). **Sin `DEC-004` confirmada no se arma ningún plan.**
 
-## Barreras
+## Cuándo leer cada referencia
 
-- **Sólo lectura sobre la aplicación existente**, siempre. Si hay que clonarla, afuera de este repositorio y en una carpeta que se pregunta.
-- **Nada entra al Cerebro sin la Consulta Interactiva por ítem** (o la tabla por módulo con su "sí").
-- **Una regla sacada del código es candidata `⚠` hasta que una persona la confirme.** El código puede estar mal.
-- **Sin PHI**: datos reales encontrados en código, fixtures o bases se describen con marcadores y se reportan como riesgo.
-- **Refactor o migración lo decide el humano** con la tabla a la vista (`DEC-004`). La skill no arranca el plan sin esa decisión.
-- **Un inventario o una radiografía que no corrieron son `SIN DATOS`**, no una descripción de memoria.
-- **Una regla candidata sin `archivo:línea` y sin fragmento no se presenta**: es una impresión.
-- **La base y los logs se consultan sólo con un "sí"**, por esquema, conteos y agregados; nunca filas con datos de personas.
-- Todo en español (Argentina).
+| Referencia | Cuándo |
+|---|---|
+| `references/secciones-del-borrador.md` | Fase 2, antes de escribir el borrador de cada módulo |
+| `references/lo-que-sigue.md` | Al cerrar la fase 2: qué skill sigue y qué produce cada una |

@@ -5,11 +5,12 @@
     python bin/tablero-local.py listar [--tipo Tarea] [--estado New] [--asignado yo] [--json]
     python bin/tablero-local.py ver 12 [--json]
     python bin/tablero-local.py tomar 12 --quien yo            (asigna y pasa a Active; frena si ya es de otro y no esta en New)
-    python bin/tablero-local.py estado 12 Active|Resolved|Closed|Removed [--confirmado]   (Closed/Removed exigen --confirmado)
+    python bin/tablero-local.py estado 12 Active|Resolved|Closed|Removed [--confirmado]   (Closed/Removed exigen --confirmado; Resolved tambien, salvo una Tarea con DEC-005 firmada)
     python bin/tablero-local.py comentar 12 --texto "..." [--autor yo]
     python bin/tablero-local.py vincular 12 15 [--relacion Related|Parent]
     python bin/tablero-local.py buscar "texto" [--etiqueta x] [--abiertos] [--json]       (deduplicacion por objetivo)
-    python bin/tablero-local.py editar 12 --campo titulo|etiqueta|iteracion --valor "..."
+    python bin/tablero-local.py editar 12 --campo titulo|etiqueta|iteracion|asignado --valor "..."
+    (un salto de linea en un campo del encabezado, en --quien o en --autor: FRENA sin escribir nada)
 
 Tres estados, nunca dos:  0 = hecho   1 = FRENA (una barrera; se dice cual)   2 = SIN DATOS (no hay tablero o no existe el item)
 
@@ -59,6 +60,51 @@ def tablero(ruta):
     if len(modulos) != 1:
         return None
     return os.path.join(os.path.dirname(modulos[0]), 'backlog')
+
+
+def dec005_firmada(dir_tablero):
+    """True si DEC-005 (modo desatendido) esta firmada en el decisiones.md del modulo del tablero: es la autorizacion
+    escrita que deja pasar a Resolved sin --confirmado. Sin el archivo, o sin firma, False: se pregunta."""
+    p = os.path.join(os.path.dirname(dir_tablero), 'arquitectura', 'decisiones.md')
+    try:
+        with open(p, encoding='utf-8-sig') as h:
+            t = h.read()
+    except OSError:
+        return False
+    if re.search(r'Confirmado al instanciar \([^)]*\): modo equipo', t):
+        return False   # la columna del modo solo no vale en un proyecto de equipo (DEC-006)
+    seccion = t.split('## DEC-005', 1)[1].split('\n## ', 1)[0] if '## DEC-005' in t else ''
+    return '**Confirmado para el modo solo (' in seccion
+
+
+def _dec006_bloquea(p):
+    """None si el archivo no existe o no tiene DEC-006; si no, True cuando bloquea la escritura: el tablero esta sin
+    asignar, o la linea de Estado no se reconoce (no se puede saber). El template sin instanciar (su marca
+    '<se fija al instanciar>') no bloquea: todavia no hay proyecto que haya decidido nada."""
+    try:
+        with open(p, encoding='utf-8-sig') as h:
+            t = h.read()
+    except OSError:
+        return None
+    if '## DEC-006' not in t:
+        return None
+    seccion = re.split(r'\r?\n## ', t.split('## DEC-006', 1)[1], maxsplit=1)[0]
+    if 'tablero sin asignar (se asigna con `bin/asignar-tablero.py`)' in seccion:
+        return True
+    if '<se fija al instanciar>' in seccion:
+        return False
+    return '**Confirmado al instanciar (' not in seccion
+
+
+def tablero_sin_asignar(dir_tablero):
+    """True si no se puede escribir porque DEC-006 dice que el tablero esta sin asignar (M-077), o no se puede saber.
+    Primero el decisiones.md del modulo dueno de la carpeta; si la carpeta no esta al lado de uno (otra ruta, una
+    subcarpeta), falla cerrado: mira los de todos los modulos de cerebro-digital/ y bloquea si alguno bloquea. Un repo
+    sin ningun decisiones.md con DEC-006 (una carpeta temporal, una copia minima) no tiene DEC que mirar: no bloquea."""
+    propio = _dec006_bloquea(os.path.join(os.path.dirname(dir_tablero), 'arquitectura', 'decisiones.md'))
+    if propio is not None:
+        return propio
+    return any(_dec006_bloquea(p) for p in glob.glob(os.path.join(RAIZ, 'cerebro-digital', '*', 'arquitectura', 'decisiones.md')))
 
 
 def leer(p):
@@ -137,10 +183,23 @@ def main():
     ed = sub.add_parser('editar'); ed.add_argument('id', type=int); ed.add_argument('--campo', choices=('titulo', 'etiqueta', 'iteracion', 'asignado'), required=True); ed.add_argument('--valor', required=True); ed.add_argument('--json', action='store_true')
     a = ap.parse_args()
 
+    # M-074: el encabezado es clave: valor por linea; un salto en un campo inyectaria una clave (p. ej. estado).
+    for campo in ('titulo', 'etiqueta', 'asignado', 'iteracion', 'quien', 'valor', 'autor'):
+        v = getattr(a, campo, None)
+        if isinstance(v, str) and ('\n' in v or '\r' in v):
+            print('FRENA -- --%s trae un salto de linea (\\n o \\r): podria inyectar una clave en el encabezado. '
+                  'No se escribio nada; pasalo en una sola linea.' % campo)
+            return FRENA
+
     dir_ = tablero(a.tablero)
     if dir_ is None:
         print('SIN DATOS -- no puedo ubicar el tablero: pasa --tablero <carpeta> (hay cero o varios modulos en cerebro-digital/).')
         return SIN_DATOS
+    if a.accion in ('crear', 'tomar', 'estado', 'comentar', 'vincular', 'editar') and tablero_sin_asignar(dir_):
+        print('FRENA -- DEC-006 dice que el tablero esta sin asignar: no se escribe en ningun tablero, tampoco en el local. '
+              'Se asigna con  python -I bin/asignar-tablero.py --tablero local  (vista previa; escribe con --confirmado). '
+              'No se escribio nada.')
+        return FRENA
     if a.accion != 'crear' and not os.path.isdir(dir_):
         print('SIN DATOS -- no existe el tablero %s (se crea con el primer "crear").' % dir_)
         return SIN_DATOS
@@ -211,7 +270,11 @@ def main():
         return OK
     if a.accion == 'estado':
         if a.nuevo in TERMINALES and not a.confirmado:
-            print('FRENA -- pasar #%d a %s es terminal: exige --confirmado (el segundo "si" de la persona).' % (a.id, a.nuevo))
+            print('FRENA -- pasar #%d a %s es terminal: exige --confirmado (el "si" de la persona).' % (a.id, a.nuevo))
+            return FRENA
+        if a.nuevo == 'Resolved' and not a.confirmado and not (d.get('tipo') == 'Tarea' and dec005_firmada(dir_)):
+            print('FRENA -- pasar #%d a Resolved es cerrar: exige --confirmado, salvo una Tarea con DEC-005 (modo '
+                  'desatendido) firmada en arquitectura/decisiones.md.' % a.id)
             return FRENA
         anterior = d.get('estado')
         d['estado'] = a.nuevo
@@ -219,7 +282,7 @@ def main():
         salida(a, {'id': a.id, 'antes': anterior, 'ahora': a.nuevo}, '#%d: %s -> %s' % (a.id, anterior, a.nuevo))
         return OK
     if a.accion == 'comentar':
-        linea = '- %s (%s): %s' % (hoy(), a.autor, a.texto.strip().replace('\n', ' '))
+        linea = '- %s (%s): %s' % (hoy(), a.autor, re.sub(r'[\r\n]+', ' ', a.texto.strip()))
         if '## Comentarios' not in cuerpo:
             cuerpo = cuerpo.rstrip('\n') + '\n\n## Comentarios\n'
         cuerpo = cuerpo.rstrip('\n') + '\n' + linea + '\n'

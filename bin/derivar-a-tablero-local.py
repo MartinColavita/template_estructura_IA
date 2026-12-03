@@ -3,7 +3,7 @@
 
     python bin/derivar-a-tablero-local.py cerebro-digital/<modulo>/funcional/<ficha>.md [--tablero <carpeta>] [--dry-run] [--json]
 
-Tres estados, nunca dos:  0 = arbol creado (o ya estaba)   1 = la ficha no se deriva (lo dice derivar-arbol.py)   2 = SIN DATOS
+Tres estados, nunca dos:  0 = arbol creado (o ya estaba)   1 = la ficha no se deriva (lo dice derivar-arbol.py) o FRENA (una barrera de tablero-local.py, p. ej. DEC-006 sin asignar)   2 = SIN DATOS
 
 POR QUE EXISTE. En modo solo, sincronizar-backlog no tiene un MCP donde escribir: el tablero es la carpeta
 backlog/ del modulo. Este script es la mitad mecanica de esa bajada: corre derivar-arbol.py (el conteo lo fija
@@ -100,6 +100,9 @@ def main():
             os.remove(cuerpo)
         except OSError:
             pass
+        if rc == 1:   # una barrera de tablero-local.py (p. ej. DEC-006 sin asignar): es un freno, no falta de datos
+            print('FRENA -- tablero-local.py freno al crear %s "%s": %s' % (tipo, titulo, out.strip()[-300:]))
+            return NO_SE_DERIVA
         if rc != 0:
             print('SIN DATOS -- tablero-local.py no pudo crear %s "%s": %s' % (tipo, titulo, out.strip()[-200:]))
             return SIN_DATOS
@@ -120,7 +123,7 @@ def main():
     for r in reutilizados:
         print('  ya existia %s -> #%d (no se duplica)' % (r['titulo'], r['id']))
     print('  Etiqueta tematica: %s | Documento fuente: %s' % (etiqueta or '(sin etiqueta: HALLAZGO de la ficha)', fuente))
-    print('  Lo que este script NO hace: redactar cada nodo (redactar-tarea), ni crear Tareas (se confirma el nivel en su propio turno).')
+    print('  Lo que este script NO hace: redactar cada nodo (redactar-tarea), ni crear Tareas (el nivel lo declara el humano en la conversacion: GATE de NIVEL).')
     return OK
 
 

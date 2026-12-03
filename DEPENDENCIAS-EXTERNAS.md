@@ -37,7 +37,8 @@ de abajo se completa.
 
 | Origen | Licencia | Qué se tomó |
 |---|---|---|
-| [`wshobson/commands`](https://github.com/wshobson/commands) | **MIT** (permite uso y modificación **con atribución**) | **Ideas y estructura, no texto**, para escribir el método de desarrollo en español y con nuestras reglas. Detalle archivo por archivo en `cerebro-digital/configuracion-ia/skills/desarrollo/references/referencias-externas.md` |
+| [`wshobson/commands`](https://github.com/wshobson/commands) | **MIT** (permite uso y modificación **con atribución**) | **Ideas y estructura, no texto**, para escribir el método de desarrollo en español y con nuestras reglas. Detalle archivo por archivo en `cerebro-digital/desarrollo/fuentes.md` |
+| [`DietrichGebert/ponytail`](https://github.com/DietrichGebert/ponytail) | **MIT** (permite uso y modificación **con atribución**) | **Ideas, no texto**: la escalera antes de escribir código, la revisión más allá del diff, la dimensión «lo que sobra», el hallazgo en cuatro partes y la marca `atajo:` (con `bin/atajos.py`). Qué se tomó y dónde nos quedamos con lo nuestro, en el mismo `cerebro-digital/desarrollo/fuentes.md` |
 
 **No se instala ni se invoca nada de ahí.** Es bibliografía, no una dependencia de ejecución.
 
@@ -52,20 +53,57 @@ El Doctor lee esta tabla: las rutas que estas skills citan hacia adentro de sí 
 reportan como rotos, porque el contenido es de terceros y lo que no viaja (columna «Qué no viaja») se quitó a
 propósito. Lo que vigila que no queden viejas es el detector de deriva, con el hash de esta tabla.
 
+Hoy no hay ninguna (M-084: Archify dejó de viajar en el template y se instala a pedido, tabla de abajo). Una que se
+vendorice se anota así:
+
 | Skill | Origen | Versión | Hash de árbol | Qué no viaja |
 |---|---|---|---|---|
-| `archify` | [tt-a1i/archify](https://github.com/tt-a1i/archify) | 3.2 | `b1c638776f2bca56` | `examples/` (los JSON de muestra que su SKILL.md cita) |
 
 | Herramienta | Origen | Licencia | Para qué | Cómo se instala | Qué NO hace |
 |---|---|---|---|---|---|
-| **Archify** | [tt-a1i/archify](https://github.com/tt-a1i/archify) | Apache-2.0 (LICENSE, NOTICE y THIRD_PARTY_NOTICES viajan con la skill) | Diagramas de arquitectura, flujo, secuencia, ERD y estados como HTML interactivo, con evidencia opcional `archivo:líneas`; para **presentar** lo que la radiografía y la lectura encontraron | **Vendorizada** en `cerebro-digital/configuracion-ia/skills/archify/` (versión 3.2, sin `examples/`, hash `b1c638776f2bca56`), así viaja en el clone y en los espejos como cualquier skill; requiere Node para renderizar. Para actualizarla: `npx -y skills add tt-a1i/archify -g -y --copy`, copiar `~/.agents/skills/archify` sin `examples/` sobre la carpeta, `bin/sync-skills`, y anotar acá versión y hash | No reemplaza el Mermaid de `radiografiar-codigo.py --mermaid`, que es lo que entra al Cerebro; su salida va a `borrador/` y se promueve con un «sí» |
+| **Archify** | [tt-a1i/archify](https://github.com/tt-a1i/archify) | Apache-2.0 (LICENSE, NOTICE y THIRD_PARTY_NOTICES viajan con la instalación upstream, no con el template) | Diagramas de arquitectura, flujo, secuencia, ERD y estados como HTML interactivo, con evidencia opcional `archivo:líneas`; para **presentar** lo que la radiografía y la lectura encontraron | **A pedido, por máquina** (M-084; no viaja en el template: pesaba 5,2 MB × 3 copias): `python -I bin/instalar.py --con-archify`, que corre `npx -y skills add tt-a1i/archify -g -y --copy` en las carpetas globales; requiere Node. **Instala la última versión, sin fijar** (no se verificó si el CLI `skills` admite tag o commit: averiguarlo bajaría el CLI). Versión de referencia: 3.2. La deriva se verifica a mano tras instalar: la `version` de `skill-release.json` de la carpeta instalada contra la 3.2, y `node bin/archify.mjs doctor` parado en ella (tiene que dar listo). Hash `b1c638776f2bca56`: **histórico, de la copia vendorizada sin `examples/`; no verificable contra una instalación completa**. Sin instalarla, el diagrama es el Mermaid de `radiografiar-codigo.py --mermaid` | No reemplaza el Mermaid de `radiografiar-codigo.py --mermaid`, que es lo que entra al Cerebro; su salida va a `borrador/` y se promueve con un «sí» |
 | **tbls** / **SchemaCrawler** (opcionales) | [k1LoW/tbls](https://github.com/k1LoW/tbls) · [schemacrawler](https://www.github.com/schemacrawler/SchemaCrawler) | MIT · EPL/GPL/LGPL (sólo se ejecutan) | Documentar el esquema real de una base que no es SQLite (Postgres, MySQL, SQL Server) a Markdown y Mermaid, cuando `bin/esquema-base.py` no alcanza con el DDL exportado | Por máquina, con acceso de **sólo lectura**; nunca se vendorizan | No leen datos: sólo esquema. Lo que entra al Cerebro es el Markdown, de donde salga |
 | **Google Stitch** | `stitch.withgoogle.com` | Servicio de Google, con sus términos; no se vendoriza | Diseño UX/UI: generar y pulir pantallas, exportar HTML/CSS y capturas | Por máquina: API key en `STITCH_API_KEY` y el servidor MCP remoto (`integracion-stitch-mcp/00-index.md`); sin MCP, modo manual pegando el prompt | No decide reglas (el Cerebro gana a la maqueta); la clave nunca en un archivo; sin PHI en prompts ni pantallas |
+
+### Herramientas que ejecutan los scripts de las funciones (por máquina, opcionales)
+
+Los scripts de arquitectura, despliegue, operación, seguridad y GitLab **no instalan nada y no bajan nada de
+internet**. Una herramienta de esta tabla la corren sólo si está instalada en la máquina y se la piden; si falta, esa
+parte del veredicto es `SIN DATOS`, nunca OK. Ninguna se vendoriza. **Se instalan por versión exacta y se verifica su
+hash** (en marzo de 2026 publicaron versiones de Trivy comprometidas: un escáner es cadena de suministro como
+cualquier otra). **La versión y el hash los fija cada proyecto** (en `DEC-007` y `DEC-009`) y se verifican al
+instalar: el template no puede fijarlos por todos. Los scripts informan la versión que corrió y rechazan sólo la de
+Trivy comprometida. En el CI, las acciones y las plantillas van por SHA. Qué idea se tomó de cada fuente, en las
+páginas de fuentes de cada sección del Cerebro: `cerebro-digital/arquitectura/fuentes.md`, `cerebro-digital/devops/`
+(`fuentes-despliegue.md`, `fuentes-operacion.md`, `fuentes-gitlab.md`), `cerebro-digital/seguridad/`
+(`fuentes-aplicaciones.md`, `fuentes-servidores.md`) y `cerebro-digital/networking/fuentes.md`.
+
+| Herramienta | Origen | Licencia | La ejecuta | Lo que el script nunca le pasa |
+|---|---|---|---|---|
+| Terraform **u** OpenTofu | hashicorp/terraform · opentofu/opentofu | BSL 1.1 · MPL-2.0 | `auditar-iac.py` (`fmt -check`, `validate -json`) | `init`, `plan`, `apply`, `test` |
+| TFLint | terraform-linters/tflint | MPL-2.0 | `auditar-iac.py` | `--fix`, `--init` |
+| Checkov | bridgecrewio/checkov | Apache-2.0 | `auditar-iac.py` | Corre con `--skip-download` |
+| Trivy | aquasecurity/trivy | Apache-2.0 | `auditar-iac.py` (`config`), `escanear-imagenes.py` | `--exit-code`; corre sin bajar su base. Nunca la 0.69.4 ni las imágenes 0.69.5 y 0.69.6 |
+| hadolint | hadolint/hadolint | GPL-3.0 (sólo se ejecuta) | `auditar-iac.py` | — |
+| kubeconform | yannh/kubeconform | Apache-2.0 | `auditar-iac.py` | Sin esquemas locales no corre (bajaría los de internet) |
+| zizmor · actionlint · poutine | zizmorcore/zizmor · rhysd/actionlint · boostsecurityio/poutine | MIT · MIT · Apache-2.0 | `verificar-pipeline.py --profundo` (lee sus reportes) | `--fix`; `analyze_org`; un token |
+| Opengrep **o** Semgrep CE | opengrep/opengrep · semgrep/semgrep | LGPL-2.1 | `escanear-seguridad.py` | Métricas encendidas; las reglas comunitarias no viajan en el template |
+| Bandit | PyCQA/bandit | Apache-2.0 | `escanear-seguridad.py` | — |
+| OSV-Scanner | google/osv-scanner | Apache-2.0 (los datos, según cada ecosistema: sin verificar) | `escanear-seguridad.py` | `fix`; la base la baja una persona, con fecha |
+| Gitleaks | gitleaks/gitleaks | MIT | `escanear-seguridad.py` | Nada que imprima el secreto: va con `--redact` |
+| ZAP (imagen) | zaproxy/zaproxy | Apache-2.0 | `escanear-ambiente.py`, sólo contra la URL del inventario | Una URL que no sea la de la fila; la imagen va por digest, sin bajarla (`--pull never`) |
+| Grype | anchore/grype | Apache-2.0 | `escanear-imagenes.py` | `--fail-on`; corre sin actualizar su base |
+| ssh-audit | jtesta/ssh-audit | MIT | `auditar-host.py`, desde afuera | `--dheat`, `--conn-rate-test`, `-T` |
+| Lynis | CISOfy/lynis | GPL-3.0 (sólo se ejecuta) | **La corre una persona** en el servidor; `auditar-host.py` lee su reporte | — |
+| OpenSCAP | OpenSCAP/openscap | LGPL-2.1 (sólo se ejecuta) | **La corre una persona** en el servidor (`oscap xccdf eval`); `leer-openscap.py` lee su resultado | `--remediate`, `oscap xccdf remediate`, un `generate fix` aplicado sin plan |
+| Cliente OpenSSH y las herramientas base del servidor (`df`, `systemctl`, `timedatectl`, `journalctl`…) | Las del sistema | Las del sistema (sin relevar) | `salud-host.py` y el colector `operacion-de-servidores/assets/colector-salud.sh`, que una persona instala en el servidor | Comandos que no sean el colector: la identidad de lectura sólo puede correr ése |
+| `@zereight/mcp-gitlab` | zereight/gitlab-mcp | MIT | El MCP de GitLab de cada persona (`integracion-gitlab-mcp/00-index.md`) | Versión `2.3.22` con su `integrity` del registro de npm; el servidor de escritura, nunca en modo `full` |
 
 ## Dónde está el resto
 
 | Qué | Dónde |
 |---|---|
 | El método de desarrollo y sus guardarraíles | `cerebro-digital/configuracion-ia/skills/desarrollo/SKILL.md` |
-| La bibliografía del método | `…/desarrollo/references/referencias-externas.md` |
+| La bibliografía del método | `cerebro-digital/desarrollo/fuentes.md` |
 | Las reglas y las barreras | `AGENTS.md` |
+| De dónde salió cada idea de las funciones de arquitectura, despliegue, operación, seguridad y GitLab, y de la red | Las fuentes de cada sección del Cerebro (`cerebro-digital/arquitectura/`, `cerebro-digital/devops/`, `cerebro-digital/seguridad/`, `cerebro-digital/networking/`); el índice, en `cerebro-digital/configuracion-ia/referencias-externas/00-index.md` |

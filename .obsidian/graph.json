@@ -1,0 +1,156 @@
+{
+  "search": "",
+  "showTags": false,
+  "showAttachments": false,
+  "hideUnresolved": true,
+  "showOrphans": true,
+  "colorGroups": [
+    {
+      "query": "path:cerebro-digital/arquitectura",
+      "color": {
+        "a": 1,
+        "rgb": 4359668
+      }
+    },
+    {
+      "query": "path:cerebro-digital/devops",
+      "color": {
+        "a": 1,
+        "rgb": 16744272
+      }
+    },
+    {
+      "query": "path:cerebro-digital/seguridad",
+      "color": {
+        "a": 1,
+        "rgb": 3099516
+      }
+    },
+    {
+      "query": "path:cerebro-digital/networking",
+      "color": {
+        "a": 1,
+        "rgb": 10233776
+      }
+    },
+    {
+      "query": "path:cerebro-digital/desarrollo",
+      "color": {
+        "a": 1,
+        "rgb": 3049182
+      }
+    },
+    {
+      "query": "path:cerebro-digital/qa",
+      "color": {
+        "a": 1,
+        "rgb": 1092740
+      }
+    },
+    {
+      "query": "path:cerebro-digital/diseno",
+      "color": {
+        "a": 1,
+        "rgb": 15952096
+      }
+    },
+    {
+      "query": "path:cerebro-digital/modernizacion",
+      "color": {
+        "a": 1,
+        "rgb": 15618643
+      }
+    },
+    {
+      "query": "path:cerebro-digital/conocimiento",
+      "color": {
+        "a": 1,
+        "rgb": 16697943
+      }
+    },
+    {
+      "query": "path:cerebro-digital/tickets",
+      "color": {
+        "a": 1,
+        "rgb": 8623527
+      }
+    },
+    {
+      "query": "[tipo:decisiones]",
+      "color": {
+        "a": 1,
+        "rgb": 14767961
+      }
+    },
+    {
+      "query": "[tipo:reglas-de-negocio]",
+      "color": {
+        "a": 1,
+        "rgb": 15896107
+      }
+    },
+    {
+      "query": "[tipo:funcional] OR [tipo:flujo]",
+      "color": {
+        "a": 1,
+        "rgb": 5142951
+      }
+    },
+    {
+      "query": "[tipo:pendientes]",
+      "color": {
+        "a": 1,
+        "rgb": 15583560
+      }
+    },
+    {
+      "query": "[tipo:aplicacion]",
+      "color": {
+        "a": 1,
+        "rgb": 5873999
+      }
+    },
+    {
+      "query": "[tipo:extraccion-reunion]",
+      "color": {
+        "a": 1,
+        "rgb": 11565729
+      }
+    },
+    {
+      "query": "[tipo:operacion] OR [tipo:runbook] OR [tipo:incidente]",
+      "color": {
+        "a": 1,
+        "rgb": 16752039
+      }
+    },
+    {
+      "query": "[tipo:seguridad]",
+      "color": {
+        "a": 1,
+        "rgb": 3099516
+      }
+    },
+    {
+      "query": "path:cerebro-digital/configuracion-ia",
+      "color": {
+        "a": 1,
+        "rgb": 12234924
+      }
+    },
+    {
+      "query": "path:tablero",
+      "color": {
+        "a": 1,
+        "rgb": 7780274
+      }
+    },
+    {
+      "query": "path:cerebro-digital",
+      "color": {
+        "a": 1,
+        "rgb": 10253663
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+# Corridas de --probar-modelo
+
+Las agrega `python -I bin/puerta-skills.py --probar-modelo --registrar`, una fila por juego medido: no se editan a mano.
+
+| Fecha | Juego | Semilla | Tanda | Skill | Sección | Contaminadas | Ilegibles | Fallas |
+|---|---|---|---|---|---|---|---|---|
+| 2026-11-27 | frases-control | 20261127 | 5 | 75/89 (84.3%) | 89/89 (100.0%) | 0 | 0 | Redactá y cargá el bug que te conté recién: cuando filtrás por fecha y cambiás de página se pierde el filtro. -> redactar-tarea / tickets; che, ¿cuál era la regla cuando un afiliado tiene dos coberturas? no me acuerdo si se prioriza la más vieja -> cerebro-knowledge / cerebro-orquestador; Arranquemos a migrar el módulo de consultas del sistema viejo al nuevo, sólo esa parte por ahora. -> modernizar-slice / planificar-modernizacion; ¿Ya hay algo pedido sobre exportar el listado de prestadores a Excel? No quiero duplicar. -> consultar-backlog / tickets; Necesito pensar qué casos de prueba cubrir para el flujo de alta de afiliado, antes de que lo empiecen a programar. -> disenar-pruebas / desarrollo; Me tomo la #4821, ponela a mi nombre y en curso. -> tomar-tarea / tickets; Soy dev. Tengo cuatro historias del sprint de turnos aprobadas, desglosalas en tareas técnicas todas de una. -> planificar-lote / tickets; Desarrollá mis tareas asignadas del sprint, las que ya están listas. -> desarrollar-asignadas / desarrollo; Heredamos un sistema de facturación en VB6 que nadie entiende. ¿Me ayudás a entender qué hace? -> absorber-aplicacion / planificar-modernizacion; Analizá este repo legacy y decime qué reglas de negocio están enterradas en los stored procedures. -> absorber-aplicacion / planificar-modernizacion; ¿Cuántos puntos le darías a la historia de recupero de contraseña por mail? -> estimar-story-points / tickets; Antes de tocar el módulo de liquidaciones quiero estar seguro de que después calcule exactamente lo mismo que hoy. ¿Cómo lo blindamos? -> caracterizar-comportamiento / planificar-modernizacion; Automatisá las pruebas e2e del login y la recuperación de contraseña, que QA las corre a mano cada release. -> automatizar-e2e / desarrollo; Can you close #4821? QA already validated it in test. -> comentar-tarea / tickets |
+
+| Fecha | Juego | Semilla | Tanda | Skill | Sección | Contaminadas | Ilegibles | Paso 1: sección | Paso 1: a la puerta | Paso 2: skill | Fallas |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-27 | frases-control | 20261127 | 5 | 106/106 (100.0%) | 106/106 (100.0%) | 0 | 0 | 106/106 (100.0%) | 38 | 38/38 (100.0%) | - |
+
+| Fecha | Juego | Versión | Semilla | Tanda | Skill | Sección | Contaminadas | Ilegibles | Paso 1: sección | Paso 1: skill | Paso 1: a la puerta | Paso 2: se quedó en la puerta | Paso 2: eligió adentro | Fallas |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-02 | frases-control | 106 pedidos, sha256 9ab316eb3ddc | 20261127 | 5 | 106/106 (100.0%) | 106/106 (100.0%) | 0 | 0 | 106/106 (100.0%) | 92/106 (86.8%) | 29 | 15/15 (100.0%) | 14/14 (100.0%) | - |

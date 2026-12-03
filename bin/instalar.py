@@ -25,6 +25,7 @@ lleva tokens y es por persona). Solo biblioteca estandar. ASCII puro.
 """
 
 import argparse
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -86,7 +87,7 @@ def main():
     ap = argparse.ArgumentParser(description='Instalador del Cerebro (idempotente).')
     ap.add_argument('--dry-run', action='store_true', help='mostrar sin tocar nada')
     ap.add_argument('--sin-agentes', action='store_true', help='no regenerar los espejos de agentes')
-    ap.add_argument('--con-archify', action='store_true', help='reinstalar o actualizar Archify en las carpetas globales de la maquina (la skill ya viene vendorizada en el template)')
+    ap.add_argument('--con-archify', action='store_true', help='instalar (o actualizar) Archify en las carpetas globales de skills de la maquina; no viaja en el template (M-084)')
     a = ap.parse_args()
     print('Instalador del Cerebro -- %s%s' % (RAIZ, '  (dry-run)' if a.dry_run else ''))
     if not os.path.isdir(os.path.join(RAIZ, FUENTE_SKILLS)):
@@ -138,16 +139,20 @@ def main():
     elif a.sin_agentes:
         print('  salteado (--sin-agentes)')
     else:
-        for rel in ESPEJOS_AGENTES:
-            destino = os.path.join(RAIZ, rel)
-            if a.dry_run:
-                print('  (dry-run) %s <- %s' % (rel, FUENTE_AGENTES))
-                continue
-            if os.path.isdir(destino):
-                shutil.rmtree(destino)
-            shutil.copytree(fuente_ag, destino)
-            n = len([f for f in os.listdir(destino) if f.endswith('.md')])
-            print('  %s <- %s (%d agentes)' % (rel, FUENTE_AGENTES, n))
+        espejos = None
+        try:
+            spec = importlib.util.spec_from_file_location('sync_espejos', os.path.join(RAIZ, 'bin', 'sync-espejos.py'))
+            espejos = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(espejos)
+        except (OSError, ImportError) as e:
+            hallazgo('falta bin/sync-espejos.py (%s)' % type(e).__name__, 'restaurarlo desde el template')
+        for rel in (ESPEJOS_AGENTES if espejos else ()):
+            # sync-espejos: arma el espejo aparte y no pisa lo que se edito en el (estos espejos no se versionan)
+            ok, msj = espejos.regenerar(fuente_ag, os.path.join(RAIZ, rel), dry_run=a.dry_run)
+            if ok:
+                print('  %s <- %s' % (rel, FUENTE_AGENTES))
+            else:
+                hallazgo('el espejo %s no se regenero' % rel, msj.replace(RAIZ + os.sep, ''))
 
     # 4. espejos de skills
     print('[4/7] espejos de skills == fuente')
@@ -185,9 +190,13 @@ def main():
         if rc == 0:
             print('  ' + salida.splitlines()[0])
         elif rc == 2:
-            aviso('verificar-skills: ' + salida.splitlines()[0])
+            # 2 es tambien lo que devuelve cuando explota; la fuente de skills existe (se chequeo arriba): no se pudo
+            # verificar, y eso no es OK (lo mismo que hace el hook)
+            hallazgo('verificar-skills no pudo verificar las skills (SIN DATOS): ' + (salida.splitlines() or [''])[0],
+                     'python -I bin/verificar-skills.py')
         else:
-            hallazgo('hay SKILL.md fuera de la especificacion de Agent Skills', 'python -I bin/verificar-skills.py  y corregir lo que lista')
+            hallazgo('hay skills fuera de la especificacion de Agent Skills, o un conteo que no cierra',
+                     'python -I bin/verificar-skills.py  y corregir lo que lista')
             for linea in salida.splitlines()[1:8]:
                 print('      ' + linea)
 
@@ -221,6 +230,8 @@ def main():
             rc, salida = sh('npx', '-y', 'skills', 'add', 'tt-a1i/archify', '-g', '-y', '--copy')
             if rc == 0 and 'archify' in salida.lower():
                 print('  Archify instalado en las carpetas globales de skills de los agentes de esta maquina (ver DEPENDENCIAS-EXTERNAS.md)')
+                aviso('Archify se instala en su ultima version, sin fijar: verificar la deriva contra la 3.2 de referencia '
+                      '(version de skill-release.json y `node bin/archify.mjs doctor` en la carpeta instalada)')
             else:
                 hallazgo('la instalacion de Archify no termino bien (codigo %s)' % rc, 'correr a mano: npx -y skills add tt-a1i/archify -g -y --copy')
 

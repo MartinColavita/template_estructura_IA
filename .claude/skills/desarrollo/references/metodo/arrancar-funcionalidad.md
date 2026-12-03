@@ -2,7 +2,7 @@
 
 > Prioridad **ALTA** por hito. Es el documento que ordena a todos los demás.
 > Adaptado de `feature-development` y `full-stack-feature` de `wshobson/commands` (MIT),
-> [referencias-externas.md](../referencias-externas.md).
+> `cerebro-digital/desarrollo/fuentes.md`.
 
 ## Dónde empieza — y dónde NO
 
@@ -70,7 +70,7 @@ pregunta, techo de espacios de trabajo, árbol sucio frena, mismo archivo serial
 `bin/gate-worktree.py`. No se repite acá.
 
 Y la regla propia de acá: **una Tarea modifica un solo módulo** (puede usar otro, sólo por su
-`application`; [[decisiones#DEC-002]]). Si el diff abarca dos, o la Tarea estaba mal partida o
+`application`; [[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]). Si el diff abarca dos, o la Tarea estaba mal partida o
 el código se desbordó: son dos Tareas en serie.
 
 ## Lo que frena, en cualquier punto

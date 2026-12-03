@@ -2,7 +2,7 @@
 
 > Método propio.
 > Taxonomía de errores y checklist adaptadas de `wshobson/commands` — **con el orden
-> invertido**, ver abajo. MIT, [referencias-externas.md](../referencias-externas.md).
+> invertido**, ver abajo. MIT, `cerebro-digital/desarrollo/fuentes.md`.
 
 ## El orden, que es lo que más importa
 
@@ -82,7 +82,7 @@ Un rojo por un símbolo que no existe no prueba nada. Ver
 El mínimo que pone los tests en verde. Nada de adelantarse a casos que ningún test pide.
 
 **Dónde va cada cosa** (esto es lo que más se rompe). Una línea por capa; el detalle está en
-[[decisiones#DEC-002]]:
+[[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]:
 
 ```
 <modulo>/
@@ -98,7 +98,7 @@ El mínimo que pone los tests en verde. Nada de adelantarse a casos que ningún 
 Las carpetas valen aunque tengan un solo archivo, pero se crean recién cuando hay algo que
 poner. Las implementaciones se nombran por lo que son, nunca `Impl`, y no hay carpetas por
 tipo técnico (`enums`, `util`, `model`, `service`, `impl`…). Estructura completa, la tabla de
-nombres y carpetas, y su porqué: [[decisiones#DEC-002]] y `arquitectura/esqueleto-proyectos.md`
+nombres y carpetas, y su porqué: [[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]] y `arquitectura/esqueleto-proyectos.md`
 del Cerebro. Dónde cae cada archivo en el stack elegido: [tdd-stack-back.md](tdd-stack-back.md).
 
 **Los errores no se mapean en la `api` de cada módulo.** El caso de uso lanza la excepción del

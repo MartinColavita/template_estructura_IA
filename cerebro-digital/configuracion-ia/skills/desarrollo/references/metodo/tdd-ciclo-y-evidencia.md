@@ -1,7 +1,7 @@
 # El ciclo rojo-verde, y qué cuenta como evidencia
 
 > Método propio.
-> Adaptado en parte de `wshobson/commands` (MIT) — ver [referencias-externas.md](../referencias-externas.md).
+> Adaptado en parte de `wshobson/commands` (MIT) — ver `cerebro-digital/desarrollo/fuentes.md`.
 
 ## Por qué existe esta página
 
@@ -51,6 +51,34 @@ uno fabricado.
 ### 2. VERDE — el mínimo código que lo hace pasar
 
 Nada más que eso. Sin adelantarse a casos que ningún test pide todavía.
+
+**Cómo se llega al mínimo: la escalera.** **Una vez por Tarea**, antes del primer ítem, se lee el código
+que el cambio toca y quién lo llama (cómo: [code-review.md](code-review.md) §«qué toca el cambio»). En
+cada verde se para en el **primer escalón que alcanza**:
+
+1. **¿Hace falta?** Si ningún ítem lo pide, no (lo de arriba); se nombra en una línea del resumen final.
+2. **¿Ya existe en el repo?** Un helper, un componente, un caso de uso, un patrón: se usa como lo usa
+   el código de alrededor.
+3. **¿Lo resuelve la biblioteca estándar o la plataforma?** Se usa, salvo que el repo tenga lo suyo.
+4. **¿Lo resuelve una dependencia ya declarada en el manifiesto del repo?** Se usa (no una que llegó de
+   rebote con otra). Una nueva pasa por [dependencias-y-config.md](dependencias-y-config.md).
+5. **¿Entra en una línea que se entiende de un vistazo?** Una línea.
+6. **Si no:** el mínimo código nuevo que pone el test en verde.
+
+Lo que la escalera no cruza:
+
+- **La estructura no es abstracción de más:** las interfaces de `C1` ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]) aunque
+  tengan una sola implementación, las capas y `exceptions/`, el resumen de clase de `C4`; en el front,
+  lo que fije `arquitectura/frontend/`.
+- **Nunca se recorta** la validación en los bordes de confianza, el manejo de errores que evita perder
+  datos, la seguridad ni la accesibilidad. Eso también lleva su test: si la lista no trae el caso, se
+  anota como pendiente a confirmar, no se agrega sin rojo.
+- **Completo dentro del módulo:** se ajustan los llamadores y los datos de prueba que el cambio rompe, y
+  el código que se mueve conserva su validación. Un llamador de otro módulo no se toca (`C7`): queda
+  como pendiente. Un test existente que se rompe, como dice `guiar-tdd` (`chore(firma)` o rojo propio):
+  cambiar lo esperado sin eso es mover el arco.
+
+Un atajo tomado a sabiendas se marca con una línea `atajo:` ([refactor.md](refactor.md) §«Deuda técnica»).
 
 Se corre **toda** la suite, no sólo el test nuevo: el verde de uno con el rojo de otros tres
 no es verde.
@@ -150,8 +178,8 @@ no hay comportamiento que afirmar todavía. La Tarea lo declara en **«Modo de p
 | Modo | Cuándo | La red mínima que igual se exige |
 |---|---|---|
 | **TDD** (default) | Reglas de negocio, casos de uso, endpoints, lógica de front, arreglo de bugs | El ciclo entero con evidencia del rojo |
-| **test-después**, con motivo | Esqueleto y scaffolding de un repo, configuración, migraciones de base, UI puramente visual | Esqueleto: el build y la suite vacía en verde; migración: el test antes/después de [migracion-de-base.md](migracion-de-base.md); UI visual: revisión humana y el test de aceptación del flujo |
-| **sin tests**, con motivo | Un spike o prueba de concepto que **no va a producción** | Que se borre o se reescriba con TDD antes de entrar a una rama de entrega |
+| **test-después**, con motivo | Esqueleto y scaffolding de un repo, configuración, migraciones de base, UI puramente visual; lógica que no se pudo especificar antes (exploración, integración con un sistema externo) | Esqueleto: el build y la suite vacía en verde; migración: el test antes/después de [migracion-de-base.md](migracion-de-base.md); UI visual: revisión humana y el test de aceptación del flujo; **lógica: la mutación sobre las líneas nuevas** ([armar-la-suite.md](armar-la-suite.md) §«Testing por mutación»), que corre el verificador en lugar de la evidencia del rojo; sin herramienta de mutación en el stack, `SIN DATOS (pendiente declarado)` |
+| **sin tests**, con motivo | Un spike o prueba de concepto que **no va a producción** | Que se borre, o que entre a una rama de entrega como test-después sobre lógica (caracterización y mutación) o reescrito con TDD |
 | **caracterización primero** | Código existente sin red ([refactor-y-migracion.md](refactor-y-migracion.md)) | El test que congela lo que hace hoy, antes de tocar |
 
 **El campo «Modo de pruebas» de la Tarea gana sobre esta tabla**: si una migración de base declara TDD, es TDD (la

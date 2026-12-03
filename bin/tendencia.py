@@ -2,7 +2,9 @@
 """Dice en una frase si el ecosistema viene MEJOR o PEOR, comparando las ultimas sesiones con las anteriores.
 Lee cerebro-digital/configuracion-ia/sesiones.jsonl (lo escribe bin/registrar-sesion.py). Lo muestra el hook SessionStart.
 
-    python bin/tendencia.py [--sesiones <sesiones.jsonl>] [--n 5] [--breve] [--json]
+    python bin/tendencia.py [--sesiones <sesiones.jsonl>] [--n 5] [--breve] [--hook] [--json]
+    --hook: sale siempre 0 y el veredicto va en el texto. Claude Code agrega al contexto del modelo el stdout de un hook
+    SessionStart sólo si sale 0 (code.claude.com/docs/en/hooks, «Exit code output»): con 1, el PEOR no le llegaba.
 
 Tres estados, nunca dos:  0 = mejor o igual   1 = PEOR (hay algo que mirar)   2 = SIN DATOS (menos de 2 sesiones)
 
@@ -64,13 +66,20 @@ def main():
     ap.add_argument('--sesiones', default=os.path.join(RAIZ, 'cerebro-digital', 'configuracion-ia', 'sesiones.jsonl'))
     ap.add_argument('--n', type=int, default=5)
     ap.add_argument('--breve', action='store_true', help='una sola linea (para el hook de inicio de sesion)')
+    ap.add_argument('--hook', action='store_true', help='salida 0 siempre: el veredicto va en el texto (hook SessionStart)')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args()
+    # Como hook, "todavia no hay con que comparar" es el estado normal de un clon nuevo, no una falla: no se le
+    # dice nada al modelo en cada sesion. Un error del script si se dice (abajo, en __main__).
     if not os.path.isfile(a.sesiones):
-        print('SIN DATOS -- todavia no hay sesiones registradas (%s): la primera linea la deja el hook SessionEnd' % a.sesiones); return SIN_DATOS
+        if not a.hook:
+            print('SIN DATOS -- todavia no hay sesiones registradas (%s): la primera linea la deja el hook SessionEnd' % a.sesiones)
+        return SIN_DATOS
     filas = leer(a.sesiones)
     if len(filas) < 2:
-        print('SIN DATOS -- %d sesion(es) registrada(s); hacen falta al menos 2 para comparar' % len(filas)); return SIN_DATOS
+        if not a.hook:
+            print('SIN DATOS -- %d sesion(es) registrada(s); hacen falta al menos 2 para comparar' % len(filas))
+        return SIN_DATOS
     n = max(1, min(a.n, len(filas) // 2))
     ultimas, anteriores = filas[-n:], filas[:-n][-n:] if len(filas) > n else filas[:-n]
     if not anteriores:
@@ -115,7 +124,9 @@ if __name__ == '__main__':
     try:
         if hasattr(sys.stdout, 'reconfigure'):
             sys.stdout.reconfigure(errors='replace')
-        sys.exit(main())
+        rc = main()
     except Exception as e:
         print('SIN DATOS -- error del script: %s: %s' % (type(e).__name__, e))
-        sys.exit(SIN_DATOS)
+        rc = SIN_DATOS
+    # Como hook, siempre 0: con otro codigo Claude Code descarta el stdout y el modelo no se entera de nada.
+    sys.exit(0 if '--hook' in sys.argv else rc)

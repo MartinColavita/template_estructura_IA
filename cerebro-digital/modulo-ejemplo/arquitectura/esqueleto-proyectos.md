@@ -6,7 +6,7 @@ modulo: modulo-ejemplo
 title: Especificación de Esqueletos y Estructuras Base
 description: Estructura base de los repositorios de código (back, front y despliegue), convenciones de código y su bloque de derivación a backlog. Se completa cuando el equipo decide el stack (DEC-003).
 tags: [arquitectura, esqueleto, repositorios, convenciones, modulo-ejemplo]
-last_updated: 2026-10-22
+last_updated: 2026-12-02
 author: "equipo"
 ---
 
@@ -15,20 +15,37 @@ author: "equipo"
 > Plantilla. Es el documento que reciben, **por ruta absoluta**, los workers que programan: de acá
 > salen las convenciones que el verificador chequea una por una (C1 a C8 de
 > `configuracion-ia/orquestador-desarrollo.md`). Lo que esté `⚠` el verificador lo reporta
-> `SIN DATOS`, nunca OK. Se completa con [[decisiones#DEC-003]].
+> `SIN DATOS`, nunca OK. Se completa con [[decisiones#DEC-003 — Stack técnico del back, del front y del despliegue|DEC-003]].
 
 ## 1. Contexto y objetivos técnicos
 
 <completar: qué se va a construir, con qué restricciones de la organización (red, registry
 interno, autenticación corporativa, plataforma de despliegue), y qué queda fuera.>
 
+**Carga esperada:** ⚠ <completar: cuántas personas o procesos usan el sistema a la vez, y si hay
+tareas que corren en paralelo>. Contra esto se juzga la dimensión 4 de la revisión de código
+(`code-review.md` de `desarrollo`); mientras diga `⚠`, esa parte es `SIN DATOS (pendiente declarado)`.
+
 ### Repositorios objetivo
 
-| Repositorio | Carpeta donde se clona | Qué contiene | Estado |
-|---|---|---|---|
-| `<repo-back>` | `back/<repo-back>` | El back: módulos de dominio ([[decisiones#DEC-002]]) | ⚠ nombre a definir |
-| `<repo-front-1>` | `front/<repo-front-1>` | Una aplicación de front | ⚠ nombre a definir |
-| `<repo-infra>` | fuera de este repositorio | Configuración de despliegue | ⚠ a definir si existe |
+| Repositorio | Carpeta donde se clona | Qué contiene | URL del `origin` | Estado |
+|---|---|---|---|---|
+| `<repo-back>` | `back/<repo-back>` | El back: módulos de dominio ([[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]) | ⚠ | ⚠ nombre a definir |
+| `<repo-front-1>` | `front/<repo-front-1>` | Una aplicación de front | ⚠ | ⚠ nombre a definir |
+| `<repo-infra>` | `infra/<repo-infra>` | Configuración de despliegue | ⚠ | ⚠ a definir si existe |
+
+Las tres carpetas las ignora el `.gitignore` de este repo ([[decisiones#DEC-001 — El código de la aplicación no vive en este repositorio|DEC-001]]).
+**Estado** es uno de: `⚠ a definir` · `local, sin remoto` · `con remoto`. Si la app es nueva y el
+repo no existe en la plataforma, nace local con un «sí» y el remoto lo crea una persona: el paso
+está en `desarrollar-asignadas/references/repo-destino.md` §3.4; al crearlo se completa esta fila.
+
+**Forma de la app** (⚠ a definir): sólo back · sólo front · back y front · monorepo. Las filas que
+no aplican se borran. **Monorepo:** vive en `back/<repo>` con el front adentro (por ejemplo
+`back/<repo>/front/`); se declara acá con una sola fila y no hay `front/<app>`.
+⚠ **Monorepo soportado parcialmente:** `bin/armar-mision.py` elige el stack por la carpeta
+(`--repo back|front`), así que una Tarea de front del monorepo se armaría como back. Hasta que el
+script lo resuelva, **las Tareas de front del monorepo se despachan a mano** con el stack de front
+(`tdd-stack-front` y las fichas `frontend/`). Es lo más simple: no cambia el script y lo hace visible.
 
 ## 2. Esqueleto del front
 
@@ -46,7 +63,7 @@ de lint/test/build.>
 
 ### Estructura del back (módulos y capas)
 
-La estructura es la de [[decisiones#DEC-002]]: un paquete/carpeta por módulo de dominio con
+La estructura es la de [[decisiones#DEC-002 — Arquitectura del código por módulos de dominio con capas|DEC-002]]: un paquete/carpeta por módulo de dominio con
 `api/`, `application/`, `domain/`, `exceptions/` e `infra/`, más `shared/`. Al materializarla:
 
 ```
@@ -104,11 +121,19 @@ pipeline (build, tests, cobertura, análisis estático, SAST, contrato, dependen
 - [C-03] Entornos y despliegue · Slice: S-01
 
 ### Flujos [Historias]
+
+> F-01, F-02 y F-03 van **según la forma de la app** (§1): sólo back → F-01 y F-03; sólo front →
+> F-02 y F-03; monorepo → F-01 incluye el front y F-02 no se deriva. **Las líneas que no aplican
+> (la F y su C) se borran antes de validar el bloque**: `bin/derivar-arbol.py` deriva toda línea
+> `- [S/C/F-nn]` que encuentre. Crear el repositorio, si no
+> existe en la plataforma, sigue `desarrollar-asignadas/references/repo-destino.md` §3.4 (local con
+> un «sí»; el remoto, una persona).
+
 - [F-01] <crear el repositorio del back con su estructura por módulos, build, tests y contrato> · Capacidad: C-01 · Reglas: DEC-002
 - [F-02] <crear el repositorio del front con su estructura, lint, tests y simulación del contrato> · Capacidad: C-02 · Reglas: DEC-002
 - [F-03] <pipeline con las puertas que frenan y despliegue al primer ambiente> · Capacidad: C-03 · Reglas: DEC-003
 
-**Conteo:** 1 Épica + 3 Features + 3 Historias = **7 work items**, 0 Tareas.
+**Conteo:** hasta 1 Épica + 3 Features + 3 Historias = 7 work items, 0 Tareas; el real lo cuenta `bin/derivar-arbol.py`.
 
 ## Tickets derivados
 
@@ -117,4 +142,4 @@ pipeline (build, tests, cobertura, análisis estático, SAST, contrato, dependen
 
 ## Dudas y Preguntas
 
-- ⚠ Ver [[decisiones#DEC-003]] y `pendientes.md`.
+- ⚠ Ver [[decisiones#DEC-003 — Stack técnico del back, del front y del despliegue|DEC-003]] y `pendientes.md`.

@@ -8,6 +8,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'tendencia.py')
@@ -20,8 +22,8 @@ def caso(nombre, ok, detalle=''):
 
 
 def correr(*args):
-    r = subprocess.run([sys.executable, '-I', SCRIPT] + list(args), capture_output=True, text=True, encoding='utf-8', errors='replace')
-    return r.returncode, r.stdout + r.stderr
+    rc, o, e = _prueba.lanzar(SCRIPT, args, env=None)
+    return rc, o + e
 
 
 def sesion(i, bloq, sd, fric, preg=0, err=0, fall=0):
@@ -40,6 +42,9 @@ def main():
         h.write(sesion(1, 2, 1, 5) + '\n')
     rc, out = correr('--sesiones', p)
     caso('una sola sesion: SIN DATOS (2)', rc == 2 and 'al menos 2' in out)
+    rc, out = correr('--sesiones', p, '--breve', '--hook')
+    caso('--hook con menos de dos sesiones: sale 0 y no le dice nada al modelo (es el estado normal de un clon nuevo)',
+         rc == 0 and out.strip() == '', out[:200])
     with open(p, 'w', encoding='utf-8') as h:
         for i, (b, s, f) in enumerate([(2, 2, 6), (2, 1, 5), (1, 1, 4), (0, 0, 2)]):
             h.write(sesion(i, b, s, f) + '\n')
@@ -52,6 +57,9 @@ def main():
             h.write(sesion(i, b, s, f, err=e) + '\n')
     rc, out = correr('--sesiones', p, '--n', '2')
     caso('empeora: PEOR (1), dice que empeora y que hacer', rc == 1 and out.startswith('PEOR') and 'Empeora:' in out and 'mejorar-ecosistema' in out, out[:400])
+    rc, out = correr('--sesiones', p, '--n', '2', '--breve', '--hook')
+    caso('--hook: sale 0 aunque sea PEOR (un hook SessionStart sólo le pasa al modelo la salida de un 0) y el PEOR va en el texto',
+         rc == 0 and 'PEOR' in out, out[:300])
     rc, out = correr('--sesiones', p, '--n', '2', '--json')
     d = json.loads(out)
     caso('--json: veredicto y detalle por medida', d['veredicto'] == 'PEOR' and len(d['detalle']) == 6 and d['skills_ultimas'] == {'guiar-tdd': 2})

@@ -1,15 +1,39 @@
 # Pipeline del repositorio del Cerebro (opcional; se usa si el repo vive en GitLab).
-# No construye ninguna aplicacion: verifica que ESTE repositorio este sano, con lo mismo que
-# corre el hook y las pruebas de bin/. Solo necesita Python 3 y git. Si el repo vive en otra
-# plataforma, se traduce: son tres pasos (espejos, pruebas, doctor).
+# No construye ninguna aplicacion: verifica que ESTE repositorio este sano (espejos, conteo de skills,
+# BOM y caracteres de control, pruebas de bin/ y Doctor). Solo necesita Python 3 y git. En GitHub, lo mismo esta en
+# .github/workflows/verificar.yml; en otra plataforma se traducen los tres pasos (espejos, pruebas, doctor).
 
-image: python:3.12-slim
+# Imagen fijada por digest (la etiqueta se puede mover); para actualizarla, se toma el digest nuevo de la etiqueta:
+#   docker buildx imagetools inspect python:3.12-slim   (el "Digest:" del indice multiplataforma)
+# o, sin docker, la consulta al registro (el encabezado Docker-Content-Digest del manifiesto de la etiqueta).
+image: python:3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+
+# Un pipeline por cambio: en los merge requests, y en develop y main; no se duplica en la rama de un MR abierto.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "main"
+
+# Un pipeline nuevo cancela el anterior de la misma rama; ningun job queda colgado. interruptible solo cancela si el
+# proyecto tiene activa la opcion de cancelar pipelines redundantes (Settings > CI/CD > General; activa por defecto).
+# Los tags que eligen el runner dependen de cada instancia: se agregan aca (tags: [...]) al instanciar el template.
+default:
+  interruptible: true
+  timeout: 20 minutes
 
 stages:
   - verificar
 
 variables:
   GIT_DEPTH: "0"          # el Doctor y los scripts leen el historial
+  # identidad de git para las pruebas que commitean en carpetas temporales; nunca git config --global
+  # (en un runner shell quedaria para los jobs que siguen)
+  GIT_AUTHOR_NAME: ci
+  GIT_AUTHOR_EMAIL: ci@example.com
+  GIT_COMMITTER_NAME: ci
+  GIT_COMMITTER_EMAIL: ci@example.com
 
 espejos:
   stage: verificar
@@ -18,16 +42,15 @@ espejos:
     - diff -r cerebro-digital/configuracion-ia/skills .agents/skills
     - diff -r cerebro-digital/configuracion-ia/skills .claude/skills
     - python -B bin/verificar-skills.py
+    - python -B bin/verificar-revisiones.py || test $? -ne 1   # regla 8.1: un HALLAZGO frena; SIN DATOS no
+    - python -B bin/verificar-staged.py --todo   # BOM y caracteres de control: la misma guarda del hook
     - if [ -d back/.claude/skills ]; then diff -r back/.claude/skills back/.agents/skills; fi
     - if [ -d front/.claude/skills ]; then diff -r front/.claude/skills front/.agents/skills; fi
-    # los conteos declarados, con el mismo patron que el hook
-    - 'REAL=$(find cerebro-digital/configuracion-ia/skills -mindepth 1 -maxdepth 1 -type d | wc -l); DECL=$(grep -oE "\*\*[0-9]+ habilidades\*\*" AGENTS.md | grep -oE "[0-9]+"); test "$REAL" = "$DECL" || { echo "AGENTS.md declara $DECL skills y hay $REAL"; exit 1; }'
 
 pruebas:
   stage: verificar
   script:
     - apt-get update -qq && apt-get install -y -qq git > /dev/null
-    - git config --global user.name ci && git config --global user.email ci@example.com
     # probar-reglas.py mide a un modelo con su CLI (gemini/claude); sin el sale SIN DATOS (2) y aca no hay CLI
     - for t in bin/probar-*.py; do case "$t" in *probar-reglas.py) echo "== $t salteado (necesita un CLI de LLM)"; continue;; esac; echo "== $t"; python -B "$t" || exit 1; done
 
@@ -35,11 +58,10 @@ doctor:
   stage: verificar
   script:
     - apt-get update -qq && apt-get install -y -qq git > /dev/null
-    - python -B doctor/doctor.py --json | tee doctor-resumen.json
+    - set -o pipefail; python -B doctor/doctor.py --json | tee doctor-resumen.json   # sin pipefail, un Doctor que explota pasaria
     # SIN DATOS no es error: es lo esperado mientras no haya codigo clonado. HALLAZGO tampoco frena:
     # el Doctor informa; decide una persona (skill atender-hallazgos). Lo unico que frena es que explote.
   artifacts:
     paths:
-      - doctor/salida/
-      - doctor-resumen.json
+      - doctor-resumen.json   # con --json el Doctor no escribe doctor/salida/
     expire_in: 2 weeks

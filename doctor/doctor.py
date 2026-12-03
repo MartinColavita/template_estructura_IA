@@ -105,12 +105,13 @@ def leer(p):
         return ""
 
 def git(*args):
+    """La salida de git, o None si git no respondio. None no es "nada": quien llama lo trata como SIN DATOS."""
     try:
         r = subprocess.run(["git"] + list(args), capture_output=True, text=True,
                            cwd=ROOT, timeout=60)
-        return r.stdout if r.returncode == 0 else ""
+        return r.stdout if r.returncode == 0 else None
     except Exception:
-        return ""
+        return None
 
 IGNORAR = {".git", "node_modules", "borrador", ".idea", "__pycache__", "salida"}
 
@@ -225,6 +226,8 @@ def fechas_git():
     reciente porque el log viene de nuevo a viejo."""
     salida = {}
     txt = git("log", "--format=%cd", "--date=short", "--name-only")
+    if txt is None:
+        return None   # sin historial no se sabe hace cuanto nadie toca un archivo
     fecha = None
     for linea in txt.splitlines():
         linea = linea.strip()
@@ -249,6 +252,19 @@ def meses_desde(fecha):
         return None
 
 
+def contenido_de(carpeta):
+    """Cada archivo de la carpeta (ruta relativa -> texto con fin de linea normalizado): para comparar un espejo
+    entero, references/ incluidas, y no solo su SKILL.md."""
+    res = {}
+    for base, dirs, archivos in os.walk(carpeta):
+        dirs[:] = [d for d in dirs if d != "__pycache__"]
+        for a in archivos:
+            p = os.path.join(base, a)
+            with open(largo(p), "rb") as h:
+                res[os.path.relpath(p, carpeta).replace(os.sep, "/")] = h.read().replace(b"\r\n", b"\n")
+    return res
+
+
 def dirs_de(p):
     return sorted(d for d in listar(p) if es_dir(os.path.join(p, d))) \
         if es_dir(p) else []
@@ -263,10 +279,11 @@ SRC_SKILLS = ROOT + "/cerebro-digital/configuracion-ia/skills"
 
 # Caracteres por token. Es una ESTIMACION, no una medicion: el tokenizador real
 # depende del modelo y traerlo seria una dependencia externa, que este proyecto no
-# admite. Para prosa en espanol con algo de codigo y markdown, la relacion ronda
-# 3,6 caracteres por token. Sirve para COMPARAR skills entre si y para tener un
-# orden de magnitud; no para facturar.
-CHARS_POR_TOKEN = 3.6
+# admite. Medido el 2026-11-25 con el modelo (uso de tokens de claude -p con y sin el
+# archivo), nuestras skills en espanol con markdown dan ~2,6 caracteres por token (antes
+# se suponia 3,6). Sirve para COMPARAR skills entre si y para tener un orden de magnitud.
+CHARS_POR_TOKEN = 2.6
+TOPE_AGENTS = 9700   # tokens de AGENTS.md (~25.200 caracteres, el mismo tope de antes medido a 2,6)
 
 
 def tokens_aprox(texto):
@@ -283,7 +300,7 @@ def descripcion_de(cuerpo):
 
 
 def res(titulo, estado, resumen, tabla=None, grafico=None,
-        significa=None, importa=None, acciones=None, pedido=None):
+        significa=None, importa=None, acciones=None, pedido=None, claves=None):
     """El resultado de una sonda.
 
     Los tres ultimos campos son los que convierten una MEDICION en algo accionable:
@@ -292,6 +309,8 @@ def res(titulo, estado, resumen, tabla=None, grafico=None,
       acciones   — que hacer, concreto, con el comando cuando existe
       pedido     — el texto para copiar y pegarle a un asistente, CON los datos del
                    hallazgo adentro, para que pueda trabajar sin pedir contexto
+      claves     — la huella de cada hallazgo, para la sonda que corta su tabla: se calcula
+                   sobre la lista completa (comparar.claves_de la usa en vez de la tabla)
 
     Van ACA y no en la plantilla HTML a proposito: solo la sonda sabe que midio y
     por que. Texto de remediacion escrito en el diseno es decoracion que se despega
@@ -300,7 +319,7 @@ def res(titulo, estado, resumen, tabla=None, grafico=None,
     return {"titulo": titulo, "estado": estado, "resumen": resumen,
             "tabla": tabla, "grafico": grafico,
             "significa": significa, "importa": importa,
-            "acciones": acciones or [], "pedido": pedido}
+            "acciones": acciones or [], "pedido": pedido, "claves": claves}
 
 
 # Todo pedido termina igual. No es formalidad: un informe que produce texto para
@@ -312,24 +331,43 @@ CIERRE = ("\n\nNo edites nada todavia: mostrame los cambios que proponés, uno p
 
 def sonda_guardarrailes():
     filas = []
-    hooks = (git("config", "core.hooksPath") or "").strip()
-    filas.append(["core.hooksPath configurado", hooks or "(sin configurar)",
-                  "OK" if hooks else "HALLAZGO"])
+    crudo = git("config", "core.hooksPath")
+    hooks = (crudo or "").strip()
+    # git config sale 1 cuando la clave no existe: eso es "sin configurar". Si git no responde, no se sabe.
+    sin_git = crudo is None and git("rev-parse", "--git-dir") is None
+    filas.append(["core.hooksPath configurado", "(git no respondio)" if sin_git else (hooks or "(sin configurar)"),
+                  "SIN DATOS" if sin_git else ("OK" if hooks else "HALLAZGO")])
     hook = ROOT + "/.githooks/pre-commit"
     presente = es_archivo(hook)
     filas.append(["Hook pre-commit presente", "si" if presente else "no",
                   "OK" if presente else "HALLAZGO"])
     if presente:
+        # Sin el permiso de ejecucion en git, Linux y macOS ignoran el hook en silencio (en Windows corre igual).
+        indice = git("ls-files", "-s", "--", ".githooks/pre-commit")
+        modo = (indice or "").split(" ")[0]
+        filas.append(["Hook ejecutable en git (100755)", modo or "(no se pudo leer)",
+                      "SIN DATOS" if not modo else ("OK" if modo == "100755" else "HALLAZGO")])
+        scripts = git("ls-files", "-s", "--", "bin/*.sh", "doctor/bin/*.sh")
+        sin_bit = [l.split("\t", 1)[1] for l in (scripts or "").splitlines()
+                   if "\t" in l and not l.startswith("100755")]
+        filas.append(["Scripts .sh ejecutables en git (100755)",
+                      "(no se pudo leer)" if scripts is None else (", ".join(sin_bit) if sin_bit else "todos"),
+                      "SIN DATOS" if scripts is None else ("HALLAZGO" if sin_bit else "OK")])
         cuerpo = leer(hook)
-        for fn in ["check_mirror", "check_pair", "check_control_chars", "check_conteo_skills", "check_skills_spec"]:
-            hay = fn in cuerpo
+        for fn in ["check_mirror", "check_pair", "check_control_chars", "check_skills_spec"]:
+            # presente = definida Y llamada; nombrada en un comentario no cuenta
+            definida = re.search(r"^\s*(?:function\s+)?" + fn + r"\s*(?:\(\))?\s*\{", cuerpo, re.M)
+            llamada = re.search(r"^\s*(?:if\s+!?\s*|!\s*)?" + fn + r"\b(?!\s*(?:\(\))?\s*\{)", cuerpo, re.M)
+            hay = bool(definida and llamada)
             filas.append(["Guarda " + fn, "si" if hay else "no",
                           "OK" if hay else "HALLAZGO"])
         primera = cuerpo.splitlines()[0] if cuerpo else ""
         filas.append(["Shebang", primera, "OK" if "bash" in primera else "HALLAZGO"])
     malas = sum(1 for f in filas if f[2] == "HALLAZGO")
-    estado = "OK" if malas == 0 else "HALLAZGO"
-    if not hooks:
+    estado = "HALLAZGO" if malas else ("SIN DATOS" if any(f[2] == "SIN DATOS" for f in filas) else "OK")
+    if sin_git:
+        resumen = "git no respondio: no se pudo saber si el hook esta activado en este clone."
+    elif not hooks:
         resumen = "El hook existe pero NO esta activado en este clone: corre `git config core.hooksPath .githooks`."
     else:
         resumen = "Los guardarrailes del repositorio estan activos." if malas == 0 \
@@ -384,12 +422,8 @@ def sonda_espejos():
         presentes = dirs_de(ruta)
         faltan = [s for s in fuente if s not in presentes]
         sobran = [s for s in presentes if s not in fuente]
-        distintas = []
-        for s in fuente:
-            a, b = SRC + "/" + s + "/SKILL.md", ruta + "/" + s + "/SKILL.md"
-            if es_archivo(a) and es_archivo(b):
-                if leer(a).replace("\r\n", "\n") != leer(b).replace("\r\n", "\n"):
-                    distintas.append(s)
+        distintas = [s for s in fuente if s in presentes and
+                     contenido_de(SRC + "/" + s) != contenido_de(ruta + "/" + s)]
         problema = faltan or sobran or distintas
         detalle = []
         if faltan:
@@ -428,6 +462,31 @@ def sonda_espejos():
             "hay que subir ese cambio a la fuente primero o se pierde al sincronizar." + CIERRE))
 
 
+def medidas_de(resultados, hoy):
+    """Lo que se guarda de una corrida para compararla con la siguiente: por sonda, su estado y la huella de cada
+    hallazgo (sin las claves, la comparacion vuelve a contar filas y un hallazgo nuevo se esconde detras de uno
+    arreglado)."""
+    import comparar as _cmp_medidas  # noqa: la huella de cada fila, para comparar hallazgo por hallazgo
+    return {"fecha": hoy, "alcance": ALCANCE or "proyecto",
+            "sondas": [{"id": r["id"], "titulo": r["titulo"],
+                        "estado": r["estado"], "resumen": r["resumen"],
+                        "filas": len(r["tabla"][1]) if r.get("tabla") else 0,
+                        "claves": _cmp_medidas.claves_de(r),
+                        "acciones": len(r.get("acciones", []))} for r in resultados]}
+
+
+def verificar_skills():
+    """bin/verificar-skills.py como modulo (sus CONTEOS y LISTAS), o None si no se puede cargar."""
+    import importlib.util
+    try:
+        spec = importlib.util.spec_from_file_location("verificar_skills", ROOT + "/bin/verificar-skills.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+    except (OSError, ImportError, SyntaxError):
+        return None
+
+
 def sonda_conteos():
     if not es_dir(SRC_SKILLS):
         return res("Conteos declarados", "SIN DATOS", "No se encontro la carpeta de skills.",
@@ -441,38 +500,26 @@ def sonda_conteos():
                                       "doctor/doctor.py — hoy apunta a "
                                       "cerebro-digital/configuracion-ia/skills/."}])
     real = len(dirs_de(SRC_SKILLS))
-    patrones = [
-        ("AGENTS.md", r"\*\*(\d+) habilidades\*\*"),
-        ("README.md", r"Skills del Ecosistema \((\d+) habilid"),
-        ("INSTALACION.md", r"[Ll]as \*\*(\d+) skills\*\*"),
-    ]
-    filas = []
-    for arch, pat in patrones:
-        p = ROOT + "/" + arch
-        if not es_archivo(p):
-            filas.append([arch, "-", "archivo ausente", "SIN DATOS"]); continue
-        m = re.search(pat, leer(p))
-        if not m:
-            filas.append([arch, "-", "no se encontro el patron (cambio la redaccion)", "HALLAZGO"])
-        else:
-            d = int(m.group(1))
-            filas.append([arch, str(d), "coincide" if d == real else "declara " + str(d) + ", hay " + str(real),
-                          "OK" if d == real else "HALLAZGO"])
-    # que ademas las LISTEN, no solo el numero
-    for arch in ["README.md", "cerebro-digital/index.md"]:
-        p = ROOT + "/" + arch
-        if not es_archivo(p):
-            continue
-        cuerpo = leer(p)
-        ausentes = [s for s in dirs_de(SRC_SKILLS) if s not in cuerpo]
-        filas.append([arch + " (lista completa)", str(real - len(ausentes)) + "/" + str(real),
-                      "no nombra: " + ", ".join(ausentes) if ausentes else "las nombra a todas",
-                      "HALLAZGO" if ausentes else "OK"])
-    estado = "HALLAZGO" if any(f[3] == "HALLAZGO" for f in filas) else "OK"
+    vs = verificar_skills()
+    if vs is None:
+        return res("Conteos declarados vs. realidad", "SIN DATOS", "No se pudo cargar bin/verificar-skills.py, que tiene los patrones de los conteos.",
+                   significa="Los patrones de los conteos viven en bin/verificar-skills.py (los usan el hook y el CI).",
+                   importa="SIN DATOS no es aprobado: este aspecto quedo sin revisar.",
+                   acciones=[{"paso": "Restaurar bin/verificar-skills.py desde el template."}])
+    # el mismo control que corren el hook y el CI (bin/verificar-skills.py), no una copia de su logica
+    problemas = vs.conteo(ROOT)
+    if not vs.documentos_de_conteo(ROOT):
+        return res("Conteos declarados vs. realidad", "SIN DATOS", "No existe ninguno de los documentos que anuncian "
+                   "las skills: no hay conteo que verificar.",
+                   significa="Los conteos y las listas viven en " + ", ".join(a for a, _ in vs.CONTEOS) + ".",
+                   importa="SIN DATOS no es aprobado: este aspecto quedo sin revisar.")
+    filas = [[p, "HALLAZGO"] for p in problemas] or [["los numeros y las listas de " +
+                                                     ", ".join(vs.documentos_de_conteo(ROOT)), "OK"]]
+    estado = "HALLAZGO" if problemas else "OK"
     return res("Conteos declarados vs. realidad", estado,
         "Hay " + str(real) + " skills en disco." +
         ("" if estado == "OK" else " Algun documento declara otra cosa."),
-        (["Documento", "Declara", "Detalle", "Estado"], filas),
+        (["Que", "Estado"], filas),
         significa="Varios documentos anuncian cuantas skills hay y ademas las listan una por una. "
                   "Esta sonda cuenta las carpetas reales y compara las dos cosas: el numero y la lista.",
         importa="Un numero que nadie verifica envejece en silencio y despues se cita como dato duro. "
@@ -482,12 +529,12 @@ def sonda_conteos():
             {"paso": "Mira la tabla: la fila que falla te dice el documento y que declara."},
             {"paso": "Corregi el numero Y la lista. Un conteo al dia con una lista incompleta "
                      "engana igual, y encima da confianza."},
-            {"paso": "Si cambiaste la redaccion de la frase, actualiza tambien el patron que la "
-                     "busca en .githooks/pre-commit — si no, la guarda deja de verificar sin avisar."}],
+            {"paso": "Si cambiaste la redaccion de la frase, actualiza tambien su patron en CONTEOS, en "
+                     "bin/verificar-skills.py (lo usan el hook, el CI y esta sonda)."}],
         pedido=None if estado == "OK" else (
             "En este repositorio hay " + str(real) + " skills en "
             "cerebro-digital/configuracion-ia/skills/, y algunos documentos declaran otra cosa:\n\n" +
-            "\n".join("- " + f[0] + ": " + f[2] for f in filas if f[3] == "HALLAZGO") +
+            "\n".join("- " + f[0] for f in filas if f[1] == "HALLAZGO") +
             "\n\nCorregi el numero Y la lista en cada uno. Ojo: un conteo al dia con una lista "
             "incompleta engana igual, asi que verifica que cada documento NOMBRE las " + str(real) +
             " skills, no solo que diga el numero correcto." + CIERRE))
@@ -537,6 +584,7 @@ def sonda_wikilinks():
         ("ningun wikilink roto." if not rotos else str(len(rotos)) + " wikilink(s) que no resuelven.")
     return res("Wikilinks que no resuelven", estado, resumen,
         (["Archivo", "Enlace roto"], filas) if filas else None,
+        claves=[a + " | " + b for a, b in rotos],
         significa="Un wikilink es un enlace entre documentos, escrito [[asi]]. Esta sonda revisa "
                   "que cada uno llegue a un archivo que realmente existe.",
         importa="El que sigue el enlace no llega a ningun lado. Y peor: hace creer que la "
@@ -723,13 +771,23 @@ def sonda_tamano():
                       "" if n <= 250 else "grande: revisar si conviene partirla",
                       "OK" if n <= 250 else "HALLAZGO"])
     filas.sort(key=lambda f: -int(f[2].lstrip("~")))
+    # AGENTS.md se carga ENTERO en cada sesion y en cada subagente: es el costo fijo mas grande, y nadie lo medía.
+    # Paso de ~15.000 a ~5.500 tokens (M-030); el tope avisa si vuelve a crecer.
+    reglas = leer(ROOT + "/AGENTS.md")
+    if reglas:
+        tk_reglas = tokens_aprox(reglas)
+        siempre += tk_reglas
+        filas.insert(0, ["AGENTS.md (reglas)", str(len(reglas.splitlines())), "~" + str(tk_reglas), "~" + str(tk_reglas),
+                         "se carga entero en cada sesion y en cada subagente" +
+                         ("" if tk_reglas <= TOPE_AGENTS else "; paso el tope de ~" + str(TOPE_AGENTS) + " tokens: volvio a crecer"),
+                         "OK" if tk_reglas <= TOPE_AGENTS else "HALLAZGO"])
     grandes = [f[0] for f in filas if f[5] == "HALLAZGO"]
     estado = "OK" if not grandes else "HALLAZGO"
     total = sum(len(leer(FUENTE + "/" + s + "/SKILL.md").splitlines()) for s, _ in grafico)
     tk_total = sum(v for _, v in grafico)
     return res("Costo de contexto por skill", estado,
         str(len(grafico)) + " skills · ~" + str(siempre) + " tokens pesan SIEMPRE (las "
-        "descripciones) · ~" + str(tk_total) + " tokens si se cargaran todas enteras, que no pasa." +
+        "descripciones y AGENTS.md) · ~" + str(tk_total) + " tokens si se cargaran todas enteras, que no pasa." +
         ("" if estado == "OK" else " Grandes: " + ", ".join(grandes)),
         (["Skill", "Lineas", "Tokens al invocarla", "Tokens que pesan siempre", "Detalle", "Estado"], filas),
         sorted(grafico, key=lambda x: -x[1])[:15],
@@ -743,7 +801,9 @@ def sonda_tamano():
         importa="El numero que conviene vigilar es el primero, porque se paga en CADA consulta, "
                 "aunque no se use ninguna skill. El segundo se paga una vez y solo si la skill "
                 "hace falta. Que una skill sea grande NO es un error si su descripcion es corta y "
-                "precisa: se carga poco y cuando se carga, sirve.",
+                "precisa: se carga poco y cuando se carga, sirve. Con un tope: despues de compactar, "
+                "Claude Code vuelve a cargar cada skill usada hasta ~5.000 tokens y corta el final; "
+                "un SKILL.md que pase ese tope lo frena bin/verificar-skills.py (MAX_CARACTERES).",
         acciones=[] if estado == "OK" else [
             {"paso": "Mira las que pasan el umbral en el grafico. Preguntate si mezclan dos "
                      "trabajos distintos que en realidad son dos skills."},
@@ -797,7 +857,7 @@ def sonda_deuda():
                     if len(ejemplos) < 30 and marca in ("TODO", "Pendiente de decisión"):
                         ejemplos.append([r, linea.strip()[:110]])
                     break
-        if tiene_marca and r in fechas:
+        if tiene_marca and fechas and r in fechas:
             m = meses_desde(fechas[r])
             if m is not None and m >= 3:
                 viejos.append((r, fechas[r], m))
@@ -813,9 +873,11 @@ def sonda_deuda():
          "de otro -los espejos de skills- y se contaron una sola vez)") +
         ("." if not viejos else ", y " + str(len(viejos)) + " archivo(s) con pendientes que "
          "nadie toca hace 3 meses o mas.") +
+        ("" if fechas is not None else " Cuales nadie toca hace meses quedo SIN DATOS: git no respondio.") +
         " No es un error: es deuda declarada a proposito. Lo que importa es que no crezca sin "
         "que nadie mire.",
         (["Marca", "Cantidad", "Detalle", "Estado"], filas),
+        claves=["(sin tocar) " + r for r, _, _ in viejos],
         significa="Cuenta las marcas de pendiente que hay escritas en la documentacion: el simbolo "
                   "de advertencia, los TODO y las decisiones declaradas abiertas. Cada documento "
                   "cuenta UNA sola vez aunque viva copiado en los espejos de skills: si no, el "
@@ -933,12 +995,21 @@ def sonda_gemelas():
 def sonda_andamiaje():
     """Restos de la etapa de armado que ya no hacen falta."""
     filas = []
-    for ruta in git("ls-files").splitlines():
+    listado = git("ls-files")
+    if listado is None:
+        return res("Andamiaje obsoleto", "SIN DATOS", "git no respondio: no se pudieron listar los archivos.",
+                   significa="Esta sonda lista los archivos que versiona git; sin git no hay lista.",
+                   importa="SIN DATOS no es aprobado: este aspecto quedo sin revisar.")
+    for ruta in listado.splitlines():
         ruta = ruta.strip()
         if not ruta.endswith(".gitkeep"):
             continue
-        carpeta = os.path.dirname(ruta)
-        hermanos = [l for l in git("ls-files", carpeta).splitlines()
+        carpeta = os.path.dirname(ruta) or "."
+        listado_carpeta = git("ls-files", carpeta)
+        if listado_carpeta is None:
+            filas.append([ruta, "(git no respondio)", "no se pudo listar la carpeta", "SIN DATOS"])
+            continue
+        hermanos = [l for l in listado_carpeta.splitlines()
                     if l.strip() and not l.strip().endswith(".gitkeep")]
         if hermanos:
             filas.append([ruta, str(len(hermanos)) + " archivo(s) en la carpeta",
@@ -1117,18 +1188,23 @@ def sonda_referencias():
                 continue
             filas.append([rel(p), m, "no resuelve desde ninguna base conocida", "HALLAZGO"])
     rotas = len(filas)
+    claves = [f[0] + " | " + f[1] for f in filas]   # una skill puede tener varias rutas rotas
     filas = filas + sin_verificar
     estado = "OK" if not rotas else "HALLAZGO"
+    del_cerebro = sum(1 for p in fuentes if rel(p).startswith("cerebro-digital/"))
+    scoped = sum(1 for p in fuentes if rel(p).startswith(("back/", "front/")))
+    desglose = (" (" + str(del_cerebro) + " del Cerebro + " + str(scoped) + " scoped de back/ y front/)") if scoped else ""
     return res("Referencias a archivos", estado,
-        str(len(vistas)) + " ruta(s) citadas en " + str(len(fuentes)) + " skills. " +
+        str(len(vistas)) + " ruta(s) citadas en " + str(len(fuentes)) + " SKILL.md" + desglose + ". " +
         ("Todas resuelven." if not rotas else str(rotas) + " no existen.") +
         ("" if not sin_verificar else " " + str(len(sin_verificar)) + " son de skills "
          "declaradas externas en DEPENDENCIAS-EXTERNAS.md -de terceros- y quedan SIN DATOS: "
          "no estan en disco a proposito y esta sonda no puede verificar su origen.") +
         ("" if not salteadas else " No se miraron " + str(len(salteadas)) + " SKILL.md de skills "
-         "vendorizadas (" + ", ".join(sorted(set(rel(p).split("/skills/")[1].split("/")[0] for p in salteadas))) + "): "
+         "externas instaladas en el repo (" + ", ".join(sorted(set(rel(p).split("/skills/")[1].split("/")[0] for p in salteadas))) + "): "
          "son de terceros, declaradas en DEPENDENCIAS-EXTERNAS.md, y las vigila el detector de deriva."),
         (["Skill", "Ruta citada", "Detalle", "Estado"], filas) if filas else None,
+        claves=claves,
         significa="Las skills citan rutas de archivo en su texto -un contrato, un script, un "
                   "documento-. Esta sonda verifica que cada una exista de verdad. De un enlace "
                   "markdown mira el DESTINO, no la etiqueta: la etiqueta es texto para leer.",
@@ -1213,7 +1289,8 @@ def sonda_tendencia(previas=None, sufijo=""):
     # volveriamos a tener dos numeros distintos sobre los mismos datos.
     actual = {"sondas": [{"id": d["id"], "titulo": d["titulo"], "estado": d["estado"],
                           "resumen": d.get("resumen", ""),
-                          "filas": len(d["tabla"][1]) if d.get("tabla") else 0}
+                          "filas": len(d["tabla"][1]) if d.get("tabla") else 0,
+                          "claves": _cmp.claves_de(d)}
                          for d in previas]}
     cuenta, comparadas = _cmp.comparar(viejo, actual)
 
@@ -1524,6 +1601,14 @@ def _serie(historico, sufijo, resultados, hoy, parcial):
 
 def main():
     args = [a for a in sys.argv[1:]]
+    # Un argumento que no conoce no se ignora: con --help hacia una corrida completa y rotaba el historial.
+    conocidos = ("--solo", "--repo", "--comparar", "--json")
+    raros = [x for i, x in enumerate(args) if (x.startswith("-") and x not in conocidos) or
+             (not x.startswith("-") and (i == 0 or args[i - 1] not in ("--solo", "--repo")))]
+    if raros:
+        print("doctor: no conozco " + ", ".join(raros) + ". Uso: python doctor/doctor.py "
+              "[--json] [--comparar] [--solo sonda1,sonda2] [--repo carpeta]")
+        return 2
     solo = None
     if "--solo" in args:
         import codigo as _cod                                              # noqa
@@ -1620,12 +1705,7 @@ def main():
 
         # El JSON de la misma corrida: es lo que hace posible comparar dos dias sin
         # tener que parsear HTML. Es el insumo de la tendencia, que todavia no existe.
-        medidas = {"fecha": hoy, "alcance": ALCANCE or "proyecto",
-                   "sondas": [{"id": r["id"], "titulo": r["titulo"],
-                               "estado": r["estado"], "resumen": r["resumen"],
-                               "filas": len(r["tabla"][1]) if r.get("tabla") else 0,
-                               "acciones": len(r.get("acciones", []))} for r in resultados]}
-        crudo = json.dumps(medidas, ensure_ascii=False, indent=2)
+        crudo = json.dumps(medidas_de(resultados, hoy), ensure_ascii=False, indent=2)
         abrir(historico + "/reporte-" + hoy + sufijo + ".json", "w").write(crudo)
 
         # Rotacion previo <- ultimo <- este. Es lo que permite comparar dos corridas

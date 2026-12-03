@@ -1,0 +1,10 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Opcional (M-072): imagen de .gitlab-ci.yml por digest. Corre solo con la app de Renovate o un runner que la dispare. Las acciones de GitHub las maneja Dependabot (.github/dependabot.yml): enabledManagers deja solo gitlabci para no duplicar. Cada MR lo revisa y mergea una persona.",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["gitlabci"],
+  "pinDigests": true,
+  "minimumReleaseAge": "7 days",
+  "baseBranchPatterns": ["develop"],
+  "prConcurrentLimit": 3
+}

@@ -41,7 +41,7 @@ La dedup deja de ser "un paso que el modelo debería hacer" y pasa a ser **evide
 
 **Regla dura:** si ese bloque **no está** en el preview, la escritura **no está habilitada** — da igual que el contenido esté perfecto. El "sí" humano confirma el contenido **y** el resultado de dedup a la vez. Un preview sin Bloque de dedup es un preview inválido: se rehace, no se escribe.
 
-**En modo lote** ([[planificar-lote]]) la búsqueda corre en la preparación, el detalle de los tres puntos queda en el `CONTEXTO.md` del lote, y la tabla del cierre lleva una columna de dedup por ítem (candidatos y veredicto). Un candidato dudoso se pregunta en el arranque, con los demás: no se espera al cierre para frenar un alta.
+**En modo lote** ([[planificar-lote]]) la búsqueda corre en la preparación, el detalle de los tres puntos queda en el `CONTEXTO.md` del lote, y la tabla del cierre lleva una columna de dedup por ítem (formato: [[planificar-lote]] Fase 0, paso 3). Un candidato dudoso se pregunta en el arranque, con los demás: no se espera al cierre para frenar un alta.
 
 ### GATE de existencia (bloqueante) — encontrar ≠ crear igual
 
@@ -95,5 +95,5 @@ buscar en el board  (tag temático · objetivo/alcance · documento fuente; foco
 
 ## Relación con las skills
 
-- El **motor de búsqueda** es [[consultar-backlog]] (uso «Localización»); las skills que escriben ([[cargar-a-azure]], [[sincronizar-backlog]]) lo invocan como **precondición obligatoria** antes de crear.
+- La búsqueda la hace la skill que va a escribir, con este método, como **precondición obligatoria** antes de crear; [[consultar-backlog]] corre la misma búsqueda a pedido, sólo para informar.
 - Relacionar el equivalente (Related) es una escritura: va con la misma confirmación humana que todo el MCP. Si el equivalente está **congelado**, el vínculo se crea **desde** la tarjeta nueva, nunca desde la congelada ([[cambios-en-el-backlog]] §4).

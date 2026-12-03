@@ -1,7 +1,7 @@
 ---
 name: consultar-backlog
 description: >-
-  (Solo lectura) Consultar y AUDITAR el backlog de Azure DevOps sin escribir
+  (Solo lectura) Consultar y AUDITAR el backlog del tablero (Azure, GitLab o local) sin escribir
   nada: responder si una funcionalidad ya tiene historia y dónde está, auditar
   la COBERTURA (fichas del Cerebro Digital sin ticket, tickets sin documento
   fuente) y detectar DESFASE (drift) entre el documento vigente del Cerebro
@@ -10,17 +10,16 @@ description: >-
   board", "¿la #NNNN está al día con su doc?", "detectá desfases",
   "/consultar-backlog". NUNCA crea ni edita (solo herramientas de lectura del
   MCP). Español (Argentina); no inventa (los #ID y estados son dato duro).
+metadata:
+  seccion: tickets
 ---
 
 # Consultar backlog (solo lectura)
 
-> **Tablero local (`DEC-006`):** si el proyecto usa el tablero local, «el board» es `cerebro-digital/<modulo>/backlog/`
-> y se opera con `bin/tablero-local.py`, con los mismos GATEs y sin MCP (detalle: `backlog/README.md` del módulo).
-> Con Azure DevOps, Jira u otro tablero, las operaciones se traducen con la tabla de `integracion-azure-mcp/00-index.md`.
+> **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (el local, con `bin/tablero-local.py` y sin MCP); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. Mismos GATEs en todos.
 
-Es la contraparte de **lectura** de las skills de escritura: donde
-[[sincronizar-backlog]] y [[cargar-a-azure]] **escriben** en el board,
-`consultar-backlog` solo **lee y audita**. No tiene riesgo: no llama a ninguna
+Es la contraparte de **lectura** de las skills de escritura: donde ellas
+**escriben** en el board, `consultar-backlog` solo **lee y audita**. No tiene riesgo: no llama a ninguna
 herramienta de escritura del MCP.
 
 > Simetría del paquete: el Cerebro Digital (`cerebro-digital/`) tiene sus propias
@@ -34,10 +33,8 @@ herramienta de escritura del MCP.
    linkeada a su documento fuente?" → busca por **etiqueta temática**, **objetivo/
    alcance** y **documento fuente** (comparando objetivo/alcance, **NO título** — un
    título distinto no prueba que no sea duplicado) y devuelve los `#ID` + links.
-   **Este uso es el MOTOR de deduplicación** que [[cargar-a-azure]] y
-   [[sincronizar-backlog]] invocan como precondición obligatoria **antes de crear**,
-   produciendo el **Bloque de dedup** que gatea la escritura (ver
-   [[deduplicacion-antes-de-crear]]).
+   Es la misma búsqueda que hacen las skills de escritura antes de crear (GATE de
+   deduplicación, [[deduplicacion-antes-de-crear]]); acá corre a pedido y sólo informa.
 2. **Cobertura (auditoría).** Cruza el Cerebro Digital con el board:
    - **Fichas sin ticket**: documentos con el bloque `## Derivación a backlog`
      cerrado que todavía no bajaron al backlog.

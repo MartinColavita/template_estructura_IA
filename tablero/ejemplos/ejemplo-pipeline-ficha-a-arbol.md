@@ -32,8 +32,8 @@ Una ficha **validada** del Cerebro Digital (`cerebro-digital/`, recortada):
 - Flujo B: <flujo de usuario completo 2>
 
 ## Reglas de negocio
-- [RN-<TEMA>-01] <regla 1>
-- [RN-<TEMA>-02] <regla 2>
+### RN-<MODULO>-001 — <regla 1>
+### RN-<MODULO>-002 — <regla 2>
 
 ## Derivación a backlog          # ← lo cierra la CURACIÓN; fija el árbol 1:1
 ### Slices [Épicas]
@@ -57,8 +57,8 @@ Con la skill [[sincronizar-backlog]], la IA copia **1:1** el bloque `## Derivaci
 ```
 Épica: <vertical slice/dominio>                   [tag: <tema>] [Doc fuente: cerebro-digital/.../<ficha>.md]
 ├─ Feature: <capacidad/caso de uso>               [Parent: Épica]
-│  ├─ Historia: <Flujo A>                          [Parent: Feature] [Related: Historia <Flujo B>] [RN-<TEMA>-01]
-│  └─ Historia: <Flujo B>                          [Parent: Feature]                                [RN-<TEMA>-02]
+│  ├─ Historia: <Flujo A>                          [Parent: Feature] [Related: Historia <Flujo B>] [RN-<MODULO>-001]
+│  └─ Historia: <Flujo B>                          [Parent: Feature]                                [RN-<MODULO>-002]
 └─ (Tareas técnicas: las crean los devs al desglosar cada Historia)
 ```
 
@@ -89,4 +89,4 @@ Ninguno copia el contenido de la ficha ni de los tickets: **enlazar, no copiar**
 ---
 
 > **Ejemplo (genérico)** — ilustrativo.
-> Ficha `cerebro-digital/.../reservas.md` (tema `reservas`, validada). La IA propone: **Épica** "Gestión de reservas" → **Feature** "Alta y cancelación de reservas" → **Historias** "Crear una reserva" `[RN-RESE-01]` (Related con la de cancelación) y "Cancelar una reserva" `[RN-RESE-02]`, todas con tag `reservas` y `Documento fuente: cerebro-digital/.../reservas.md`. El equipo confirma y resuelve el sprint (`⚠`); la IA crea por MCP, obtiene `#4821..#4824`, los anota en la ficha (`Tickets derivados`) y agrega la fila en `historial/INDICE.md` con `documento_fuente` + `tickets_derivados` + resumen. Sin copiar contenido.
+> Ficha `cerebro-digital/.../reservas.md` (tema `reservas`, validada). La IA propone: **Épica** "Gestión de reservas" → **Feature** "Alta y cancelación de reservas" → **Historias** "Crear una reserva" `[RN-RESE-001]` (Related con la de cancelación) y "Cancelar una reserva" `[RN-RESE-002]`, todas con tag `reservas` y `Documento fuente: cerebro-digital/.../reservas.md`. El equipo confirma y resuelve el sprint (`⚠`); la IA crea por MCP, obtiene `#4821..#4824`, los anota en la ficha (`Tickets derivados`) y agrega la fila en `historial/INDICE.md` con `documento_fuente` + `tickets_derivados` + resumen. Sin copiar contenido.

@@ -14,6 +14,7 @@ license: Apache-2.0
 metadata:
   author: equipo
   version: "2.0"
+  seccion: diseno
 ---
 
 ## Cuándo se usa
@@ -89,10 +90,12 @@ que la materialice. Si sobra una RN sin UI, se reporta como hueco.
 
 ```
 ⚠️ [Componente] viola el guardarraíl [anti-patrón]:
-- Regla esperada: RN-MOD-00X (wikilink a la nota)
+- Regla esperada: RN-MOD-000X (wikilink a la nota)
 - Estado actual: [descripción]
 - Corrección sugerida: [acción]
 ```
 
 **La corrección prioriza SIEMPRE la regla del OKF por sobre la maqueta.** Si la maqueta
 contradice una regla verificada, la que está mal es la maqueta.
+
+**Qué sigue:** la especificación se baja a tickets (puerta `tickets`) o, con la Tarea lista, a `desarrollo`.

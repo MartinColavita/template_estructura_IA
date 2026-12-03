@@ -16,7 +16,7 @@ Esta ficha define el estándar de nomenclatura y la forma en que los repositorio
 
 ## Integración Multi-repositorio
 
-Los repositorios de código son **uno de back** y **uno o más de front** (uno por aplicación), clonados en `back/<nombre>` y `front/<nombre-de-la-app>` ([[orquestador-desarrollo]] § Dudas y Preguntas). ⚠ Los nombres de cada repositorio los fija el equipo del proyecto. ⚠ Dónde vive la configuración de despliegue: a definir.
+Los repositorios de código son **uno de back** y **uno o más de front** (uno por aplicación), clonados en `back/<nombre>` y `front/<nombre-de-la-app>`; el de infraestructura, en `infra/<nombre>` ([[orquestador-desarrollo]] § Dudas y Preguntas). ⚠ Los nombres de cada repositorio los fija el equipo del proyecto. ⚠ Dónde vive la configuración de despliegue: a definir.
 
 ⚠ A verificar con Infraestructura/DevOps: que Azure Boards esté integrado con GitLab en **1 a N** (un tablero, varios repositorios).
 

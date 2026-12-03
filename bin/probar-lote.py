@@ -21,6 +21,9 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el resto corre en este proceso
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 RAIZ = os.path.dirname(AQUI)
@@ -51,9 +54,17 @@ def chequeo(nombre, obtenido, esperado):
 def correr(*args):
     """(codigo, stdout+stderr como texto, stdout en bytes) de una corrida de lote.py."""
     entorno = dict(os.environ, PYTHONIOENCODING='utf-8')
-    p = subprocess.run([sys.executable, '-B', LOTE_PY] + [str(a) for a in args],
-                       capture_output=True, env=entorno, cwd=RAIZ, timeout=300)
-    return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace'), p.stdout
+    if PRIMERA[0]:
+        # M-085: la primera corrida lanza el proceso real; el resto corre en este proceso (bin/_prueba.py).
+        PRIMERA[0] = False
+        p = subprocess.run([sys.executable, '-B', LOTE_PY] + [str(a) for a in args],
+                           capture_output=True, env=entorno, cwd=RAIZ, timeout=300)
+        return p.returncode, (p.stdout + p.stderr).decode('utf-8', 'replace'), p.stdout
+    rc, o, e = _prueba.correr(LOTE_PY, args, env=entorno, cwd=RAIZ, codificacion='utf-8', crudo=True)
+    return rc, (o + e).decode('utf-8', 'replace'), o
+
+
+PRIMERA = [True]
 
 
 def escribir(ruta, contenido):
@@ -81,6 +92,15 @@ def leer_json(ruta):
 
 def item_de(L, clave):
     return [i for i in leer_json(os.path.join(L, 'items.json'))['items'] if i['clave'] == clave][0]
+
+
+def cargar_lote():
+    """lote.py como modulo, para probar una funcion suelta."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('lote_mod', LOTE_PY)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def fila(cierre, clave):
@@ -312,8 +332,8 @@ def probar(base):
             (rel_lote + '/CONTEXTO.md' in m1, rel_lote + '/H-01-criterios.html' in m1,
              'Tarea hermana T-02' in m1, 'Tarea ya cargada #125200' in m1,
              '**plantillas/tarea**' in m1, '**estimar-story-points**' in m1,
-             rel_lote + '/T-01.json' in m1),
-            (True, True, True, True, True, True, True))
+             rel_lote + '/T-01.json' in m1, '**redaccion-de-tickets**' in m1),
+            (True, True, True, True, True, True, True, True))
     chequeo('mision redactar: no queda ningun {marcador} sin reemplazar',
             re.findall(r'\{[a-z_]+\}', m1), [])
     c, ma, _ = correr('mision', L, 'auditar', 'T-01')
@@ -331,8 +351,19 @@ def probar(base):
     _, _, bc2 = correr('mision', L, 'corregir', 'H-01')
     chequeo('mision corregir (Historia): sus Criterios y el informe del auditor, siempre igual',
             (c, rel_lote + '/H-01-criterios.html' in mc, rel_lote + '/auditorias/H-01-auditor.md'
-             in mc, '**plantillas/historia-de-usuario**' in mc, bc1 == bc2,
-             re.findall(r'\{[a-z_]+\}', mc)), (0, True, True, True, True, []))
+             in mc, '**plantillas/historia-de-usuario**' in mc, '**redaccion-de-tickets**' in mc, bc1 == bc2,
+             re.findall(r'\{[a-z_]+\}', mc)), (0, True, True, True, True, True, []))
+    # Las skills que se achicaron mudaron su detalle a references/: el worker lo recibe en la mision.
+    sk = 'cerebro-digital/configuracion-ia/skills/'
+    chequeo('mision: lista las references/ que el worker necesita (DoR, chequeos, reparar Historia)',
+            (sk + 'redactar-tarea/references/dor-tarea.md' in m1,
+             sk + 'redactar-tarea/references/bloques-por-tipo.md' in m1,
+             sk + 'redactar-tarea/references/autochequeo.md' in m1,
+             sk + 'auditar-tarea/references/chequeos.md' in ma,
+             sk + 'auditar-historia/references/chequeos.md' in mh,
+             sk + 'redactar-tarea/references/reparar-historia.md' in mc,
+             sk + 'redactar-tarea/references/autochequeo.md' in mc),
+            (True, True, True, True, True, True, True))
     c, mp, _ = correr('mision', L, 'redactar', 'T-04')
     chequeo('mision redactar (PISA): le pasa el ANTES de la tarjeta', (c, rel_lote +
             '/antes/125280.html' in mp), (0, True))
@@ -724,6 +755,90 @@ def probar(base):
         except UnicodeDecodeError:
             return False
 
+    # --- dedup y gates con forma, y redactores en paralelo (M-038) --------------------------
+    L3 = os.path.join(raiz, 'lote-20261003-paralelo')
+    correr('preparar', 'paralelo', '--ficha', ficha, '--fecha', '20261003', '--raiz-output', raiz)
+    correr('item', L3, '--clave', 'H-01', '--tipo', 'Historia', '--accion', 'ALTA', '--titulo', 'Una',
+           '--padre', '200051', '--flujo', 'F-01', '--gates', 'OK', '--dedup', 'OK')
+    correr('item', L3, '--clave', 'H-02', '--tipo', 'Historia', '--accion', 'ALTA', '--titulo', 'Dos',
+           '--padre', '200051', '--flujo', 'F-01', '--gates', 'listo', '--dedup', '2 consultas, 0 cand.')
+    altas = (('H-03', 'OK', '3 consultas ' + MEDIO + ' 1 cand. ' + MEDIO + ' #125100=distinto'),
+             ('H-04', 'OK', 'no aplica'),
+             ('H-06', 'OK', '3 consultas ' + MEDIO + ' #125100=equivalente'),
+             ('H-07', 'OK', '3 consultas ' + MEDIO + ' #125100=solapa'),
+             ('H-08', 'OK', '2 consultas ' + MEDIO + ' 3 cand.'),
+             ('H-09', 'OK', '2 consultas ' + MEDIO + ' #125100 no es equivalente'),
+             ('H-10', 'no aplica', '1 consulta ' + MEDIO + ' 0 cand.'),
+             ('H-11', 'OK', '3 consultas ' + MEDIO + ' #125100=distinto, #125101=duda'),
+             ('H-12', 'OK', '3 consultas ' + MEDIO + ' #125100=distinto (otro alcance: no solapa)'),
+             ('H-13', 'OK', '2 consultas ' + MEDIO + ' #125100=equivalente-cerrado (va como evolutivo)'),
+             ('H-14', 'SIN DATOS: auditar-tarea.py no corrio', '1 consulta ' + MEDIO + ' 0 cand.'))
+    for clave, gates, dedup in altas:
+        correr('item', L3, '--clave', clave, '--tipo', 'Historia', '--accion', 'ALTA', '--titulo', clave,
+               '--padre', '200051', '--flujo', 'F-01', '--gates', gates, '--dedup', dedup)
+    correr('item', L3, '--clave', 'R-02', '--tipo', 'Tarea', '--accion', 'RELACION', '--titulo', 'Relacionar',
+           '--id', '125100', '--relacion', '[H-01]', '--gates', 'no aplica', '--dedup', 'no aplica')
+    _, cierre3, _ = correr('cierre', L3)
+    chequeo('cierre: un dedup que no dice cuantas consultas se corrieron ("OK") FRENA',
+            'FRENA' in ' '.join(fila(cierre3, 'H-01')) and 'consultas' in ' '.join(fila(cierre3, 'H-01')), True)
+    chequeo('cierre: un GATES que no es OK ni FRENA ("listo") FRENA', 'FRENA' in ' '.join(fila(cierre3, 'H-02')), True)
+    frena = lambda clave: 'FRENA' in ' '.join(fila(cierre3, clave) or ['FILA QUE NO ESTA'])
+    chequeo('cierre: un alta con #ID=distinto pasa, tambien con su por que al lado y con un equivalente-cerrado '
+            '(deriva a un evolutivo)', [frena(c) for c in ('H-03', 'H-12', 'H-13')], [False] * 3)
+    chequeo('cierre: el veredicto es por candidato: uno distinto y otro en duda en la misma celda FRENA',
+            frena('H-11'), True)
+    chequeo('cierre: GATES "SIN DATOS" se muestra como SIN DATOS, no como un formato invalido',
+            [c for c in (fila(cierre3, 'H-14') or []) if c.startswith(('SIN DATOS', 'FRENA: GATES'))][:1],
+            ['SIN DATOS: auditar-tarea.py no corrio'])
+    chequeo('cierre: en un alta FRENAN la dedup "no aplica", un candidato equivalente o que solapa, candidatos '
+            'sin #ID, un #ID sin #ID=veredicto (texto libre) y GATES "no aplica"',
+            [frena(c) for c in ('H-04', 'H-06', 'H-07', 'H-08', 'H-09', 'H-10')], [True] * 6)
+    chequeo('cierre: en una RELACION, dedup y GATES "no aplica" pasan', frena('R-02'), False)
+    procesos = [subprocess.Popen([sys.executable, '-B', LOTE_PY, 'item', L3, '--clave', 'T-%02d' % i, '--tipo', 'Tarea',
+                                  '--accion', 'ALTA', '--titulo', 'Tarea %d' % i, '--padre', '[H-01]'],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=RAIZ) for i in range(1, 9)]
+    for p in procesos:
+        p.wait(timeout=300)
+    claves = sorted(i['clave'] for i in leer_json(os.path.join(L3, 'items.json'))['items'])
+    chequeo('item: ocho redactores a la vez no se pisan items.json (quedan los ocho)',
+            [c for c in claves if c.startswith('T-')], ['T-%02d' % i for i in range(1, 9)])
+    lock = os.path.join(L3, 'items.json.lock')
+    hace_rato = time.time() - 600
+    os.utime(lock, (hace_rato, hace_rato))
+    inicio = time.time()
+    c, _, _ = correr('item', L3, '--clave', 'T-09', '--tipo', 'Tarea', '--accion', 'ALTA', '--titulo', 'Tarea 9',
+                     '--padre', '[H-01]')
+    chequeo('item: el archivo de bloqueo que quedo (de una corrida anterior o de un proceso que murio) no traba',
+            (c, time.time() - inicio < 30), (0, True))
+    lote_mod = cargar_lote()
+    L4 = os.path.join(raiz, 'lote-guardar-bloqueado')
+    os.makedirs(L4)
+    reemplazo_real = os.replace
+
+    def reemplazo_bloqueado(a, b):
+        raise PermissionError(13, 'otro proceso tiene abierto el archivo')
+    lote_mod.os.replace = reemplazo_bloqueado
+    try:
+        lote_mod._guardar(L4, {'lote': {}, 'items': []})
+        guardado = 'escribio igual'
+    except lote_mod.Falla as e:
+        guardado = (e.codigo, 'SIN DATOS' in e.mensaje, sorted(os.listdir(L4)))
+    except Exception as e:
+        guardado = 'se cayo: %s: %s' % (type(e).__name__, e)
+    finally:
+        lote_mod.os.replace = reemplazo_real
+    chequeo('guardar: si Windows no deja reemplazar items.json (otro proceso lo tiene abierto), SIN DATOS y no '
+            'escribe nada a medias', guardado, (2, True, []))
+    correr('item', L3, '--clave', 'H-05', '--tipo', 'Historia', '--accion', 'ALTA', '--titulo', 'Cinco',
+           '--padre', '200051', '--flujo', 'F-01', '--gates', 'OK', '--dedup', 'FRENA: duplicado de #125063')
+    _, cierre4, _ = correr('cierre', L3)
+    chequeo('cierre: un dedup que ya dice FRENA (duplicado de #ID) se muestra tal cual, con su #ID',
+            '#125063' in ' '.join(fila(cierre4, 'H-05')), True)
+    c, out, _ = correr('item', os.path.join(raiz, 'lote-que-no-existe'), '--clave', 'T-01', '--tipo', 'Tarea',
+                       '--accion', 'ALTA', '--titulo', 'x', '--padre', '[H-01]')
+    chequeo('item: una carpeta de lote que no existe es SIN DATOS (sale 2) y lo dice',
+            (c, 'no existe la carpeta' in out), (2, True))
+
     chequeo('archivos: lote.py y probar-lote.py son ASCII puro',
             (ascii_ok(LOTE_PY), ascii_ok(os.path.abspath(__file__))), (True, True))
     sh, ps1 = leer_bytes(os.path.join(AQUI, 'lote.sh')), leer_bytes(os.path.join(AQUI, 'lote.ps1'))
@@ -745,6 +860,16 @@ def probar(base):
     chequeo('archivos: auditar.md pide la Huella y documenta el formato de F y P',
             [x in leer(os.path.join(MISIONES, 'auditar.md')) for x in
              ('**Huella:** {huella}', '## F', '## P', '`F:`')], [True] * 4)
+    # Renombrar una skill o una de sus references/ no puede dejar una mision apuntando a la nada.
+    sys.dont_write_bytecode = True
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('lote_bajo_prueba', LOTE_PY)
+    lote = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lote)
+    chequeo('archivos: cada ruta de lote.SKILLS existe en el repo (las que faltan, abajo)',
+            sorted(r for r in lote.SKILLS.values() if not os.path.isfile(os.path.join(RAIZ, *r.split('/')))), [])
+    chequeo('archivos: cada skill que nombra lote.SKILLS_DE esta en lote.SKILLS',
+            sorted(set(s for t in lote.SKILLS_DE.values() for s in t) - set(lote.SKILLS)), [])
 
 
 if __name__ == '__main__':

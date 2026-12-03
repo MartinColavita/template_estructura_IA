@@ -10,6 +10,8 @@ description: >-
   Archify enlazados. Usar cuando se pida "documentá la app", "armá el manual", "la guía de uso", "la
   bitácora técnica", "el entregable de documentación", "/documentar-aplicacion". No inventa. Español
   (Argentina).
+metadata:
+  seccion: conocimiento
 ---
 
 # Documentar la aplicación
@@ -39,7 +41,8 @@ Cerebro: lo que no está ahí, **no se inventa**: se marca y se pregunta.
    suposición. Para la guía, la prosa va en criollo: frases cortas, **un paso por acción**, el verbo
    primero, sin siglas en la cara del lector; el porqué no va en la guía, va en la técnica.
 4. **Pantallas y diagramas**: una pantalla sin maqueta → [[disenar-con-stitch]]; un diagrama de
-   secuencia o de arquitectura que valga la pena mostrar → `archify` a `borrador/diagramas/` (se enlaza);
+   secuencia o de arquitectura que valga la pena mostrar → `archify` a `borrador/diagramas/` si está
+   instalada (`bin/instalar.py --con-archify`; se enlaza); si no, un Mermaid (`sequenceDiagram`/`stateDiagram`) desde la evidencia;
    el grafo de módulos y el modelo de datos salen de la radiografía. Nada se dibuja «de memoria».
 5. **Revisión** (checklist, un veredicto por documento):
    - índice completo y cada sección con contenido o con su `⚠` declarado;

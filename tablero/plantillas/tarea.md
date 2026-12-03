@@ -90,7 +90,7 @@ Detalle de campos y valores válidos: [[mapa-campos-azure]].
 - **No cruza módulos del código** (decisión de límites de módulo del Cerebro, `[DEC-…]`): modifica **un solo módulo**; si necesita otro, llama a su `application` (sus casos de uso) y puede usar los tipos que devuelven o lanzan (`<otro>.domain`, `<otro>.exceptions`). **Nunca** importa `<otro>.api` ni `<otro>.infra`.
 - Fuera de alcance: <lo que explicitamente NO entra>
 - **Requiere test de integración:** `<si | no>` — *sí* sólo si toca una dependencia externa real
-- **Modo de pruebas:** `<TDD | test-después: <motivo> | sin tests: <motivo> | caracterización primero>` — TDD por defecto; los otros sólo con motivo escrito (esqueleto, configuración, migración, UI puramente visual, spike, código existente sin red) y con la red mínima que cada modo exige
+- **Modo de pruebas:** `<TDD | test-después: <motivo> | sin tests: <motivo> | caracterización primero>` — TDD por defecto; los otros sólo con motivo escrito (esqueleto, configuración, migración, UI puramente visual, lógica que no se pudo especificar antes, spike, código existente sin red) y con la red mínima que cada modo exige
 
 > **Todo lo que sigue, hasta "Subtareas / pasos", es UN bloque: OBLIGATORIO si la capa es `api`, `application` o `domain`** (si otro código —humano o IA— va a **llamar** esto) — incluye Contrato técnico (fragmento OpenAPI si es `api`), Validaciones, Casos de error, Dependencias, Especificación cerrada (SDD) y los Tests a escribir primero (TDD test-first). **OPCIONAL/borrable entero** si la tarea es chica y de solo UI/config (p. ej. "agregar una columna a una grilla", "corregir un texto"): no infles el ticket con secciones que no aplican. Si aplica, es el corazón de la tarea — es lo que permite codear sin ida y vuelta.
 
@@ -368,19 +368,19 @@ Ninguno.
 > ```
 >
 > **Validaciones:**
-> - `reservaId`: obligatorio, entero, debe existir y estar en estado `pendiente` `[RN-RES-0x]` ⚠ número a confirmar
+> - `reservaId`: obligatorio, entero, debe existir y estar en estado `pendiente` ⚠ regla a confirmar en el Cerebro (`P-nnn`)
 > - `recursoId`: obligatorio, entero, debe existir y estar disponible en el horario de la reserva
 >
 > **Casos de error:**
 > | Condición | Código | Payload | Regla |
 > |---|---|---|---|
 > | `reservaId` inexistente | `404` | `{ "error": "RESERVA_NO_ENCONTRADA" }` | — |
-> | `recursoId` ya no disponible | `409` | `{ "error": "RECURSO_NO_DISPONIBLE" }` | `[RN-RES-0x]` |
+> | `recursoId` ya no disponible | `409` | `{ "error": "RECURSO_NO_DISPONIBLE" }` | ⚠ regla a confirmar en el Cerebro (`P-nnn`) |
 >
 > **Dependencias:** depende de la tabla `reservas` y `recursos` ya existentes · **de esto depende la Tarea de front `Reservas - Mostrar el resultado de la confirmación` #`<ID>` (Related)**, que es la que cubre la otra mitad del Escenario "Intento de confirmar con un recurso ya tomado" (el mensaje al usuario).
 >
 > **Especificación cerrada (SDD):**
-> - Comportamiento exacto: confirmar una reserva en estado `pendiente` la pasa a `confirmada` y reserva el recurso; si el recurso dejó de estar disponible entre el alta y la confirmación, no se confirma nada `[RN-RES-0x]` ⚠ número a confirmar.
+> - Comportamiento exacto: confirmar una reserva en estado `pendiente` la pasa a `confirmada` y reserva el recurso; si el recurso dejó de estar disponible entre el alta y la confirmación, no se confirma nada ⚠ regla a confirmar en el Cerebro (`P-nnn`).
 >
 > *Escenarios de la Historia que esta Tarea cubre* — la bisagra entre BDD y TDD:
 >
@@ -394,7 +394,7 @@ Ninguno.
 > 1. Caso feliz: reserva pendiente + recurso disponible → `200` + `estado: "confirmada"`
 > 2. `reservaId` inexistente → `404` + `RESERVA_NO_ENCONTRADA`
 > 3. Recurso ya no disponible → `409` + `RECURSO_NO_DISPONIBLE`
-> 4. Invariante de negocio protegida: "una reserva ya confirmada no puede volver a confirmarse" `[RN-RES-0x]` ⚠ número a confirmar
+> 4. Invariante de negocio protegida: "una reserva ya confirmada no puede volver a confirmarse" ⚠ regla a confirmar en el Cerebro (`P-nnn`)
 >
 > **Modos de falla evaluados:**
 > - **Estado:** cubierto por el test 4 — una reserva ya confirmada no vuelve a confirmarse.
