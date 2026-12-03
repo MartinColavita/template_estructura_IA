@@ -9,3 +9,7 @@ Las agrega `python -I bin/puerta-skills.py --probar-modelo --registrar`, una fil
 | Fecha | Juego | Semilla | Tanda | Skill | Sección | Contaminadas | Ilegibles | Paso 1: sección | Paso 1: a la puerta | Paso 2: skill | Fallas |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 2026-11-27 | frases-control | 20261127 | 5 | 106/106 (100.0%) | 106/106 (100.0%) | 0 | 0 | 106/106 (100.0%) | 38 | 38/38 (100.0%) | - |
+
+| Fecha | Juego | Versión | Semilla | Tanda | Skill | Sección | Contaminadas | Ilegibles | Paso 1: sección | Paso 1: skill | Paso 1: a la puerta | Paso 2: se quedó en la puerta | Paso 2: eligió adentro | Fallas |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-12-02 | frases-control | 106 pedidos, sha256 9ab316eb3ddc | 20261127 | 5 | 106/106 (100.0%) | 106/106 (100.0%) | 0 | 0 | 106/106 (100.0%) | 92/106 (86.8%) | 29 | 15/15 (100.0%) | 14/14 (100.0%) | - |
