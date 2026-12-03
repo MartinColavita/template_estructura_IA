@@ -214,12 +214,16 @@ def sonda_de_hoy(sid, sondas_hoy):
 
 def mejoras():
     filas = []
-    p = os.path.join(RAIZ, 'cerebro-digital', 'configuracion-ia', 'mejoras.md')
-    for l in leer(p).split('\n'):
+    c = os.path.join(RAIZ, 'cerebro-digital', 'configuracion-ia')
+    # M-089: lo cerrado vive en historial/mejoras-archivo.md; el informe muestra las dos partes
+    texto = leer(os.path.join(c, 'mejoras.md'))
+    if os.path.isfile(os.path.join(c, 'historial', 'mejoras-archivo.md')):
+        texto += '\n' + leer(os.path.join(c, 'historial', 'mejoras-archivo.md'))
+    for l in texto.split('\n'):
         m = re.match(r'^\|\s*(M-\d+)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*(.*?)\s*\|\s*$', l)
         if m:
             filas.append(m.groups())
-    return filas
+    return sorted(filas, key=lambda f: int(f[0][2:]))
 
 
 def decisiones():

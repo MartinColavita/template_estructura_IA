@@ -239,6 +239,58 @@ def main():
     caso('premortem sin la lista de mejoras: HALLAZGO (1)', rc == 1 and 'puerta' in out, out[:400])
     e.borrar()
 
+    print('-- el archivo de lo cerrado (M-089: historial/mejoras-archivo.md e historial/revisiones/)')
+    def archivar(e, filas_archivo, revisiones_archivo=()):
+        hist = os.path.join(e.tmp, 'historial')
+        os.makedirs(os.path.join(hist, 'revisiones'), exist_ok=True)
+        with open(os.path.join(hist, 'mejoras-archivo.md'), 'w', encoding='utf-8') as h:
+            h.write('---\nid: mejoras-archivo\n---\n\n# Archivo\n\n' + CABECERA + filas_archivo)
+        for nombre, texto in revisiones_archivo:
+            with open(os.path.join(hist, 'revisiones', nombre), 'w', encoding='utf-8') as h:
+                h.write(texto)
+
+    e = Escenario()
+    archivar(e, fila('M-014', '2026-12-02', 'aplicada 2026-12-03 (commit abc)'),
+             [('2026-12-02-premortem-viejo.md', premortem(['M-014']))])
+    rc, out = e.correr()
+    caso('aplicada sin auditoria en el ARCHIVO: HALLAZGO (1)', rc == 1 and 'M-014' in out, out[:400])
+    e.borrar()
+
+    e = Escenario()
+    archivar(e, fila('M-014', '2026-12-02', AUD_OK) + fila('M-015', '2026-12-02', 'rechazada 2026-12-03: no'),
+             [('2026-12-02-premortem-viejo.md', premortem(['M-014', 'M-015']))])
+    rc, out = e.correr()
+    caso('lote ARCHIVADO cerrado sin su postmortem: HALLAZGO (1)', rc == 1 and 'viejo' in out and 'postmortem' in out.lower(), out[:400])
+    archivar(e, fila('M-014', '2026-12-02', AUD_OK) + fila('M-015', '2026-12-02', 'rechazada 2026-12-03: no'),
+             [('2026-12-04-postmortem-viejo.md', postmortem(['M-014', 'M-015']))])
+    rc, out = e.correr()
+    caso('lote ARCHIVADO con su postmortem archivado: OK (0)', rc == 0, out[:400])
+    e.borrar()
+
+    e = Escenario(fila('M-014', '2026-12-02', AUD_OK))
+    archivar(e, fila('M-014', '2026-12-02', AUD_OK))
+    rc, out = e.correr()
+    caso('la misma M-nnn en el registro y en el archivo: HALLAZGO (1)', rc == 1 and 'M-014' in out and 'archivo' in out, out[:400])
+    e.borrar()
+
+    e = Escenario()
+    archivar(e, '', [('2026-12-02-premortem-base.md', premortem(['M-090']))])
+    rc, out = e.correr()
+    caso('el mismo tema en revisiones/ y en el archivo: HALLAZGO (1)', rc == 1 and 'base' in out, out[:400])
+    e.borrar()
+
+    e = Escenario(fila('M-014', '2026-12-02', AUD_OK) + fila('M-014', '2026-12-02', 'propuesta'))
+    rc, out = e.correr()
+    caso('la misma M-nnn dos veces en un mismo registro: HALLAZGO (1)', rc == 1 and 'M-014' in out and 'dos veces' in out, out[:400])
+    e.borrar()
+
+    e = Escenario()
+    with open(e.mejoras, 'a', encoding='utf-8') as h:
+        h.write('\nLo cerrado, en [[mejoras-archivo]].\n')
+    rc, out = e.correr()
+    caso('mejoras.md enlaza al archivo y el archivo no esta: SIN DATOS (2)', rc == 2 and 'mejoras-archivo' in out, out[:400])
+    e.borrar()
+
     print('-- otros')
     e = Escenario()
     e.escribir('notas-sueltas.md', '# algo\n')

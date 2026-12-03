@@ -3,7 +3,7 @@
 lote cerrado tiene su postmortem (AGENTS.md, regla 8.1; metodo en la skill mejorar-ecosistema,
 references/auditoria-y-revisiones.md).
 
-    python bin/verificar-revisiones.py [--mejoras <mejoras.md>] [--revisiones <carpeta>] [--desde AAAA-MM-DD] [--json]
+    python bin/verificar-revisiones.py [--mejoras <mejoras.md>] [--revisiones <carpeta>] [--archivo <md>] [--revisiones-archivo <carpeta>] [--desde AAAA-MM-DD] [--json]
 
 Tres estados, nunca dos:  0 = OK   1 = HALLAZGO   2 = SIN DATOS
 SIN DATOS no es OK: sin mejoras.md, con una tabla sin las columnas # / Fecha / Estado o sin filas, sin la carpeta
@@ -27,7 +27,11 @@ QUE MIRA
      Fecha y Estado; si no hay ninguna, HALLAZGO (no se puede saber si esta exenta).
    - Una fila con otra cantidad de celdas que la cabecera, o cuya primera celda contiene un M-nnn sin ser
      exactamente el ID ("**M-014**", "M-014 (bis)"), es HALLAZGO: nunca se saltea en silencio.
-2. Lotes (cerebro-digital/configuracion-ia/revisiones/). Un lote lo abre un premortem
+   - El ARCHIVO (historial/mejoras-archivo.md, M-089) guarda lo cerrado con el mismo formato y se lee como parte del
+     registro: lo archivado se exige igual. Una M-nnn en los dos lugares, o dos veces en uno, es HALLAZGO. Si no existe, no se exige,
+     salvo que mejoras.md enlace a [[mejoras-archivo]]: entonces SIN DATOS.
+2. Lotes (cerebro-digital/configuracion-ia/revisiones/ y, si existe, historial/revisiones/ con los lotes cerrados;
+   se leen juntas: un tema repetido entre las dos es HALLAZGO). Un lote lo abre un premortem
    AAAA-MM-DD-premortem-<tema>.md cuyo frontmatter lista sus mejoras (mejoras: [M-014, M-015], o en bloque con
    "- M-014"). El lote esta CERRADO cuando todas estan en un estado final (aplicada, rechazada, descartada,
    cubierta, absorbida; "en curso" no). Un lote cerrado necesita AAAA-MM-DD-postmortem-<tema>.md, del mismo tema,
@@ -128,8 +132,6 @@ def leer_registro(texto):
             filas.append((c[0], c[cab[1]], c[cab[2]], None))
     if cab is None:
         return None, 'no encontre la tabla del registro (cabecera con las columnas # / Fecha / Estado)'
-    if not filas:
-        return None, 'la tabla del registro no tiene ninguna fila M-nnn'
     return filas, None
 
 
@@ -217,15 +219,40 @@ def leer(p):
         return h.read()
 
 
-def revisar(mejoras, revisiones, desde):
+def revisar(mejoras, revisiones, desde, archivo=None, rev_archivo=None):
     r = {'veredicto': None, 'desde': desde, 'hallazgos': [], 'avisos': [], 'sin_datos': [], 'filas': 0, 'exigidas': 0,
          'lotes': 0, 'lotes_cerrados': 0}
     if not os.path.isfile(mejoras):
         r['sin_datos'].append('no existe el registro de mejoras: %s' % mejoras)
         return r
-    filas, error = leer_registro(leer(mejoras))
+    texto_mejoras = leer(mejoras)
+    filas, error = leer_registro(texto_mejoras)
     if error:
         r['sin_datos'].append(error + ' en ' + mejoras)
+        return r
+    vistas = set()
+    for f in filas:
+        if f[0] in vistas:
+            r['hallazgos'].append('%s: aparece dos veces en %s; una M-nnn, una fila' % (f[0], mejoras))
+        vistas.add(f[0])
+    if archivo and not os.path.isfile(archivo) and '[[mejoras-archivo]]' in texto_mejoras:
+        r['sin_datos'].append('el registro enlaza a [[mejoras-archivo]] pero no existe %s (lo cerrado no se pudo mirar)' % archivo)
+    if archivo and os.path.isfile(archivo):
+        viejas, error = leer_registro(leer(archivo))
+        if error:
+            r['sin_datos'].append(error + ' en ' + archivo)
+            return r
+        activas = set(f[0] for f in filas)
+        vistas = set()
+        for f in viejas:
+            if f[0] in activas:
+                r['hallazgos'].append('%s: esta en el registro y en el archivo de mejoras a la vez; una fila vive en un solo lugar' % f[0])
+            elif f[0] in vistas:
+                r['hallazgos'].append('%s: aparece dos veces en %s; una M-nnn, una fila' % (f[0], archivo))
+            vistas.add(f[0])
+        filas = filas + viejas
+    if not filas:
+        r['sin_datos'].append('la tabla del registro no tiene ninguna fila M-nnn en ' + mejoras)
         return r
     r['filas'] = len(filas)
     estados = {}
@@ -260,7 +287,8 @@ def revisar(mejoras, revisiones, desde):
         r['sin_datos'].append('no existe la carpeta de revisiones: %s (los lotes no se pudieron mirar)' % revisiones)
         return r
     pre, post = {}, {}
-    for nombre in sorted(os.listdir(revisiones)):
+    carpetas = [revisiones] + ([rev_archivo] if rev_archivo and os.path.isdir(rev_archivo) else [])
+    for carpeta, nombre in [(c, n) for c in carpetas for n in sorted(os.listdir(c))]:
         if not nombre.endswith('.md') or nombre == 'index.md' or nombre.startswith('molde-'):
             continue
         m = NOMBRE.match(nombre)
@@ -271,7 +299,7 @@ def revisar(mejoras, revisiones, desde):
         if m.group(3) in destino:
             r['hallazgos'].append('%s: hay dos %s del tema "%s"; un lote, un tema' % (nombre, m.group(2), m.group(3)))
             continue
-        texto = leer(os.path.join(revisiones, nombre))
+        texto = leer(os.path.join(carpeta, nombre))
         h = huecos(texto)
         if h:
             r['hallazgos'].append('%s: quedo del molde sin llenar (%s)' % (nombre, ', '.join(sorted(set(h))[:3])))
@@ -316,6 +344,8 @@ def main():
     ap = argparse.ArgumentParser(description='Auditoria independiente de cada mejora aplicada y postmortem de cada lote cerrado.')
     ap.add_argument('--mejoras', default=os.path.join(CONFIG, 'mejoras.md'))
     ap.add_argument('--revisiones', default=None, help='por defecto, la carpeta revisiones/ junto a mejoras.md')
+    ap.add_argument('--archivo', default=None, help='lo cerrado; por defecto historial/mejoras-archivo.md junto a mejoras.md')
+    ap.add_argument('--revisiones-archivo', default=None, help='lotes cerrados; por defecto historial/revisiones/ junto a mejoras.md')
     ap.add_argument('--desde', default=DESDE_POR_DEFECTO, help='fecha de corte AAAA-MM-DD (por defecto %s)' % DESDE_POR_DEFECTO)
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args()
@@ -323,7 +353,10 @@ def main():
         print('SIN DATOS -- --desde tiene que ser AAAA-MM-DD')
         return SIN_DATOS
     revisiones = a.revisiones or os.path.join(os.path.dirname(os.path.abspath(a.mejoras)), 'revisiones')
-    r = revisar(a.mejoras, revisiones, a.desde)
+    base = os.path.dirname(os.path.abspath(a.mejoras))
+    archivo = a.archivo or os.path.join(base, 'historial', 'mejoras-archivo.md')
+    rev_archivo = a.revisiones_archivo or os.path.join(base, 'historial', 'revisiones')
+    r = revisar(a.mejoras, revisiones, a.desde, archivo, rev_archivo)
     rc = HALLAZGO if r['hallazgos'] else (SIN_DATOS if r['sin_datos'] else OK)
     r['veredicto'] = {OK: 'OK', HALLAZGO: 'HALLAZGO', SIN_DATOS: 'SIN DATOS'}[rc]
     if a.json:

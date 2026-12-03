@@ -283,25 +283,6 @@ pregunta cubierta por otra, dos skills con la misma pregunta, una que se dispara
 se usa poco. Así se evita lo que pasó en el proyecto de origen: skills de más que se pisaban y sobregiraban el
 código. Nada se saca solo.
 
-## Mapa de equivalencias con el proyecto de origen
-
-Para quien conoce el proyecto del que salió este template:
-
-| Origen | Template | Por qué |
-|---|---|---|
-| `<prefijo-de-origen>-<x>` (9 skills) y agentes `<prefijo-de-origen>-analyst/curator/architect/auditor` | `cerebro-<x>` | Prefijo neutro; mismo sufijo para que la correspondencia sea 1:1 |
-| `orquestador-<origen>` | `orquestador-conocimiento` | Es el par de `orquestador-desarrollo`: aquel coordina el conocimiento, este el código |
-| `<org>-desarrollo` (envoltorio de skills corporativas) + `references/<org>/` + `scripts/verificar-deriva.*` + `version-fijada.md` | `desarrollo` (el método propio, sin envoltorio) | El estándar corporativo era del proyecto de origen; el mecanismo para envolver uno queda explicado en G3/G5 y `DEPENDENCIAS-EXTERNAS.md` |
-| `references/metodo/tdd-java-quarkus.md`, `tdd-react-vite.md`, `simular-api-msw.md`, `testing-automatico.md` | `tdd-stack-back.md`, `tdd-stack-front.md` (plantillas a completar), `simular-api-desde-el-contrato.md` | Lo específico del stack se decide por proyecto |
-| `seguridad-y-datos-de-salud.md` | `seguridad-y-datos-sensibles.md` | Los datos sensibles dependen del dominio |
-| `cerebro-digital/<modulo-de-origen>/` | `cerebro-digital/modulo-ejemplo/` (se renombra al instanciar) | El módulo es del negocio |
-| `RN-<PREFIJO>-nnn` | `RN-MOD-nnn` (el prefijo lo elige cada módulo) | Idem |
-| Marcadores `<socio>`, `<credencial>`, `<diagnostico>` | `<persona>`, `<identificador>`, `<dato-sensible>` | El dominio de origen era de salud |
-| Skills de front `agregar-feature-core`, `crear-componente`, `testear-componente` | No vienen | Atadas a un framework concreto |
-| `bin/verificar-acceso-<org>.*` | No viene | Accedía al servidor de la organización de origen |
-| Las decisiones 7 (código fuera del repo) y 17 (módulos por dominio) del origen | `DEC-001`, `DEC-002` | Renumeradas; el resto de las decisiones eran de negocio |
-| Convenciones `C1…C8` del verificador | `C1…C7` genéricas + `C8` a completar con el stack | C8 era la política de librerías del stack de origen |
-
 ## Decisiones que el proyecto nuevo tiene que tomar (y dónde quedan)
 
 | Decisión | Dónde se escribe |

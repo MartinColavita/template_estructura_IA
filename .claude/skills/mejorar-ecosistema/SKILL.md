@@ -92,7 +92,9 @@ Una fila por propuesta, siempre, antes de preguntar:
 |---|---|---|---|---|---|---|
 
 Estados: `propuesta` → `aceptada` / `rechazada` / `pospuesta` → `aplicada` (con el commit o la entrada de `log.md`).
-Una propuesta rechazada **queda escrita** con el motivo: así no se vuelve a proponer lo mismo.
+Una propuesta rechazada **queda escrita** con el motivo: así no se vuelve a proponer lo mismo. Al cerrar un lote,
+sus filas pasan sin cambios a `historial/mejoras-archivo.md`, que también se lee antes de proponer.
+La próxima `M-nnn` es el máximo de `mejoras.md` y `historial/mejoras-archivo.md`, más uno.
 
 ## Cómo se propone (una por vez)
 

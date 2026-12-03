@@ -6,7 +6,8 @@ lote de mejoras.
 > El núcleo del método (`AGENTS.md`, regla 8.1): **quien construye no certifica.** Todo cambio del **ecosistema**
 > (reglas, skills, scripts de `bin/`) pasa por una auditoría de **otro agente, con contexto limpio y en sólo lectura**,
 > antes de darse por hecho. Un lote de mejoras **empieza con un premortem y cierra con un postmortem**, que quedan en
-> `cerebro-digital/configuracion-ia/revisiones/` (moldes e `index.md` ahí mismo). Lo controla
+> `cerebro-digital/configuracion-ia/revisiones/` (moldes e `index.md` ahí mismo); al cerrar el lote, los dos pasan a
+> `historial/revisiones/` y sus filas de `mejoras.md`, a `historial/mejoras-archivo.md`. Lo controla
 > `bin/verificar-revisiones.py`. El **código de la aplicación** no entra por acá: sigue con `DEC-005` y `DEC-006`
 > y el método de `desarrollo`.
 
@@ -131,6 +132,8 @@ Molde: `cerebro-digital/configuracion-ia/revisiones/molde-postmortem.md`; se cop
   en la columna Estado (tabla de arriba) y está en un lote. Lo anterior no se exige.
 - Cada lote cerrado (todas sus `M-nnn` en estado final: aplicada, rechazada, descartada, cubierta o absorbida) tiene
   su postmortem, que las nombra a todas, no tiene huecos del molde y trae al menos una auditoría con veredicto.
+- Lee también lo archivado (`historial/mejoras-archivo.md` e `historial/revisiones/`) con las mismas reglas; una
+  `M-nnn` en los dos registros, o un tema en las dos carpetas, es HALLAZGO.
 - Una fila que no puede leer (celdas de menos, ID con adornos) es HALLAZGO; un registro sin filas, SIN DATOS.
 - No mira si la auditoría fue independiente de verdad ni si el premortem es bueno: eso es criterio, y lo confirma una
   persona.
