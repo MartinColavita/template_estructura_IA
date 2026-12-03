@@ -537,10 +537,18 @@ def escribir_plan(crear, ya, dir_):
         local[c['clave']] = nid
         creados.append(dict(c, id=nid, padre_local=padre))
         if c['estado'] != 'New':
-            extra = ['--confirmado'] if c['estado'] == 'Resolved' else []
-            rc, out = correr_tablero(dir_, 'estado', str(nid), c['estado'], *extra)
+            # M-100: el estado del mapeo es canonico (el de Azure); en el tablero va la columna de su mismo GRUPO
+            conf = tablero_local.cargar_config(dir_)[0]
+            destino = tablero_local.nombre_para(conf, c['estado'])
+            if not destino:
+                return creados, 'el tablero no tiene una columna del grupo de %s: #%d queda en el inicial' % (c['estado'], nid)
+            grupo = tablero_local.grupo_de(conf, destino)
+            extra = ['--confirmado'] if c['estado'] == 'Resolved' else []   # como antes: solo lo que la vista previa marco REVISAR
+            if grupo == 'inicial':
+                continue
+            rc, out = correr_tablero(dir_, 'estado', str(nid), destino, *extra)
             if rc != 0:
-                return creados, 'tablero-local.py no pudo pasar #%d a %s (codigo %d)' % (nid, c['estado'], rc)
+                return creados, 'tablero-local.py no pudo pasar #%d a %s (codigo %d)' % (nid, destino, rc)
     return creados, ''
 
 

@@ -79,6 +79,8 @@ puede querer decir «todavía no llegó esa etapa», y eso lo sabe la persona, n
 
 Los hooks `SessionEnd` (`bin/registrar-sesion.py`) y `SessionStart` (`bin/tendencia.py`) dicen al abrir cada sesión si el ecosistema viene MEJOR o PEOR. **Cuando dice PEOR**, se propone **un** ajuste: `references/ritual-mensual.md` §«La tendencia».
 
+Los hallazgos de un proyecto piloto se traen con `bin/leer-piloto.py` ([[proyectos-piloto]]).
+
 ## El ritual mensual
 
 Los comandos de la revisión mensual (uso de skills, Doctor comparado, especificación, `/doctor` de Claude Code):

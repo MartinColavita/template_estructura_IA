@@ -14,4 +14,5 @@ siempre chocan:
 | Publicar en el repositorio del estándar | <completar> | Nada sale sin un "sí" explícito (G4) | **NOSOTROS** |
 | Extensiones/librerías obligatorias, registry interno, dependencias aprobadas, autenticación y roles | <completar> | Si la organización lo define, se toma tal cual | **EL ESTÁNDAR** (si existe) |
 | **Design tokens** | <completar> | Design system propio (`diseno/diseno-sistema.md` y `cerebro-mockup-design`); nunca hexadecimales a mano | ⚠ **se pregunta** si hay dos paletas |
+| **Modern Web Guidance** (guía de la plataforma web, M-095) | Usar la API nativa del navegador, con las alternativas que su guía indique | El Cerebro y `DEC-003` (stack, librería de componentes, **navegadores soportados**) deciden; la guía se aplica dentro de eso ([tdd-stack-front.md](metodo/tdd-stack-front.md)); la invocación es la del método (`@1.0.3`): el `@latest` del `SKILL.md` instalado no rige | **NOSOTROS** sobre la guía; **LA GUÍA** sobre lo que sabe el modelo |
 | Cobertura mínima | <completar> | ⚠ umbral a definir por el equipo (`DEC-003`) | ⚠ a decidir |

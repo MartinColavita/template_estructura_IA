@@ -119,8 +119,9 @@ SKILLS = os.path.join('cerebro-digital', 'configuracion-ia', 'skills')
 PUERTAS_ANTES = {'cerebro-orquestador', 'desarrollo', 'arquitectura-e-infraestructura', 'despliegue-continuo',
                  'operacion-de-servidores', 'seguridad', 'gestion-de-gitlab'}
 # Skills VENDIDAS de terceros (no se editan, ver VENDIDAS en bin/verificar-skills.py): su seccion se asigna aca.
-# Solo pesa si la skill esta en la fuente: archify se instala a pedido (M-084) y, ausente, no cuenta ni da rojo.
-ASIGNADAS = {'archify': 'arquitectura'}
+# Solo pesa si la skill esta en la fuente: archify (M-084) y modern-web-guidance (M-095) se instalan a pedido y,
+# ausentes, no cuentan ni dan rojo; igual van name-only (su descripcion no compite con la puerta).
+ASIGNADAS = {'archify': 'arquitectura', 'modern-web-guidance': 'desarrollo'}
 INDICE = os.path.join('references', 'indice-seccion.md')
 # Lo que el SKILL.md de una puerta tiene que nombrar para que su indice se lea (si no, la puerta no rutea nada).
 PUNTERO = 'references/indice-seccion.md'

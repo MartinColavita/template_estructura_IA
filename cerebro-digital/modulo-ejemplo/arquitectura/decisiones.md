@@ -87,6 +87,7 @@ reporta `SIN DATOS` en lo que no pueda verificar.
 | Herramienta de build y runner de tests del back | — | ⚠ a definir |
 | Lenguaje y framework del front | — | ⚠ a definir |
 | Runner de tests y simulación de la API en el front | — | ⚠ a definir |
+| Navegadores soportados (p. ej. «Baseline widely available» o una lista; la usa Modern Web Guidance para decidir las alternativas del front) | — | ⚠ a definir |
 | Motor de base de datos y versión mínima soportada | — | ⚠ a definir |
 | Herramienta de migraciones de base y la carpeta donde viven las migraciones | — | ⚠ a definir |
 | Analizador de seguridad (SAST/SCA) que frena la entrega (lo detalla `DEC-009`) | — | ⚠ a definir |

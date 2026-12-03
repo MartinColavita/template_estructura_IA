@@ -5,6 +5,11 @@ Parte de la skill `cargar-a-azure`: se lee antes de intentar la carga (MCP y PAT
 ## Tablero
 
 > **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (el local, con `bin/tablero-local.py` y sin MCP); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. Mismos GATEs en todos.
+> **Del tablero local a Azure (M-100):** un estado propio del tablero local («Bloqueado», «Cancelado»…) se manda por su
+> `equivalente` —el de `bin/tablero-local.py listar --json`: New, Active, Resolved, Closed o Removed, según su grupo
+> o el que fije la columna—, **nunca** el nombre
+> propio tal cual; el motivo de un Bloqueado va como comentario (`System.History`). Una tarjeta con `equivalente`
+> nulo (grupo `desconocido`: su columna no está en `tablero.json`) es SIN DATOS: no se manda hasta arreglar la configuración.
 
 ## Precondiciones (verificar antes de intentar)
 

@@ -1,3 +1,7 @@
+# Adjuntos de las tarjetas del tablero local (M-096): NO se versionan, pueden traer datos de personas (PHI).
+# Si el equipo decide versionarlos, se saca esta linea.
+**/backlog/adjuntos/
+
 # Config local de herramientas (no versionar)
 # opencode.json: se VERSIONA (config de carga de skills, SIN secretos; lo sensible va en .mcp.json/secrets.env)
 .engram

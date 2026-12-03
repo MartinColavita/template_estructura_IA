@@ -3,6 +3,7 @@
 Se corre:  python -B bin/probar-instalar.py   -> OK o FALLA, con el detalle de cada caso.
 Necesita git en el PATH (si no hay, los casos que lo usan se marcan SIN DATOS y la prueba falla)."""
 
+import importlib.util
 import os
 import shutil
 import subprocess
@@ -81,10 +82,48 @@ def main():
         # M-084: Archify no viaja en el template; --con-archify la instala global con npx (en dry-run, solo lo anuncia)
         rc, out = instalar(tmp, '--dry-run', '--con-archify')
         caso('--con-archify en dry-run: anuncia la instalacion global con npx (o pide Node si no hay npx)',
-             ('npx -y skills add tt-a1i/archify -g -y --copy' in out and rc == 0) or ('no encuentro npx' in out and rc == 1), out[-300:])
+             ('npx -y skills@1.10.0 add tt-a1i/archify -g -a claude-code -y --copy' in out and rc == 0) or ('no encuentro npx' in out and rc == 1), out[-300:])
         caso('--con-archify no deja una copia de Archify en el repo', not os.path.isdir(os.path.join(tmp, 'cerebro-digital', 'configuracion-ia', 'skills', 'archify')))
         rc, out = instalar(tmp, '--help')
         caso('el help de --con-archify dice que no viaja en el template', 'no viaja en el template' in out, out[-300:])
+
+        # M-095: Modern Web Guidance, a pedido y por maquina, con la version FIJADA (nunca @latest) y Node 22+
+        caso('el help de --con-modern-web dice que no viaja en el template', '--con-modern-web' in out and ' '.join(out.split()).count('no viaja en el template') >= 2, out[-400:])
+        rc, out = instalar(tmp, '--dry-run', '--con-modern-web')
+        fijado = ('npx -y skills@1.10.0 add https://github.com/GoogleChrome/modern-web-guidance/tree/v1.0.3/skills/modern-web-guidance '
+                  '-g -a claude-code -y --copy')
+        caso('--con-modern-web en dry-run: anuncia el comando con la version fijada (o pide Node 22+)',
+             (fijado in out and rc == 0) or ('Node 22' in out and rc == 1), out[-400:])
+        caso('--con-modern-web nunca usa @latest', '@latest' not in out, out[-400:])
+        caso('--con-modern-web no deja una copia en el repo', not os.path.isdir(os.path.join(tmp, 'cerebro-digital', 'configuracion-ia', 'skills', 'modern-web-guidance')))
+        spec = importlib.util.spec_from_file_location('instalar_mod', os.path.join(tmp, 'bin', 'instalar.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        # Auditoria M-095: solo Claude Code (-a claude-code), CLI skills fijado, npx resuelto con which (Windows: npx.cmd)
+        # y telemetria apagada en el entorno del proceso
+        for nombre, cmd in (('modern-web', mod.comando_modern_web()), ('archify', mod.comando_archify())):
+            caso('%s: skills@1.10.0 fijado y -a claude-code' % nombre,
+                 cmd[:3] == ['npx', '-y', 'skills@1.10.0'] and cmd[cmd.index('-a') + 1] == 'claude-code', str(cmd))
+        visto = {}
+
+        class R(object):
+            returncode, stdout = 0, 'ok'
+
+        def run_falso(args, **kw):
+            visto['args'], visto['env'] = args, kw.get('env') or {}
+            return R()
+        which_real, run_real = mod.shutil.which, mod.subprocess.run
+        mod.shutil.which = lambda n: r'C:\nodejs\npx.cmd' if n == 'npx' else None
+        mod.subprocess.run = run_falso
+        try:
+            mod.sh(*mod.comando_modern_web())
+        finally:
+            mod.shutil.which, mod.subprocess.run = which_real, run_real
+        caso('sh resuelve npx con shutil.which (npx.cmd en Windows)', visto.get('args', [''])[0] == r'C:\nodejs\npx.cmd', str(visto.get('args')))
+        caso('sh apaga la telemetria (DISABLE_TELEMETRY y DO_NOT_TRACK en 1)',
+             visto.get('env', {}).get('DISABLE_TELEMETRY') == '1' and visto.get('env', {}).get('DO_NOT_TRACK') == '1')
+        caso('Node 22 o mas: alcanza; Node 20 o ilegible: no', mod.node_alcanza('v22.0.0') and mod.node_alcanza('v24.19.0\n')
+             and not mod.node_alcanza('v20.11.1') and not mod.node_alcanza(''))
 
         verificador = os.path.join(tmp, 'bin', 'verificar-skills.py')
         shutil.copy(verificador, verificador + '.bak')

@@ -41,6 +41,12 @@ def main():
     ficha = os.path.join(funcional, 'reservas.md')
     with open(ficha, 'w', encoding='utf-8', newline='\n') as h:
         h.write(FICHA)
+    # M-097: el modulo temporal trae su DEC-006 asignado; si no, en un proyecto con el tablero sin asignar el bloqueo
+    # de M-077 mira los modulos del repo y frena tambien esta carpeta.
+    os.makedirs(os.path.join(tmp, 'cerebro-digital', 'm', 'arquitectura'))
+    with open(os.path.join(tmp, 'cerebro-digital', 'm', 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8', newline='\n') as h:
+        h.write('## DEC-006 — Modo de trabajo y tablero\n\n'
+                '**Estado:** **Confirmado al instanciar (2026-11-13): modo solo, tablero local, autor yo.**\n')
     tablero = os.path.join(tmp, 'cerebro-digital', 'm', 'backlog')
     rc, out = correr(ficha, '--dry-run', '--json')
     d = json.loads(out) if rc == 0 else {}

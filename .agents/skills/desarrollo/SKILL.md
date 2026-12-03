@@ -164,7 +164,8 @@ chocan**. Mientras no haya estándar externo, gana el proyecto en todo.
 
 ### Según el stack, tests, por hito, cuando hace falta e infraestructura
 
-El resto del índice —según el stack (`tdd-stack-back.md`, `tdd-stack-front.md`, simular la API en el front,
+El resto del índice —según el stack (`tdd-stack-back.md`, `tdd-stack-front.md` (antes de UI, CSS o JS de cliente,
+consulta Modern Web Guidance), simular la API en el front,
 accesibilidad; ⚠ se completan al decidir `DEC-003`); tests (unitarios, la suite, aceptación); por hito (arrancar una funcionalidad, contrato OpenAPI,
 seguridad y datos sensibles, dependencias y secretos, observabilidad, migración de base, entrega, refactor o
 migración, ingeniería inversa, adoptar un proyecto); cuando hace falta (rendimiento, incidentes, código ajeno), y la

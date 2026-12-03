@@ -69,8 +69,15 @@ def main():
     if os.path.isdir(tablero):
         rc, out = correr('tablero-local.py', *tb, 'listar', '--json')
         if rc == 0:
-            for f in json.loads(out):
-                if f.get('estado') not in ('Closed', 'Removed'):
+            filas = json.loads(out)
+            raras = [f['id'] for f in filas if f.get('grupo') == 'desconocido']
+            if raras:   # M2c: sin saber si estan abiertas o cerradas no se decide que reutilizar
+                print('SIN DATOS -- #%s estan en columnas que la configuracion del tablero no tiene (tablero.json roto o '
+                      'ausente): arreglala antes de derivar.' % ', #'.join(map(str, raras)))
+                return SIN_DATOS
+            for f in filas:
+                # M-100: por grupo. Se reutiliza lo abierto y lo Resolved (como antes); no lo cerrado ni lo eliminado
+                if f.get('grupo') in ('inicial', 'en_curso') or (f.get('grupo') == 'terminal' and f.get('equivalente') == 'Resolved'):
                     existentes[(f.get('tipo'), (f.get('titulo') or '').strip().lower())] = f['id']
 
     ids, creados, reutilizados = {}, [], []
