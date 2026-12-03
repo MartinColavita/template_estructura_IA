@@ -160,7 +160,9 @@ REPOS = {'github': 'GitHub', 'gitlab': 'GitLab', 'otro': 'otra plataforma'}
 PIPELINES = {'github-actions': 'GitHub Actions', 'gitlab-ci': 'GitLab CI', 'azure-pipelines': 'Azure Pipelines', 'otro': 'otra plataforma'}
 ALERTA = chr(0x26a0)
 NO_APLICA_FICHA = '> **No aplica** ('   # el renglon que se agrega debajo del titulo de una ficha que no aplica
-FILAS_FRONT = ('Lenguaje y framework del front', 'Runner de tests y simulación de la API en el front')
+FILAS_FRONT = ('Lenguaje y framework del front', 'Runner de tests y simulación de la API en el front',
+               'Navegadores soportados (p. ej. «Baseline widely available» o una lista; la usa Modern Web Guidance '
+               'para decidir las alternativas del front)')
 FILAS_BACK = ('Lenguaje y framework del back', 'Herramienta de build y runner de tests del back')
 FILAS_IAC = ('Herramienta de infraestructura como código', 'Dónde vive el código de infraestructura', 'Estado', 'Módulos',
              'Escáneres de infraestructura que frenan')

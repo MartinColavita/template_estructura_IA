@@ -22,6 +22,25 @@ Lo que la organización ya tenga decidido para el front —registro de paquetes,
 aprobadas, design tokens— se toma tal cual y se anota en `arquitectura/esqueleto-proyectos.md`.
 Lo que no esté decidido se pregunta, no se elige.
 
+## Antes de escribir UI, CSS o JS de cliente — la guía de la plataforma
+
+Antes de escribir (o de sumar una librería para) una pantalla, un estilo o lógica de cliente, se consulta **Modern
+Web Guidance** (`DEPENDENCIAS-EXTERNAS.md`; se instala con `python -I bin/instalar.py --con-modern-web`):
+
+1. `npx -y modern-web-guidance@1.0.3 search "<consulta>"`: **2 a 5 palabras genéricas de la plataforma, en inglés**
+   («light dismiss dialog», «responsive data table»); una capacidad por búsqueda. **Nunca** nombres del proyecto,
+   del dominio, de pantallas o de archivos, ni datos: la consulta sale de la máquina como telemetría.
+2. `npx -y modern-web-guidance@1.0.3 retrieve "<id>"` con el ID que devolvió la búsqueda.
+3. Se aplica **dentro de lo que decide el proyecto**: stack y librería de componentes de `DEC-003`, y las alternativas
+   que pida su fila «Navegadores soportados» (tabla de precedencia: el Cerebro y `DEC-003` ganan a la guía; la guía
+   gana a lo que sabe el modelo). Con la fila en `⚠`, la alternativa se pregunta.
+
+Siempre con la versión fijada (`@1.0.3`), nunca `@latest`, aunque la skill instalada lo diga, y **con
+`DISABLE_TELEMETRY=1` y `DO_NOT_TRACK=1`** (en Claude Code ya vienen en `.claude/settings.json`; en las otras
+herramientas se ponen en el comando o en el entorno). La consulta genérica es la segunda barrera, no la única. Sin la
+herramienta, sin Node 22, sin red o si no responde en 60 segundos: **SIN DATOS** en ese paso, se dice, y se sigue con
+el método.
+
 ## Registro de paquetes — antes de instalar nada
 
 `<completar: el archivo de configuración del gestor de paquetes, versionado en la raíz del

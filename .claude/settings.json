@@ -1,4 +1,8 @@
 {
+  "env": {
+    "DISABLE_TELEMETRY": "1",
+    "DO_NOT_TRACK": "1"
+  },
   "hooks": {
     "SessionStart": [
       {
@@ -59,6 +63,7 @@
     "engram-memory-protocol": "name-only",
     "estimar-story-points": "name-only",
     "mejorar-ecosistema": "name-only",
+    "modern-web-guidance": "name-only",
     "modernizar-slice": "name-only",
     "planificar-lote": "name-only",
     "redactar-tarea": "name-only",

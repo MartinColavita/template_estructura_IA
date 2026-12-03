@@ -102,7 +102,8 @@ y `.agents/skills/`. Se agrupan por las **10 secciones de la Puerta de Skills** 
 el objeto del pedido, con su índice en `references/indice-seccion.md`. Las cinco secciones de una sola skill son las
 **puertas de función**, que además son el rol de su orquestador (`claude --agent orquestador-<función>`, en
 `INSTALACION.md`); las barreras de todo lo que corre están en `AGENTS.md`. Archify (externa) se instala a pedido:
-`python -I bin/instalar.py --con-archify`.
+`python -I bin/instalar.py --con-archify`; Modern Web Guidance (externa, guía del front para `desarrollo`), con
+`--con-modern-web`.
 
 ### Conocimiento (`conocimiento`)
 

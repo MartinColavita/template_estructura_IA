@@ -147,7 +147,8 @@ def fase1(ps, tmp):
     caso('indice: la ASIGNADA aparece en el de su seccion', '- `archify`: Create diagrams.\n' in ps.indice_esperado(raiz, 'arquitectura'))
 
     ov = ps.overrides_esperados(raiz)
-    nombres = ['analista', 'archify', 'borde-justo', 'borde-pasado', 'citada', 'justa', 'larga', 'pasada', 'redactar']
+    nombres = ['analista', 'archify', 'borde-justo', 'borde-pasado', 'citada', 'justa', 'larga', 'modern-web-guidance',
+               'pasada', 'redactar']
     caso('overrides: name-only para cada skill que no es puerta (ASIGNADA incluida), ordenados',
          list(ov.items()) == [(n, 'name-only') for n in nombres], str(ov))
     # M-084: la ASIGNADA instalada global (fuera de la fuente) igual va name-only (skillOverrides es por nombre)
@@ -156,6 +157,9 @@ def fase1(ps, tmp):
     ov_sin = ps.overrides_esperados(sin)
     caso('overrides: la ASIGNADA ausente de la fuente igual va name-only, sin entrar a secciones',
          ov_sin.get('archify') == 'name-only' and 'archify' not in ps.secciones(sin)['arquitectura']['skills'], str(ov_sin))
+    # M-095: modern-web-guidance ("MANDATORY: Execute FIRST") nunca en el repo, siempre name-only: no le gana a desarrollo
+    caso('overrides: modern-web-guidance es ASIGNADA a desarrollo y va name-only sin estar en la fuente',
+         ps.ASIGNADAS.get('modern-web-guidance') == 'desarrollo' and ov_sin.get('modern-web-guidance') == 'name-only', str(ov_sin))
 
     c = codigos(ps, raiz)
     caso('sin generar: HALLAZGO de indice y de overrides', c == ['indice', 'overrides'], str(ps.problemas(raiz)))

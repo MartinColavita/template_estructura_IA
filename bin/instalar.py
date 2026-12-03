@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Instalador del Cerebro: lo que hay que hacer UNA vez despues de clonar, y cada vez que se actualiza.
 
-    python -I bin/instalar.py [--dry-run] [--sin-agentes]
+    python -I bin/instalar.py [--dry-run] [--sin-agentes] [--con-archify] [--con-modern-web]
 
 Tres salidas, nunca dos:  0 = OK   1 = HALLAZGO (algo que arreglar, con el comando)   2 = SIN DATOS (esto no es un repo del Cerebro)
 
@@ -35,6 +35,21 @@ OK, HALLAZGO, SIN_DATOS = 0, 1, 2
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FUENTE_SKILLS = os.path.join('cerebro-digital', 'configuracion-ia', 'skills')
 FUENTE_AGENTES = os.path.join('cerebro-digital', 'configuracion-ia', 'agentes')
+# M-095: version FIJADA de Modern Web Guidance (G5). Cambiarla es una decision: DEPENDENCIAS-EXTERNAS.md.
+MWG_VERSION = '1.0.3'
+# CLI `skills` (vercel-labs) fijado; -a claude-code: solo ahi skillOverrides deja estas skills name-only.
+SKILLS_CLI = 'skills@1.10.0'
+MWG_FUENTE = 'https://github.com/GoogleChrome/modern-web-guidance/tree/v%s/skills/modern-web-guidance' % MWG_VERSION
+
+
+def node_alcanza(texto, minimo=22):
+    """True si `node --version` (p. ej. 'v24.1.0') es >= minimo; ilegible = no alcanza."""
+    try:
+        return int(texto.strip().lstrip('v').split('.')[0]) >= minimo
+    except (ValueError, AttributeError):
+        return False
+
+
 ESPEJOS_SKILLS = (os.path.join('.agents', 'skills'), os.path.join('.claude', 'skills'))
 ESPEJOS_AGENTES = (os.path.join('.agents', 'agents'), os.path.join('.claude', 'agents'))
 GEMELOS = ((os.path.join('back', '.claude', 'skills'), os.path.join('back', '.agents', 'skills')),
@@ -53,9 +68,21 @@ def aviso(que):
     print('  AVISO: %s' % que)
 
 
+def comando_archify():
+    return ['npx', '-y', SKILLS_CLI, 'add', 'tt-a1i/archify', '-g', '-a', 'claude-code', '-y', '--copy']
+
+
+def comando_modern_web():
+    return ['npx', '-y', SKILLS_CLI, 'add', MWG_FUENTE, '-g', '-a', 'claude-code', '-y', '--copy']
+
+
 def sh(*args):
+    # En Windows npx es npx.cmd: sin shell, subprocess no lo encuentra por nombre (FileNotFoundError).
+    args = list(args)
+    args[0] = shutil.which(args[0]) or args[0]
+    env = dict(os.environ, DISABLE_TELEMETRY='1', DO_NOT_TRACK='1')
     try:
-        r = subprocess.run(list(args), capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=RAIZ)
+        r = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=RAIZ, env=env)
     except OSError:
         return None, ''
     return r.returncode, (r.stdout or '').strip()
@@ -88,6 +115,7 @@ def main():
     ap.add_argument('--dry-run', action='store_true', help='mostrar sin tocar nada')
     ap.add_argument('--sin-agentes', action='store_true', help='no regenerar los espejos de agentes')
     ap.add_argument('--con-archify', action='store_true', help='instalar (o actualizar) Archify en las carpetas globales de skills de la maquina; no viaja en el template (M-084)')
+    ap.add_argument('--con-modern-web', action='store_true', help='instalar Modern Web Guidance (guia de la plataforma web para el front) en las carpetas globales de skills de la maquina, version fijada %s; requiere Node 22+; no viaja en el template (M-095)' % MWG_VERSION)
     a = ap.parse_args()
     print('Instalador del Cerebro -- %s%s' % (RAIZ, '  (dry-run)' if a.dry_run else ''))
     if not os.path.isdir(os.path.join(RAIZ, FUENTE_SKILLS)):
@@ -225,15 +253,33 @@ def main():
         if not (shutil.which('npx')):
             hallazgo('no encuentro npx para instalar Archify', 'instalar Node.js y volver a correr con --con-archify')
         elif a.dry_run:
-            print('  (dry-run) npx -y skills add tt-a1i/archify -g -y --copy')
+            print('  (dry-run) ' + ' '.join(comando_archify()))
         else:
-            rc, salida = sh('npx', '-y', 'skills', 'add', 'tt-a1i/archify', '-g', '-y', '--copy')
+            rc, salida = sh(*comando_archify())
             if rc == 0 and 'archify' in salida.lower():
-                print('  Archify instalado en las carpetas globales de skills de los agentes de esta maquina (ver DEPENDENCIAS-EXTERNAS.md)')
+                print('  Archify instalado en la carpeta global de skills de Claude Code de esta maquina (ver DEPENDENCIAS-EXTERNAS.md)')
                 aviso('Archify se instala en su ultima version, sin fijar: verificar la deriva contra la 3.2 de referencia '
                       '(version de skill-release.json y `node bin/archify.mjs doctor` en la carpeta instalada)')
             else:
-                hallazgo('la instalacion de Archify no termino bien (codigo %s)' % rc, 'correr a mano: npx -y skills add tt-a1i/archify -g -y --copy')
+                hallazgo('la instalacion de Archify no termino bien (codigo %s)' % rc, 'correr a mano: ' + ' '.join(comando_archify()))
+
+    if a.con_modern_web:
+        print('[6-bis] Modern Web Guidance %s (opcional, global, Apache-2.0)' % MWG_VERSION)
+        comando = comando_modern_web()
+        rc_node, ver_node = sh('node', '--version') if shutil.which('node') else (None, '')
+        if not shutil.which('npx') or not node_alcanza(ver_node):
+            hallazgo('Modern Web Guidance necesita Node 22 o mas nuevo con npx (encontre: %s)' % (ver_node or 'nada'),
+                     'instalar Node.js 22+ y volver a correr con --con-modern-web')
+        elif a.dry_run:
+            print('  (dry-run) ' + ' '.join(comando))
+        else:
+            rc, salida = sh(*comando)
+            if rc == 0 and 'modern-web-guidance' in salida.lower():
+                print('  Modern Web Guidance %s instalada en la carpeta global de skills de Claude Code de esta maquina (ver DEPENDENCIAS-EXTERNAS.md)' % MWG_VERSION)
+                aviso('su SKILL.md llama a `npx -y modern-web-guidance@latest`: el proyecto usa @%s (skill desarrollo); '
+                      'la telemetria se apaga con DISABLE_TELEMETRY=1 y DO_NOT_TRACK=1 (.claude/settings.json; DEPENDENCIAS-EXTERNAS.md)' % MWG_VERSION)
+            else:
+                hallazgo('la instalacion de Modern Web Guidance no termino bien (codigo %s)' % rc, 'correr a mano: ' + ' '.join(comando))
 
     # 7. cierre
     print('[7/7] resumen')

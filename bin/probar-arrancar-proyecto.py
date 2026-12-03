@@ -255,6 +255,8 @@ def probar_preguntas(tmp, ejemplo):
          and re.search(r'(?m)^\| `<repo-front-1>`.*no aplica', e) is not None
          and re.search(r'(?m)^\| Lenguaje y framework del front \|.*no aplica', seccion(d, 'DEC-003')) is not None
          and '- [F-01]' in e and '- [F-03]' in e, e[:200])
+    caso('--forma back: la fila «Navegadores soportados» de DEC-003 (M-095), "no aplica"',
+         re.search(r'(?m)^\| Navegadores soportados .*\|.*no aplica', seccion(d, 'DEC-003')) is not None, seccion(d, 'DEC-003')[-400:])
     caso('--infra no: la fila del repo de infraestructura y las de infraestructura como codigo de DEC-007, "no aplica"',
          re.search(r'(?m)^\| `<repo-infra>`.*no aplica', e) is not None
          and re.search(r'(?m)^\| Herramienta de infraestructura como código \|.*no aplica', d) is not None, '')
