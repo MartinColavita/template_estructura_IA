@@ -13,7 +13,7 @@ import _prueba  # noqa: E402  -- M-085: el primer caso lanza `python -I`; el res
 AQUI = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(AQUI, 'leer-piloto.py')
 ESPERADOS = []
-CAB = '| ID | Fecha | Origen | Propuesta | Por qué | Riesgo | Estado |\n|---|---|---|---|---|---|---|\n'
+CAB = '| # | Fecha | Señal (fuente) | Qué cambiar (archivo) | Por qué | Impacto | Estado |\n|---|---|---|---|---|---|---|\n'
 
 
 def caso(nombre, ok, detalle=''):
@@ -46,11 +46,25 @@ def main():
         rc, o, e = _prueba.lanzar(SCRIPT, ['--ruta', piloto, '--template', tpl])
         caso('piloto sin mejoras.md: SIN DATOS (2)', rc == 2, 'rc=%s %s%s' % (rc, o, e))
 
-        mejoras(piloto, ['| M-003 | 2026-12-03 | agente | Falta X en la skill Y | traba | bajo | propuesta |\n',
-                         '| M-004 | 2026-12-03 | agente | Ya hecho | - | - | aplicada 2026-12-03 |\n'])
+        escribir(os.path.join(piloto, 'cerebro-digital', 'configuracion-ia', 'mejoras.md'), '')
+        rc, o, e = _prueba.lanzar(SCRIPT, ['--ruta', piloto, '--template', tpl])
+        caso('mejoras.md vacio: SIN DATOS (2)', rc == 2, 'rc=%s %s%s' % (rc, o, e))
+
+        escribir(os.path.join(piloto, 'cerebro-digital', 'configuracion-ia', 'mejoras.md'), '# Mejoras\n\n- M-003: Falta X (propuesta)\n')
+        rc, o, e = _prueba.lanzar(SCRIPT, ['--ruta', piloto, '--template', tpl])
+        caso('formato en lista, sin tabla: SIN DATOS (2)', rc == 2, 'rc=%s %s%s' % (rc, o, e))
+
+        mejoras(piloto, ['| M-001 | 2026-12-01 | dueño | algo | x | y | propuesta |\n'])
+        rc, o, e = _prueba.lanzar(SCRIPT, ['--ruta', piloto, '--template', tpl])
+        caso('solo filas heredadas del template: OK (0), no cuentan', rc == 0 and 'SIN TRAER' not in o, 'rc=%s %s%s' % (rc, o, e))
+
+        mejoras(piloto, ['| M-001 | 2026-12-01 | dueño | algo | x | y | propuesta |\n',
+                         '| M-003 | 2026-12-03 | piloto | Falta X en la skill Y | traba | bajo | propuesta |\n',
+                         '| M-004 | 2026-12-03 | piloto | Ya hecho | - | - | aplicada 2026-12-03 |\n',
+                         '| M-005 | 2026-12-03 | piloto | Otra | - | - | diferida |\n'])
         rc, o, e = _prueba.lanzar(SCRIPT, ['--ruta', piloto, '--template', tpl])
         caso('propuesta abierta no traida: HALLAZGO (1)', rc == 1 and 'M-003' in o, 'rc=%s %s%s' % (rc, o, e))
-        caso('la aplicada no se lista como abierta', 'M-004' not in o, o)
+        caso('aplicada, diferida y heredada no se listan', 'M-004' not in o and 'M-005' not in o and 'M-001' not in o, o)
 
         rc, o, e = _prueba.lanzar(SCRIPT, ['--ruta', piloto, '--template', tpl, '--json'])
         try:
