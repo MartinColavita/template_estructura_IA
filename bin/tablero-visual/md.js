@@ -22,6 +22,23 @@
     return "/adjuntos/" + m[1] + "/" + m[2];
   }
 
+  let sinImagenes = false;   // modo compartir: los adjuntos no se sirven, la imagen queda como texto
+
+  // Saca los encabezados del principio que repiten lo que ya se ve arriba: el titulo (`# #5 Titulo` o `# Titulo`)
+  // y el «## Descripción» de la plantilla (la seccion ya se llama asi).
+  function sinEncabezadoTitulo(texto, titulo) {
+    const lineas = String(texto || "").replace(/\r\n?/g, "\n").split("\n");
+    const repetidos = [String(titulo || "").trim().toLowerCase(), "descripción", "descripcion"];
+    let k = 0;
+    for (;;) {
+      while (k < lineas.length && !lineas[k].trim()) k++;
+      const m = k < lineas.length ? /^#{1,6}\s+(?:#\d+\s+)?(.*?)\s*$/.exec(lineas[k]) : null;
+      if (!m || !repetidos.includes(m[1].trim().toLowerCase())) break;
+      k++;
+    }
+    return lineas.slice(k).join("\n");
+  }
+
   function inline(doc, padre, texto, id) {
     let resto = texto;
     while (resto) {
@@ -33,8 +50,10 @@
         const c = doc.createElement("code"); c.textContent = t.slice(1, -1); padre.appendChild(c);
       } else if (m[2]) {
         const mm = /^!\[([^\]]{0,200})\]\(([^)\s]{1,500})\)$/.exec(t);
-        const src = imagenSegura(mm[2], id);
-        if (src) {
+        const src = sinImagenes ? null : imagenSegura(mm[2], id);
+        if (sinImagenes) {
+          padre.appendChild(doc.createTextNode("[imagen no incluida: " + mm[1] + "]"));
+        } else if (src) {
           const img = doc.createElement("img");
           img.setAttribute("src", src); img.setAttribute("alt", mm[1]); img.setAttribute("loading", "lazy");
           padre.appendChild(img);
@@ -63,7 +82,8 @@
 
   const celdas = (l) => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
 
-  function renderMarkdown(texto, doc, id) {
+  function renderMarkdown(texto, doc, id, opciones) {
+    sinImagenes = !!(opciones && opciones.sinImagenes);
     const raizDiv = doc.createElement("div");
     const lineas = String(texto || "").replace(/\r\n?/g, "\n").split("\n");
     let i = 0;
@@ -137,6 +157,6 @@
     return raizDiv;
   }
 
-  if (typeof module !== "undefined" && module.exports) module.exports = { renderMarkdown };
-  else raiz.renderMarkdown = renderMarkdown;
+  if (typeof module !== "undefined" && module.exports) module.exports = { renderMarkdown, sinEncabezadoTitulo };
+  else { raiz.renderMarkdown = renderMarkdown; raiz.sinEncabezadoTitulo = sinEncabezadoTitulo; }
 })(typeof window !== "undefined" ? window : this);

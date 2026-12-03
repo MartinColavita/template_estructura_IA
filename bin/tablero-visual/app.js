@@ -1,18 +1,53 @@
-// Tablero visual (M-096). La pantalla solo ayuda: las barreras las aplica el servidor (bin/tablero-visual.py).
-// Todo dato se pone con textContent o con nodos armados a mano (md.js), nunca como HTML.
+// Tablero visual (M-096, rediseño M-098, compartir M-099). La pantalla solo ayuda: las barreras las aplica el
+// servidor (bin/tablero-visual.py). Todo dato se pone con textContent o con nodos armados a mano (md.js), nunca como HTML.
 "use strict";
 
 const TERMINALES = ["Resolved", "Closed"];
 const PESTANA = Math.random().toString(36).slice(2) + Date.now().toString(36);
 const APAGADO = "El servidor se apagó: volvé a correr  python -I bin/tablero-visual.py --abrir";
 const PHI = "No subas datos reales de personas (PHI): capturas con nombres, documentos o teléfonos, tapalos antes. ¿Adjunto el archivo?";
+const PHI_FOTO = "La foto lleva el texto de todas las tarjetas. Revisá que no haya datos de personas antes de mandarla.";
 const SVG = "http://www.w3.org/2000/svg";
 const $ = (id) => document.getElementById(id);
 const PAGINA = /^\/tarjeta\/(\d+)$/.exec(location.pathname);
 let estado = { datos: null, vista: "tablero", abierta: null, persona: "", sprints: [] };
 
+// ---- clave del modo compartir (M-099): llega en ?k= la primera vez; despues va en un header (y en la cookie)
+const CLAVE = (() => {
+  let k = "";
+  try {
+    const u = new URL(location.href);
+    k = u.searchParams.get("k") || "";
+    if (k) {
+      try { sessionStorage.setItem("tablero-k", k); } catch (e) { /* sin almacenamiento: alcanza la cookie */ }
+      u.searchParams.delete("k");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+    } else {
+      try { k = sessionStorage.getItem("tablero-k") || ""; } catch (e) { k = ""; }
+    }
+  } catch (e) { k = ""; }
+  return k;
+})();
+const cabeceras = (extra) => Object.assign(CLAVE ? { "X-Tablero-Clave": CLAVE } : {}, extra || {});
+
+// ---- tema claro / oscuro: por defecto el del sistema; la eleccion se recuerda en este navegador
+const OSCURO = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+function temaGuardado() { try { return localStorage.getItem("tablero-tema") || ""; } catch (e) { return ""; } }
+function temaActual() { return document.documentElement.dataset.theme || (OSCURO && OSCURO.matches ? "dark" : "light"); }
+function pintarTema() {
+  const oscuro = temaActual() === "dark";
+  $("tema").replaceChildren(iconoSvg(oscuro ? "sol" : "luna"));
+  $("tema").setAttribute("aria-label", oscuro ? "Cambiar a tema claro" : "Cambiar a tema oscuro");
+  $("tema").title = oscuro ? "Tema claro" : "Tema oscuro";
+}
+function aplicarTema(t) {
+  if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  else delete document.documentElement.dataset.theme;
+}
+
 async function api(ruta, cuerpo) {
-  const init = cuerpo === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cuerpo) };
+  const init = cuerpo === undefined ? { headers: cabeceras() }
+    : { method: "POST", headers: cabeceras({ "Content-Type": "application/json" }), body: JSON.stringify(cuerpo) };
   let r;
   try {
     r = await fetch(ruta, init);
@@ -39,7 +74,26 @@ function avisar(texto) {
   a.textContent = texto || "";
 }
 
-// ---- iconos de tipo, avatares
+// ---- iconos (SVG armado a mano), tipos y avatares
+const TRAZOS = {
+  persona: "M8 8a2.6 2.6 0 1 0 0-5.2A2.6 2.6 0 0 0 8 8zm-4.6 5.2c.4-2.3 2.3-3.7 4.6-3.7s4.2 1.4 4.6 3.7",
+  clip: "M10.5 5.5l-4.4 4.4a1.3 1.3 0 0 0 1.9 1.9l4.6-4.6a2.6 2.6 0 0 0-3.7-3.7L4.3 8.1a3.9 3.9 0 0 0 5.5 5.5l3.4-3.4",
+  comentario: "M3 3.5h10v7H7.5L4.5 13v-2.5H3z",
+  hijos: "M4 3v9h4M4 7.5h4M10 6h3M10 11.5h3",
+  sol: "M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1",
+  luna: "M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z",
+};
+function iconoSvg(nombre) {
+  const s = document.createElementNS(SVG, "svg");
+  s.setAttribute("viewBox", "0 0 16 16");
+  s.setAttribute("aria-hidden", "true");
+  s.setAttribute("class", "ico");
+  const p = document.createElementNS(SVG, "path");
+  p.setAttribute("d", TRAZOS[nombre]);
+  for (const [k, v] of [["stroke", "currentColor"], ["stroke-width", 1.4], ["fill", "none"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"]]) p.setAttribute(k, v);
+  s.append(p);
+  return s;
+}
 const FORMAS = {
   Tarea: ["#4BADE8", "M4.5 8.2l2.3 2.3 4.7-5", true], Task: ["#4BADE8", "M4.5 8.2l2.3 2.3 4.7-5", true],
   Bug: ["#E5493A", "M8 4.8a3.2 3.2 0 1 0 0.01 0z", false],
@@ -67,17 +121,26 @@ function icono(tipo) {
 }
 const iniciales = (n) => (n || "").trim().split(/[\s._@-]+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join("") || "?";
 function avatar(nombre) {
-  const a = el("span", "avatar" + (nombre ? "" : " sin"), nombre ? iniciales(nombre) : "–");
+  const a = el("span", "avatar" + (nombre ? "" : " sin"), nombre ? iniciales(nombre) : undefined);
   a.title = nombre || "Sin asignar";
   if (nombre) {
     let h = 0;
     for (const c of nombre) h = (h * 31 + c.charCodeAt(0)) % 360;
     a.style.background = "hsl(" + h + " 55% 42%)";   // CSSOM: no lo frena la CSP
+  } else {
+    a.append(iconoSvg("persona"));
   }
   return a;
 }
+function contador(icono_, texto, titulo) {
+  const s = el("span", "contador");
+  s.title = titulo;
+  s.append(iconoSvg(icono_), document.createTextNode(texto));
+  return s;
+}
 const etiquetas = (t) => String(t || "").split(/[,;]/).map((x) => x.trim()).filter(Boolean);
 const bloqueada = (c) => c.bloqueada || etiquetas(c.etiqueta).some((x) => /bloque/i.test(x));
+const compartido = () => !!(estado.datos && estado.datos.compartido);
 
 // ---- tablero
 function filtradas() {
@@ -86,7 +149,7 @@ function filtradas() {
   return (estado.datos?.tarjetas || []).filter((c) =>
     (!tipo || c.tipo === tipo) &&
     (!estado.persona || c.asignado === estado.persona) &&
-    (!t || ("#" + c.id + " " + c.titulo + " " + (c.asignado || "") + " " + (c.etiqueta || "")).toLowerCase().includes(t)));
+    (!t || ("#" + c.id + " " + c.titulo + " " + (c.asignado || "") + " " + (c.etiqueta || "") + " " + (c.extracto || "")).toLowerCase().includes(t)));
 }
 
 const local = () => estado.datos && estado.datos.modo !== "azure";
@@ -112,28 +175,40 @@ function tarjeta(c, escribe) {
   e.tabIndex = 0;
   e.draggable = !!escribe && !c.congelada;
   e.append(el("p", "titulo", c.titulo));
-  const padre = c.padre && (estado.datos.tarjetas || []).find((x) => x.id === c.padre);
-  if (c.padre) e.append(el("span", "padre", "#" + c.padre + (padre ? " " + padre.titulo : "")));
+  if (c.extracto) e.append(el("p", "extracto", c.extracto));
   const et = etiquetas(c.etiqueta);
   if (et.length) {
     const box = el("div", "etiquetas");
     for (const x of et) box.append(el("span", "", x));
     e.append(box);
   }
+  const padre = c.padre && (estado.datos.tarjetas || []).find((x) => x.id === c.padre);
+  if (c.padre) {
+    const p = el("span", "padre", "#" + c.padre + (padre ? " " + padre.titulo : ""));
+    p.title = "Padre: " + p.textContent;
+    e.append(p);
+  }
   if (c.congelada) e.append(el("span", "congelada", "Congelada: solo comentario"));
   else if (bloqueada(c)) e.append(el("span", "bloqueo", "Bloqueada"));
   const pie = el("footer");
   pie.append(icono(c.tipo), enlaceId(c.id));
-  if (c.puntos) pie.append(el("span", "estimacion", c.puntos));
+  if (c.puntos) { const p = el("span", "estimacion", c.puntos); p.title = "Puntos"; pie.append(p); }
   if (c.en_sprint && !c.congelada) pie.append(el("span", "estimacion", "sprint"));
+  if (c.hijos_total) pie.append(contador("hijos", c.hijos_hechos + "/" + c.hijos_total, "Hijos hechos / total"));
+  if (c.adjuntos) pie.append(contador("clip", String(c.adjuntos), "Adjuntos"));
+  if (c.comentarios) pie.append(contador("comentario", String(c.comentarios), "Comentarios"));
+  if (escribe && !local()) {
+    // tablero vinculado: el panel completo no esta; un comentario rapido sin abrir la tarjeta
+    const b = el("button", "icono-boton boton mini");
+    b.type = "button";
+    b.title = "Comentar en #" + c.id + " (sin abrirla)";
+    b.setAttribute("aria-label", b.title);
+    b.append(iconoSvg("comentario"));
+    b.addEventListener("click", () => comentarRapido(c).catch(() => avisar(APAGADO)));
+    pie.append(b);
+  }
   pie.append(avatar(c.asignado));
   e.append(pie);
-  if (escribe && !local()) {
-    const b = el("button", "", "Comentar");
-    b.type = "button";
-    b.addEventListener("click", () => comentarRapido(c).catch(() => avisar(APAGADO)));
-    e.append(b);
-  }
   if (local()) {
     // clic en cualquier parte (salvo un boton o un enlace) abre el panel; soltar un arrastre no dispara click
     e.addEventListener("click", (ev) => { if (!ev.target.closest("button, a")) abrir(c.id).catch(() => avisar(APAGADO)); });
@@ -151,11 +226,13 @@ function pintarTablero() {
   const lista = filtradas();
   for (const col of d.columnas || []) {
     const c = el("section", "columna");
+    c.dataset.estado = col;
     const cab = el("header");
     const de = lista.filter((x) => x.estado === col);
     cab.append(el("h2", "", col), el("span", "cuenta", String(de.length)));
     const cuerpo = el("div", "lista");
     for (const t of de) cuerpo.append(tarjeta(t, d.escribe));
+    if (!de.length) cuerpo.append(el("p", "vacia", "Sin tarjetas"));
     c.append(cab, cuerpo);
     if (d.escribe) {
       c.addEventListener("dragover", (ev) => { ev.preventDefault(); c.classList.add("sobre"); });
@@ -187,11 +264,13 @@ function pintarArbol() {
     const ul = el("ul");
     for (const t of hijos.get(p) || []) {
       const li = el("li");
-      const item = el("span", local() ? "abrible" : "", " " + t.tipo + " #" + t.id + " " + t.titulo);
+      const fila = el("div", "fila-arbol");
+      const item = el("span", local() ? "abrible" : "", t.tipo + " #" + t.id + " " + t.titulo);
       if (local()) item.addEventListener("click", () => abrir(t.id).catch(() => avisar(APAGADO)));
-      li.append(icono(t.tipo), item, el("span", "estado", t.estado + (t.congelada ? " · congelada" : "")));
-      li.firstChild.style.display = "inline-block";
-      li.firstChild.style.verticalAlign = "middle";
+      const est = el("span", "estado", t.estado + (t.congelada ? " · congelada" : ""));
+      est.dataset.estado = t.estado;
+      fila.append(icono(t.tipo), item, est);
+      li.append(fila);
       if (hijos.has(t.id)) li.append(rama(t.id));
       ul.append(li);
     }
@@ -218,9 +297,10 @@ function pintarPersonas() {
 function pintar() {
   const d = estado.datos;
   if (!d) return;
-  $("modo").textContent = { local: "tablero local", azure: "Azure DevOps", sin_asignar: "sin asignar (solo lectura)", no_soportado: "no soportado" }[d.modo] || d.modo;
+  $("modo").textContent = d.compartido ? "Vista compartida · solo lectura"
+    : ({ local: "Tablero local", azure: "Azure DevOps", sin_asignar: "Sin asignar · solo lectura", no_soportado: "No soportado" }[d.modo] || d.modo);
   if (!$("panel").open) avisar(d.sin_datos ? "SIN DATOS: " + d.motivo : d.aviso);
-  $("nueva").hidden = !(d.escribe && d.modo === "local");
+  $("crear").hidden = !(d.escribe && d.modo === "local");
   const tipos = [...new Set((d.tarjetas || []).map((t) => t.tipo))].sort();
   const sel = $("filtro-tipo");
   const previo = sel.value;
@@ -230,12 +310,12 @@ function pintar() {
   sel.value = tipos.includes(previo) ? previo : "";
   const vacio = !(d.tarjetas || []).length;
   $("vacio").hidden = !vacio;
-  $("vacio").textContent = vacio ? d.vacio : "";
+  $("vacio").textContent = vacio ? (d.vacio || "").replace("«Nueva tarjeta» (arriba)", "«+ Crear»") : "";
   $("tablero").hidden = estado.vista !== "tablero";
   $("arbol").hidden = estado.vista !== "arbol";
   const sp = estado.sprints.find((s) => s.id === $("sprint").value);
   const f = (x) => (x ? new Date(x).toLocaleDateString("es-AR", { day: "2-digit", month: "2-digit" }) : "");
-  $("fechas").textContent = sp && (sp.inicio || sp.fin) ? f(sp.inicio) + " – " + f(sp.fin) : "";
+  $("fechas").textContent = sp && (sp.inicio || sp.fin) ? "· " + f(sp.inicio) + " – " + f(sp.fin) : "";
   pintarPersonas();
   pintarTablero();
   pintarArbol();
@@ -274,7 +354,11 @@ function preguntar(dialogo, al) {
     d.showModal();
   });
 }
-const confirmar = (texto, si) => preguntar("dialogo", () => { $("dialogo-texto").textContent = texto; $("dialogo-si").textContent = si || "Sí, cerrar"; });
+const confirmar = (texto, si, peligro = true) => preguntar("dialogo", () => {
+  $("dialogo-texto").textContent = texto;
+  $("dialogo-si").textContent = si || "Sí, cerrar";
+  $("dialogo-si").className = "boton " + (peligro ? "peligro" : "primario");
+});
 const confirmarAntesDespues = (texto, antes, despues) => preguntar("antes-despues", () => {
   $("ad-texto").textContent = texto;
   $("ad-antes").textContent = antes || "(vacío)";
@@ -302,13 +386,16 @@ async function comentarRapido(t) {
   avisar(r.ok ? "Comentado #" + t.id : (r.d.error || "error " + r.status));
 }
 
-// ---- panel de la tarjeta (tablero local): contenido a la izquierda, campos a la derecha
-function botones(cont, items) {
+// ---- panel de la tarjeta (tablero local), estilo Jira
+function enlaces(cont, items) {
   cont.replaceChildren();
-  if (!items.length) cont.append(el("span", "", "—"));
+  if (!items.length) cont.append(el("span", "nada", "—"));
   for (const x of items) {
-    const b = el("button", "", "#" + x.id + " " + x.titulo + " (" + x.estado + ")");
+    const b = el("button", "enlace-tarjeta");
     b.type = "button";
+    const est = el("span", "estado", x.estado);
+    est.dataset.estado = x.estado;
+    b.append(icono(x.tipo), el("span", "id", "#" + x.id), el("span", "texto", x.titulo), est);
     b.addEventListener("click", () => abrir(x.id).catch(() => avisar(APAGADO)));
     cont.append(b);
   }
@@ -316,35 +403,164 @@ function botones(cont, items) {
 
 function pintarDescripcion() {
   const d = estado.abierta;
-  $("p-desc-vista").replaceChildren(d.descripcion.trim() ? window.renderMarkdown(d.descripcion, document, d.campos.id) : el("p", "vacio", "Sin descripción. Doble clic o «Editar» para escribirla."));
+  const texto = window.sinEncabezadoTitulo(d.descripcion, d.campos.titulo).trim();
+  const vista = $("p-desc-vista");
+  vista.classList.toggle("editable", !!d.escribe);
+  if (d.vacia || !texto) {
+    vista.replaceChildren(el("p", "vacio", d.escribe ? "Agregá una descripción… (clic para escribir)" : "Sin descripción."));
+    return;
+  }
+  vista.replaceChildren(window.renderMarkdown(texto, document, d.campos.id, { sinImagenes: !!d.compartido }));
 }
 
 function modoEdicion(si) {
   $("p-desc-vista").hidden = si;
   $("p-desc-edicion").hidden = !si;
-  $("p-editar").hidden = si;
+  $("p-editar").hidden = si || !estado.abierta?.escribe;
   if (si) { $("p-descripcion").value = estado.abierta.descripcion; contarPendientes(); $("p-descripcion").focus(); }
 }
 
-function pintarAdjuntos(lista) {
+function pintarAdjuntos(lista, compartida) {
   const ul = $("p-adjuntos");
   ul.replaceChildren();
-  if (!lista.length) ul.append(el("li", "vacio", "Sin adjuntos."));
+  if (!lista.length) ul.append(el("li", "vacio", compartida ? "Los adjuntos no se muestran en la vista compartida." : "Sin adjuntos."));
   for (const a of lista) {
     const li = el("li");
+    const link = el("a", "miniatura");
+    link.href = "/" + a.ruta;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.title = a.nombre;
     if (a.tipo !== "pdf") {
       const img = el("img");
       img.src = "/" + a.ruta;
       img.alt = a.nombre;
-      li.append(img);
+      img.loading = "lazy";
+      link.append(img);
+    } else {
+      link.append(el("span", "pdf", "PDF"));
     }
-    const link = el("a", "", a.nombre);
-    link.href = "/" + a.ruta;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
+    link.append(el("span", "nombre", a.nombre));
     li.append(link);
     ul.append(li);
   }
+}
+
+// Salir de un campo guarda solo si el foco paso a otro elemento de esta pagina (no al cambiar de ventana, no al
+// cerrar el panel con ✕ o Escape: eso descarta). Enter guarda siempre.
+function salidaQueGuarda(ev) {
+  const a = ev.relatedTarget;
+  return document.hasFocus() && !!a && a !== document.body && !a.closest("#p-cerrar") && $("panel").open;
+}
+
+// Una fila de «Detalles»: etiqueta / valor; con escritura, clic en el valor lo edita en linea y se guarda al salir o Enter.
+function filaDetalle(dl, etiqueta, campo, valor, opciones) {
+  const d = estado.abierta;
+  const dt = el("dt", "", etiqueta);
+  const dd = el("dd");
+  const mostrar = () => {
+    dd.replaceChildren();
+    if (campo === "asignado") {
+      const v = el("span", "valor-persona");
+      v.append(avatar(valor), el("span", valor ? "" : "nada", valor || "Sin asignar"));
+      dd.append(v);
+    } else if (campo === "etiqueta" && etiquetas(valor).length) {
+      const box = el("span", "etiquetas");
+      for (const x of etiquetas(valor)) box.append(el("span", "", x));
+      dd.append(box);
+    } else if (campo === "padre" && valor) {
+      const p = (estado.datos?.tarjetas || []).find((x) => String(x.id) === String(valor));
+      dd.append(el("span", "", "#" + valor + (p ? " " + p.titulo : "")));
+    } else {
+      dd.append(el("span", valor ? "" : "nada", valor || "Ninguno"));
+    }
+  };
+  mostrar();
+  if (d.escribe) {
+    dd.classList.add("editable");
+    dd.tabIndex = 0;
+    dd.title = "Clic para editar";
+    const editar = () => {
+      if (dd.querySelector("input, select")) return;
+      let ed;
+      if (opciones) {
+        ed = el("select");
+        ed.append(el("option", "", "—"));
+        ed.firstChild.value = "";
+        for (const p of opciones) ed.append(el("option", "", p));
+      } else {
+        ed = el("input");
+        ed.maxLength = 200;
+        if (campo === "padre") { ed.type = "number"; ed.min = "1"; }
+      }
+      ed.value = valor || "";
+      ed.setAttribute("aria-label", etiqueta);
+      let hecho = false;
+      const terminar = async (guardar) => {
+        if (hecho) return;
+        hecho = true;
+        const nuevo = ed.value.trim();
+        if (!guardar || nuevo === String(valor || "")) return mostrar();
+        await seguro(guardarCampo)(campo, nuevo);
+      };
+      ed.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); terminar(true); }
+        if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); terminar(false); }
+      });
+      ed.addEventListener("blur", (ev) => terminar(salidaQueGuarda(ev)));
+      if (opciones) ed.addEventListener("change", () => terminar(true));
+      dd.replaceChildren(ed);
+      ed.focus();
+    };
+    dd.addEventListener("click", editar);
+    dd.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && ev.target === dd) editar(); });
+  }
+  dl.append(dt, dd);
+}
+
+async function guardarCampo(campo, valor) {
+  const d = estado.abierta;
+  if (!d) return;
+  const id = d.campos.id;
+  let r;
+  if (campo === "padre") {
+    const padre = Number(valor);
+    if (!(padre > 0)) { await abrir(id); return avisar("Para sacar el padre, hacelo con  python -I bin/tablero-local.py  (la pantalla solo lo cambia)."); }
+    if (d.campos.padre && String(d.campos.padre) !== String(padre)) {
+      // pisar el padre que ya tenia: se muestra el ANTES y el DESPUES y se confirma
+      const nombre = (k) => { const t = (estado.datos?.tarjetas || []).find((x) => String(x.id) === String(k)); return "#" + k + (t ? " " + t.titulo : ""); };
+      if (!(await confirmarAntesDespues("Cambiar el padre de #" + id + " pisa el que tiene hoy. ¿Lo cambio?", nombre(d.campos.padre), nombre(padre)))) {
+        await abrir(id);
+        return;
+      }
+    }
+    r = await api("/api/vincular", { id: Number(id), otro: padre, relacion: "Parent" });
+  } else {
+    r = await api("/api/editar", { id: Number(id), campo, valor });
+    if (r.status === 409 && r.d.requiere_confirmacion) {
+      if (!(await confirmarAntesDespues(r.d.error, r.d.antes, r.d.despues))) { await abrir(id); return; }
+      r = await api("/api/editar", { id: Number(id), campo, valor, confirmado: true });
+    }
+  }
+  await abrir(id);
+  avisar(r.ok ? "" : (r.d.error || "error " + r.status));
+  if (!PAGINA) await cargar();
+}
+
+function migas(c) {
+  const nav = $("p-cab");
+  nav.replaceChildren();
+  if (c.padre) {
+    const p = (estado.datos?.tarjetas || []).find((x) => String(x.id) === String(c.padre));
+    const b = el("button", "miga", "#" + c.padre + (p ? " " + p.titulo : ""));
+    b.type = "button";
+    b.title = "Abrir el padre";
+    b.addEventListener("click", () => abrir(Number(c.padre)).catch(() => avisar(APAGADO)));
+    nav.append(b, el("span", "sep", "›"));
+  }
+  const yo = el("span", "miga actual");
+  yo.append(icono(c.tipo), el("span", "", c.tipo + " #" + c.id));
+  nav.append(yo);
 }
 
 async function abrir(id) {
@@ -357,38 +573,47 @@ async function abrir(id) {
   const d = r.d;
   const c = d.campos;
   estado.abierta = d;
-  const cab = $("p-cab");
-  cab.replaceChildren(icono(c.tipo), el("span", "", c.tipo + " #" + c.id));
+  migas(c);
   $("p-pestana").href = "/tarjeta/" + c.id;
-  $("p-titulo").value = c.titulo || "";
-  $("p-tipo").textContent = c.tipo;
-  for (const k of ["asignado", "etiqueta", "iteracion", "padre"]) $("p-" + k).value = c[k] || "";
-  const pts = $("p-puntos");
-  pts.replaceChildren(el("option", "", "—"));
-  pts.firstChild.value = "";
-  for (const p of d.puntos_validos) pts.append(el("option", "", p));
-  pts.value = c.puntos || "";
+  $("p-titulo").textContent = c.titulo || "";
+  $("p-titulo").classList.toggle("editable", !!d.escribe);
+  $("p-titulo").hidden = false;
+  $("p-titulo-input").hidden = true;
+  $("p-tipo").replaceChildren(icono(c.tipo), el("span", "", " " + c.tipo));
   const est = $("p-estado");
   est.replaceChildren();
   for (const s of (estado.datos && estado.datos.columnas) || [c.estado]) est.append(el("option", "", s));
   est.value = c.estado;
+  est.dataset.estado = c.estado;
+  const dl = $("p-detalles");
+  dl.replaceChildren();
+  filaDetalle(dl, "Asignado", "asignado", c.asignado);
+  filaDetalle(dl, "Etiquetas", "etiqueta", c.etiqueta);
+  filaDetalle(dl, "Sprint", "iteracion", c.iteracion);
+  filaDetalle(dl, "Puntos", "puntos", c.puntos, d.puntos_validos);
+  filaDetalle(dl, "Padre", "padre", c.padre);
   modoEdicion(false);
   pintarDescripcion();
-  pintarAdjuntos(d.adjuntos || []);
-  botones($("p-hijos"), d.hijos);
-  botones($("p-relaciones"), d.relaciones);
+  pintarAdjuntos(d.adjuntos || [], d.compartido);
+  enlaces($("p-hijos"), d.hijos);
+  enlaces($("p-relaciones"), d.relaciones);
   const ul = $("p-comentarios");
   ul.replaceChildren();
   if (!d.comentarios.length) ul.append(el("li", "vacio", "Sin comentarios."));
-  for (const k of d.comentarios) {
+  for (const k of [...d.comentarios].reverse()) {
     const li = el("li");
+    const cuerpo = el("div", "comentario-cuerpo");
     const meta = el("div", "meta");
-    meta.append(avatar(k.autor), el("strong", "", k.autor), el("span", "", k.fecha));
-    li.append(meta, el("div", "", k.texto));
+    meta.append(el("strong", "", k.autor), el("span", "", k.fecha));
+    cuerpo.append(meta, el("div", "texto", k.texto));
+    li.append(avatar(k.autor), cuerpo);
     ul.append(li);
   }
-  $("p-fechas").textContent = "Creada " + (c.creado || "—") + " · actualizada " + (c.actualizado || "—");
-  for (const e of $("panel").querySelectorAll("input, select, textarea, #p-guardar, #p-comentar, #p-vincular, #p-editar, #p-adjuntar")) e.disabled = !d.escribe;
+  $("p-fechas").textContent = "Creada " + (c.creado || "—") + " · Actualizada " + (c.actualizado || "—");
+  for (const e of $("panel").querySelectorAll("#p-estado, #p-comentario, #p-relacionar, #p-comentar, #p-vincular, #p-editar, #p-adjuntar")) e.disabled = !d.escribe;
+  $("p-editar").hidden = !d.escribe;
+  $("p-adjuntar").hidden = !d.escribe;
+  for (const e of $("panel").querySelectorAll(".nuevo-comentario, .der .acciones")) e.hidden = !d.escribe;
   if (!$("panel").open) {
     $("panel-aviso").hidden = true;
     if (PAGINA) $("panel").show(); else $("panel").showModal();
@@ -396,30 +621,24 @@ async function abrir(id) {
   document.title = "#" + c.id + " " + c.titulo;
 }
 
-async function guardarCampos() {
+function editarTitulo() {
   const d = estado.abierta;
-  if (!d) return;
-  const c = d.campos;
-  const errores = [];
-  const valores = { titulo: $("p-titulo").value.trim(), asignado: $("p-asignado").value.trim(), etiqueta: $("p-etiqueta").value.trim(),
-                    iteracion: $("p-iteracion").value.trim(), puntos: $("p-puntos").value };
-  for (const [k, v] of Object.entries(valores)) {
-    if (v === String(c[k] || "")) continue;
-    let r = await api("/api/editar", { id: c.id, campo: k, valor: v });
-    if (r.status === 409 && r.d.requiere_confirmacion) {
-      if (!(await confirmarAntesDespues(r.d.error, r.d.antes, r.d.despues))) continue;
-      r = await api("/api/editar", { id: c.id, campo: k, valor: v, confirmado: true });
-    }
-    if (!r.ok) errores.push(r.d.error);
-  }
-  const padre = Number($("p-padre").value);
-  if (padre > 0 && String(padre) !== String(c.padre || "")) {
-    const r = await api("/api/vincular", { id: c.id, otro: padre, relacion: "Parent" });
-    if (!r.ok) errores.push(r.d.error);
-  }
-  await abrir(c.id);
-  avisar(errores.length ? errores.join("\n") : "Guardado #" + c.id);
-  if (!PAGINA) await cargar();
+  if (!d || !d.escribe) return;
+  const inp = $("p-titulo-input");
+  inp.value = d.campos.titulo || "";
+  $("p-titulo").hidden = true;
+  inp.hidden = false;
+  inp.focus();
+  inp.select();
+}
+async function terminarTitulo(guardar) {
+  const inp = $("p-titulo-input");
+  if (inp.hidden) return;
+  const d = estado.abierta;
+  const nuevo = inp.value.trim();
+  inp.hidden = true;
+  $("p-titulo").hidden = false;
+  if (guardar && d && nuevo && nuevo !== d.campos.titulo) await guardarCampo("titulo", nuevo);
 }
 
 async function guardarDescripcion() {
@@ -434,6 +653,7 @@ async function guardarDescripcion() {
   if (!r.ok) return avisar(r.d.error);
   await abrir(d.campos.id);
   avisar("Descripción guardada");
+  if (!PAGINA) await cargar();
 }
 
 // Marcadores <...> de la plantilla que siguen sin completar (no cuenta etiquetas HTML ni comentarios).
@@ -467,14 +687,36 @@ async function subir(archivo) {
   ta.value = ta.value.slice(0, i) + "\n" + r.d.markdown + "\n" + ta.value.slice(i);
   contarPendientes();
   const t = await api("/api/tarjeta?id=" + d.campos.id);
-  if (t.ok) pintarAdjuntos(t.d.adjuntos || []);
+  if (t.ok) pintarAdjuntos(t.d.adjuntos || [], t.d.compartido);
   avisar("Adjunto guardado: " + r.d.ruta + ". Guardá la descripción para que quede la referencia.");
 }
 
+async function compartir() {
+  if (!(await confirmar(PHI_FOTO, "Descargar", false))) return;
+  const q = new URLSearchParams();
+  if ($("sprint").value) q.set("sprint", $("sprint").value);   // en modo compartir alcanza la cookie: la clave no va en la URL
+  const a = el("a");
+  a.href = "/api/exportar" + (q.toString() ? "?" + q : "");
+  a.download = "";
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
 const seguro = (f) => (...a) => f(...a).catch(() => avisar(APAGADO));
-$("p-guardar").addEventListener("click", seguro(guardarCampos));
+$("p-titulo").addEventListener("click", editarTitulo);
+$("p-titulo").addEventListener("keydown", (ev) => { if (ev.key === "Enter") editarTitulo(); });
+$("p-titulo-input").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") { ev.preventDefault(); seguro(terminarTitulo)(true); }
+  if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); seguro(terminarTitulo)(false); }
+});
+$("p-titulo-input").addEventListener("blur", (ev) => seguro(terminarTitulo)(salidaQueGuarda(ev)));
 $("p-editar").addEventListener("click", () => modoEdicion(true));
-$("p-desc-vista").addEventListener("dblclick", () => { if (estado.abierta?.escribe) modoEdicion(true); });
+$("p-desc-vista").addEventListener("click", (ev) => {
+  if (ev.target.closest("a") || !estado.abierta?.escribe || String(window.getSelection() || "")) return;
+  modoEdicion(true);
+});
+$("p-desc-vista").addEventListener("keydown", (ev) => { if (ev.key === "Enter" && estado.abierta?.escribe) modoEdicion(true); });
 $("p-desc-cancelar").addEventListener("click", () => modoEdicion(false));
 $("p-desc-guardar").addEventListener("click", seguro(guardarDescripcion));
 $("p-descripcion").addEventListener("input", contarPendientes);
@@ -493,14 +735,17 @@ $("p-estado").addEventListener("change", seguro(async () => {
   await mover({ id: Number(d.campos.id), titulo: d.campos.titulo }, nuevo);
   await abrir(d.campos.id);
 }));
-$("p-comentar").addEventListener("click", seguro(async () => {
+async function comentar() {
   const texto = $("p-comentario").value;
   if (!texto.trim() || !estado.abierta) return;
   const r = await api("/api/comentar", { id: estado.abierta.campos.id, texto });
   if (!r.ok) return avisar(r.d.error);
   $("p-comentario").value = "";
   await abrir(estado.abierta.campos.id);
-}));
+  if (!PAGINA) await cargar();
+}
+$("p-comentar").addEventListener("click", seguro(comentar));
+$("p-comentario").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); seguro(comentar)(); } });
 $("p-vincular").addEventListener("click", seguro(async () => {
   const otro = Number($("p-relacionar").value);
   if (!(otro > 0) || !estado.abierta) return;
@@ -509,17 +754,28 @@ $("p-vincular").addEventListener("click", seguro(async () => {
   $("p-relacionar").value = "";
   await abrir(estado.abierta.campos.id);
 }));
+$("p-copiar").addEventListener("click", async () => {
+  if (!estado.abierta) return;
+  const url = location.origin + "/tarjeta/" + estado.abierta.campos.id;
+  try { await navigator.clipboard.writeText(url); avisar("Link copiado: " + url); } catch (e) { avisar("Copialo a mano: " + url); }
+});
 $("p-cerrar").addEventListener("click", () => { if (PAGINA) location.href = "/"; else $("panel").close(); });
 $("panel").addEventListener("close", () => { estado.abierta = null; document.title = "Tablero visual"; });
 
+// ---- crear: un boton que abre un dialogo chico
+$("crear").addEventListener("click", () => { $("nueva-titulo").value = ""; $("nueva-dialogo").showModal(); $("nueva-titulo").focus(); });
+$("nueva-cancelar").addEventListener("click", () => $("nueva-dialogo").close());
 $("nueva").addEventListener("submit", seguro(async (ev) => {
   ev.preventDefault();
   const cuerpo = { titulo: $("nueva-titulo").value.trim(), tipo: $("nueva-tipo").value };
+  if (!cuerpo.titulo) return;
   const padre = Number($("nueva-padre").value);
   if (padre > 0) cuerpo.padre = padre;
   const r = await api("/api/crear", cuerpo);
+  $("nueva-dialogo").close();
   if (!r.ok) return avisar(r.d.error || "error " + r.status);
   $("nueva-titulo").value = "";
+  $("nueva-padre").value = "";
   await cargar();
   await abrir(r.d.id);
 }));
@@ -535,16 +791,27 @@ $("filtro").addEventListener("input", pintar);
 $("filtro-tipo").addEventListener("change", pintar);
 $("recargar").addEventListener("click", seguro(cargar));
 $("sprint").addEventListener("change", seguro(cargar));
+$("compartir").addEventListener("click", seguro(compartir));
+$("tema").addEventListener("click", () => {
+  const nuevo = temaActual() === "dark" ? "light" : "dark";
+  aplicarTema(nuevo);
+  try { localStorage.setItem("tablero-tema", nuevo); } catch (e) { /* sin almacenamiento: vale para esta pestana */ }
+  pintarTema();
+});
+if (OSCURO && OSCURO.addEventListener) OSCURO.addEventListener("change", pintarTema);
+aplicarTema(temaGuardado());
+pintarTema();
+$("p-yo").append(iconoSvg("persona"));
 
 // Latido: cada pestana (tambien la de una tarjeta) mantiene vivo el servidor; si no responde, se avisa.
 async function latir() {
   const r = await api("/api/latido", { pestana: PESTANA });
-  if (!r.ok) avisar(APAGADO);
+  if (!r.ok) avisar(r.status === 0 ? APAGADO : (r.d.error || APAGADO));
 }
 latir();
 setInterval(latir, 5000);
 window.addEventListener("pagehide", () => {
-  fetch("/api/adios", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pestana: PESTANA }) }).catch(() => {});
+  fetch("/api/adios", { method: "POST", keepalive: true, headers: cabeceras({ "Content-Type": "application/json" }), body: JSON.stringify({ pestana: PESTANA }) }).catch(() => {});
 });
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") latir(); });
 

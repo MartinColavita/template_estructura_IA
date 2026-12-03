@@ -8,79 +8,100 @@
 </head>
 <body>
   <header class="barra">
-    <h1>Tablero</h1>
-    <span id="modo" class="chip"></span>
-    <select id="sprint" hidden aria-label="Sprint"></select>
-    <span id="fechas" class="fechas"></span>
-    <div id="personas" class="personas" aria-label="Filtrar por persona"></div>
-    <nav class="vistas">
-      <button id="ver-tablero" class="activo" type="button">Tablero</button>
-      <button id="ver-arbol" type="button">Árbol</button>
-    </nav>
-    <input id="filtro" type="search" placeholder="Filtrar por texto o #id" aria-label="Filtrar">
-    <select id="filtro-tipo" aria-label="Tipo"><option value="">Todos los tipos</option></select>
-    <span id="actualizado" class="actualizado"></span>
-    <button id="recargar" type="button">Recargar</button>
+    <div class="marca">
+      <span class="logo" aria-hidden="true">T</span>
+      <div>
+        <h1>Tablero</h1>
+        <p class="subtitulo"><span id="modo"></span> <span id="fechas"></span></p>
+      </div>
+    </div>
+    <div class="controles">
+      <select id="sprint" hidden aria-label="Sprint"></select>
+      <button id="crear" class="boton primario" type="button" hidden>+ Crear</button>
+      <button id="compartir" class="boton" type="button" title="Bajar una foto de sólo lectura del tablero">Compartir</button>
+      <button id="recargar" class="boton" type="button">Recargar</button>
+      <button id="tema" class="boton icono-boton" type="button" aria-label="Cambiar a tema oscuro" title="Cambiar tema"></button>
+    </div>
   </header>
+  <div class="herramientas">
+    <input id="filtro" type="search" placeholder="Buscar por texto o #id" aria-label="Buscar">
+    <select id="filtro-tipo" aria-label="Tipo"><option value="">Todos los tipos</option></select>
+    <div id="personas" class="personas" aria-label="Filtrar por persona"></div>
+    <nav class="vistas" aria-label="Vista">
+      <button id="ver-tablero" class="boton activo" type="button">Tablero</button>
+      <button id="ver-arbol" class="boton" type="button">Árbol</button>
+    </nav>
+    <span id="actualizado" class="actualizado"></span>
+  </div>
   <div id="aviso" class="aviso" hidden></div>
-  <form id="nueva" hidden>
-    <strong>Nueva tarjeta</strong>
-    <input id="nueva-titulo" maxlength="200" placeholder="Título" required>
-    <select id="nueva-tipo">
-      <option>Epica</option><option>Feature</option><option selected>Historia</option>
-      <option>Tarea</option><option>Bug</option><option>Habilitador</option>
-    </select>
-    <input id="nueva-padre" type="number" min="1" placeholder="Padre #">
-    <button type="submit">Crear</button>
-  </form>
   <main>
     <section id="tablero" class="tablero"></section>
     <section id="arbol" class="arbol" hidden></section>
     <p id="vacio" class="vacio" hidden></p>
   </main>
 
+  <dialog id="nueva-dialogo" class="chico">
+    <form id="nueva" method="dialog">
+      <h2 class="dialogo-titulo">Nueva tarjeta</h2>
+      <label class="campo-form">Título <input id="nueva-titulo" maxlength="200" required autofocus></label>
+      <div class="fila-form">
+        <label class="campo-form">Tipo
+          <select id="nueva-tipo">
+            <option>Epica</option><option>Feature</option><option selected>Historia</option>
+            <option>Tarea</option><option>Bug</option><option>Habilitador</option>
+          </select></label>
+        <label class="campo-form">Padre # <input id="nueva-padre" type="number" min="1" placeholder="opcional"></label>
+      </div>
+      <menu><button type="button" class="boton" id="nueva-cancelar">Cancelar</button><button type="submit" class="boton primario">Crear</button></menu>
+    </form>
+  </dialog>
+
   <dialog id="panel" class="panel">
     <div class="panel-cab">
-      <span id="p-cab" class="p-cab"></span>
-      <a id="p-pestana" href="/" target="_blank" rel="noopener noreferrer">Abrir en pestaña nueva</a>
-      <button type="button" id="p-cerrar">Cerrar</button>
+      <nav id="p-cab" class="p-cab" aria-label="Ubicación"></nav>
+      <a id="p-pestana" class="icono-boton boton" href="/" target="_blank" rel="noopener noreferrer" title="Abrir en pestaña nueva" aria-label="Abrir en pestaña nueva">↗</a>
+      <button type="button" id="p-copiar" class="icono-boton boton" title="Copiar link" aria-label="Copiar link">⧉</button>
+      <button type="button" id="p-cerrar" class="icono-boton boton" title="Cerrar" aria-label="Cerrar">✕</button>
     </div>
     <div id="panel-aviso" class="aviso" hidden></div>
     <div class="panel-cuerpo">
       <section class="izq">
-        <input id="p-titulo" class="p-titulo" maxlength="200" aria-label="Título">
-        <div class="seccion-cab"><h3>Descripción</h3><button type="button" id="p-editar">Editar</button></div>
-        <div id="p-desc-vista" class="md" title="Doble clic para editar"></div>
+        <h2 id="p-titulo" class="p-titulo" tabindex="0" title="Clic para editar el título"></h2>
+        <input id="p-titulo-input" class="p-titulo-input" maxlength="200" aria-label="Título" hidden>
+        <div class="seccion-cab"><h3>Descripción</h3><button type="button" id="p-editar" class="boton chico-boton">Editar</button></div>
+        <div id="p-desc-vista" class="md" tabindex="0" title="Clic para editar"></div>
         <div id="p-desc-edicion" hidden>
           <textarea id="p-descripcion" rows="16" aria-label="Descripción en markdown"></textarea>
           <p id="p-pendientes" class="pendientes" hidden></p>
-          <div class="acciones"><button type="button" id="p-desc-guardar" class="primario">Guardar</button>
-            <button type="button" id="p-desc-cancelar">Cancelar</button></div>
+          <div class="acciones"><button type="button" id="p-desc-guardar" class="boton primario">Guardar</button>
+            <button type="button" id="p-desc-cancelar" class="boton">Cancelar</button></div>
         </div>
-        <div class="seccion-cab"><h3>Adjuntos</h3><button type="button" id="p-adjuntar">Adjuntar</button>
+        <div class="seccion-cab"><h3>Adjuntos</h3><button type="button" id="p-adjuntar" class="boton chico-boton">Adjuntar</button>
           <input id="p-archivo" type="file" accept="image/png,image/jpeg,image/gif,image/webp,application/pdf" hidden></div>
-        <p class="phi">No subas datos reales de personas (PHI): capturas con nombres, documentos o teléfonos, tapalos antes.
-          Los adjuntos no se versionan (pueden traer datos de personas); si el equipo decide versionarlos, se saca esa
-          línea del .gitignore. Imágenes (png, jpg, gif, webp) o pdf, hasta 5 MB. También podés pegar una imagen en el editor.</p>
+        <details class="phi">
+          <summary>Sin datos reales de personas (PHI) en los adjuntos. <span class="mas">más info</span></summary>
+          <p>Capturas con nombres, documentos o teléfonos: tapalos antes. Los adjuntos no se versionan (pueden traer datos
+            de personas); si el equipo decide versionarlos, se saca esa línea del .gitignore. Imágenes (png, jpg, gif, webp)
+            o pdf, hasta 5 MB. También podés pegar una imagen en el editor.</p>
+        </details>
         <ul id="p-adjuntos" class="adjuntos"></ul>
         <h3>Actividad</h3>
+        <div class="nuevo-comentario"><span id="p-yo" class="avatar sin" aria-hidden="true"></span>
+          <input id="p-comentario" maxlength="2000" placeholder="Agregar un comentario…">
+          <button type="button" id="p-comentar" class="boton primario">Comentar</button></div>
         <ul id="p-comentarios" class="comentarios"></ul>
-        <div class="acciones"><input id="p-comentario" maxlength="2000" placeholder="Agregar un comentario">
-          <button type="button" id="p-comentar">Comentar</button></div>
       </section>
       <aside class="der">
-        <label>Estado <select id="p-estado"></select></label>
-        <label>Asignado <input id="p-asignado" maxlength="200"></label>
-        <label>Etiquetas <input id="p-etiqueta" maxlength="200"></label>
-        <label>Sprint / iteración <input id="p-iteracion" maxlength="200"></label>
-        <label>Puntos <select id="p-puntos"></select></label>
-        <label>Padre # <input id="p-padre" type="number" min="1"></label>
-        <button type="button" id="p-guardar" class="primario">Guardar campos</button>
+        <select id="p-estado" class="estado-boton" aria-label="Estado"></select>
+        <div class="detalles">
+          <div class="detalles-cab">Detalles</div>
+          <dl id="p-detalles"></dl>
+        </div>
         <div class="campo"><strong>Tipo</strong> <span id="p-tipo"></span></div>
-        <div class="campo"><strong>Hijos</strong><div id="p-hijos"></div></div>
-        <div class="campo"><strong>Relaciones</strong><div id="p-relaciones"></div>
-          <div class="acciones"><input id="p-relacionar" type="number" min="1" placeholder="#">
-            <button type="button" id="p-vincular">Relacionar</button></div></div>
+        <div class="campo"><strong>Hijos</strong><div id="p-hijos" class="enlaces"></div></div>
+        <div class="campo"><strong>Relaciones</strong><div id="p-relaciones" class="enlaces"></div>
+          <div class="acciones"><input id="p-relacionar" type="number" min="1" placeholder="#id" aria-label="Relacionar con">
+            <button type="button" id="p-vincular" class="boton">Relacionar</button></div></div>
         <div class="campo fechas-tarjeta" id="p-fechas"></div>
       </aside>
     </div>
@@ -90,13 +111,13 @@
     <form method="dialog">
       <p id="ad-texto"></p>
       <div class="grilla2"><div><strong>ANTES</strong><pre id="ad-antes"></pre></div><div><strong>DESPUÉS</strong><pre id="ad-despues"></pre></div></div>
-      <menu><button value="no">Cancelar</button><button value="si" class="peligro">Sí, pisar</button></menu>
+      <menu><button value="no" class="boton">Cancelar</button><button value="si" class="boton peligro">Sí, pisar</button></menu>
     </form>
   </dialog>
   <dialog id="dialogo" class="chico">
     <form method="dialog">
       <p id="dialogo-texto"></p>
-      <menu><button value="no">Cancelar</button><button value="si" class="peligro" id="dialogo-si">Sí</button></menu>
+      <menu><button value="no" class="boton">Cancelar</button><button value="si" class="boton peligro" id="dialogo-si">Sí</button></menu>
     </form>
   </dialog>
   <script src="/md.js"></script>

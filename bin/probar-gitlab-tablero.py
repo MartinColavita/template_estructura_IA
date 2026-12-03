@@ -69,6 +69,10 @@ def raiz_nueva(tmp, nombre, mapeo=True, destino=True, ajustes=None, tipos=None, 
     raiz = os.path.join(tmp, nombre)
     arq = os.path.join(raiz, 'cerebro-digital', 'mod', 'arquitectura')
     os.makedirs(arq)
+    # M-097: el modulo temporal trae su DEC-006 asignado; si no, en un proyecto con el tablero sin asignar el bloqueo
+    # de M-077 mira los modulos del repo y frena tambien la importacion a esta carpeta.
+    escribir(os.path.join(arq, 'decisiones.md'), '## DEC-006 - Modo de trabajo y tablero\n\n'
+             '**Estado:** **Confirmado al instanciar (2026-11-13): modo solo, tablero local, autor yo.**\n')
     if destino:
         fila = ('| `%s` | `grupo-a` | propia | Free | 19.5.4 | 2026-11-30 |' % INST) if destino is True else destino
         escribir(os.path.join(arq, 'gitlab.md'), '\n'.join([

@@ -79,9 +79,12 @@ class Srv:
         self.hilo = threading.Thread(target=self.httpd.serve_forever, daemon=True)
         self.hilo.start()
 
-    def pedir(self, metodo, ruta, cuerpo=None, host=None, origen='propio', tipo='application/json', crudo=None):
+    def pedir(self, metodo, ruta, cuerpo=None, host=None, origen='propio', tipo='application/json', crudo=None,
+              cabeceras=None, con_cabeceras=False):
         datos = crudo if crudo is not None else (json.dumps(cuerpo).encode() if cuerpo is not None else None)
         req = urllib.request.Request(self.base + ruta, data=datos, method=metodo)
+        for k, v in (cabeceras or {}).items():
+            req.add_header(k, v)
         if host:
             req.add_header('Host', host)
         if origen == 'propio':
@@ -92,15 +95,16 @@ class Srv:
             req.add_header('Content-Type', tipo)
         try:
             with urllib.request.urlopen(req, timeout=20) as r:
-                st, b = r.status, r.read()
+                st, b, hd = r.status, r.read(), dict(r.headers)
         except urllib.error.HTTPError as e:
-            st, b = e.code, e.read()
+            st, b, hd = e.code, e.read(), dict(e.headers)
         t = b.decode('utf-8', 'replace')
         RESPUESTAS.append(t)
         try:
-            return st, json.loads(t)
+            v = json.loads(t)
         except ValueError:
-            return st, t
+            v = t
+        return (st, v, hd) if con_cabeceras else (st, v)
 
     def bajar(self):
         self.httpd.shutdown()
@@ -369,8 +373,120 @@ def correr_casos(tmp):
         caso("CSP con base-uri 'none'", "base-uri 'none'" in (r.headers.get('Content-Security-Policy') or ''))
         caso('el socket escucha en 127.0.0.1', s.httpd.server_address[0] == '127.0.0.1')
         caso('topes por defecto: 150 s sin latido, 60 s nunca abierta', s.app.tope_latido == 150 and s.app.tope_arranque == 60)
+        # --- M-098: la tarjeta del tablero trae lo que muestra (extracto en texto plano, hijos, adjuntos, comentarios)
+        st, d = s.pedir('POST', '/api/crear', {'titulo': 'Foto hostil', 'tipo': 'Historia', 'padre': h})
+        hx = d.get('id')
+        s.pedir('POST', '/api/cuerpo', {'id': hx, 'cuerpo': '# #%s Foto hostil\n\nComo **usuario** quiero <script>alert(9)</script> '
+                                                      'ver [el link](/api/tablero).\n\n![captura](adjuntos/%s/captura.png)\n' % (hx, hx),
+                                         'confirmado': True})
+        st, d = s.pedir('GET', '/api/tablero')
+        th = {t['id']: t for t in d.get('tarjetas', [])}
+        tx = th.get(hx, {})
+        caso('M-098 tablero: extracto en texto plano, sin el encabezado que repite el titulo ni sintaxis markdown',
+             'Como usuario quiero' in tx.get('extracto', '') and '**' not in tx.get('extracto', '') and
+             'Foto hostil' not in tx.get('extracto', '') and '#' not in tx.get('extracto', ''), tx)
+        th_ = th.get(h, {})
+        caso('M-098 tablero: contadores de hijos (hechos/total), adjuntos y comentarios',
+             th_.get('hijos_total') == 1 and th_.get('hijos_hechos') == 0 and th_.get('adjuntos', 0) >= 1 and
+             th_.get('comentarios', 0) >= 1, th_)
+        # --- M-099: la foto exportable (un HTML de solo lectura, sin adjuntos ni red)
+        st, foto, hd = s.pedir('GET', '/api/exportar', con_cabeceras=True)
+        foto = str(foto)
+        caso('M-099 foto: 200, HTML, como descarga',
+             st == 200 and 'text/html' in hd.get('Content-Type', '') and 'attachment' in hd.get('Content-Disposition', '') and
+             '<html' in foto.lower(), (st, hd))
+        caso('M-099 foto: trae las tarjetas y su descripcion renderizada',
+             'Foto hostil' in foto and 'Reservas de salas' in foto and '<strong>usuario</strong>' in foto, foto[:300])
+        caso('M-099 foto: escapa el <script> de una descripcion',
+             '&lt;script&gt;alert(9)' in foto and '<script>alert(9)' not in foto, foto[:300])
+        caso('M-099 foto: sin fetch, XMLHttpRequest, WebSocket, formularios ni rutas al servidor',
+             not any(x in foto for x in ('fetch(', 'XMLHttpRequest', 'WebSocket', '<form', '/api/', '/adjuntos/', 'EventSource')),
+             [x for x in ('fetch(', 'XMLHttpRequest', 'WebSocket', '<form', '/api/', '/adjuntos/') if x in foto])
+        caso('M-099 foto: sin <img> (adjuntos e imagenes como texto)',
+             '<img' not in foto.lower() and '[imagen no incluida: captura]' in foto, foto[:300])
+        caso('M-099 foto: no cambio el tablero', len(json.loads(local(tb, 'listar', '--json')[1])) == 6)
     finally:
         s.bajar()
+
+    # --- M-099: modo red local (--compartir), solo lectura y con secreto
+    caso('M-099 sin --compartir el bind es 127.0.0.1; con --compartir, 0.0.0.0 o la IP pedida',
+         mod.direccion_bind(False, '') == '127.0.0.1' and mod.direccion_bind(True, '') == '0.0.0.0' and
+         mod.direccion_bind(True, '192.168.1.20') == '192.168.1.20')
+    s = Srv(mod, tablero=tb, compartir=True, compartir_ip='127.0.0.1')
+    try:
+        clave = s.app.clave
+        caso('M-099 compartir: secreto aleatorio largo', isinstance(clave, str) and len(clave) >= 30)
+        rs = [s.pedir('GET', r)[0] for r in ('/', '/api/tablero', '/api/tarjeta?id=1', '/api/exportar', '/app.js')]
+        caso('M-099 compartir: sin el secreto, todo 403', rs == [403] * 5, rs)
+        st, d = s.pedir('GET', '/?k=otra-cosa')
+        caso('M-099 compartir: con un secreto equivocado, 403', st == 403, d)
+        st, html, hd = s.pedir('GET', '/?k=' + clave, con_cabeceras=True)
+        galleta = hd.get('Set-Cookie', '')
+        caso('M-099 compartir: con ?k= la pagina carga y deja una cookie HttpOnly SameSite=Strict',
+             st == 200 and '<html' in str(html).lower() and 'HttpOnly' in galleta and 'SameSite=Strict' in galleta, (st, galleta))
+        cab = {'X-Tablero-Clave': clave}
+        st, d = s.pedir('GET', '/api/tablero', cabeceras=cab)
+        caso('M-099 compartir: con el secreto el tablero se ve (200) y en solo lectura',
+             st == 200 and d.get('tarjetas') and d.get('escribe') is False and d.get('compartido') is True, d)
+        st, d = s.pedir('GET', '/api/tablero', cabeceras={'Cookie': galleta.split(';')[0]})
+        caso('M-099 compartir: la cookie tambien sirve', st == 200, d)
+        st, d = s.pedir('GET', '/api/tarjeta?id=%s' % h, cabeceras=cab)
+        caso('M-099 compartir: la tarjeta sin adjuntos y sin escribir', st == 200 and d.get('adjuntos') == [] and d.get('escribe') is False, d)
+        st, d = s.pedir('GET', '/' + ruta, cabeceras=cab)
+        caso('M-099 compartir: los adjuntos no se sirven', st in (403, 404), st)
+        escrituras = (('/api/crear', {'titulo': 'x', 'tipo': 'Tarea'}), ('/api/mover', {'id': 1, 'estado': 'Active'}),
+                      ('/api/comentar', {'id': 1, 'texto': 'x'}), ('/api/editar', {'id': 1, 'campo': 'puntos', 'valor': '3'}),
+                      ('/api/cuerpo', {'id': 1, 'cuerpo': 'x', 'confirmado': True}),
+                      ('/api/vincular', {'id': 1, 'otro': 2, 'relacion': 'Related'}),
+                      ('/api/adjuntar', {'id': 1, 'nombre': 'a.png', 'datos': base64.b64encode(b'\x89PNG\r\n\x1a\n').decode()}))
+        rs = [s.pedir('POST', r, b, cabeceras=cab)[0] for r, b in escrituras]
+        rs += [s.pedir(m, '/api/tarjeta?id=1', {'x': 1}, cabeceras=cab)[0] for m in ('PUT', 'DELETE', 'PATCH')]
+        caso('M-099 compartir: toda escritura 403 aun con el secreto', rs == [403] * len(rs), rs)
+        caso('M-099 compartir: el tablero no cambio', len(json.loads(local(tb, 'listar', '--json')[1])) == 6)
+        st, d = s.pedir('POST', '/api/latido', {'pestana': 'visita'}, cabeceras=cab)
+        st2, d2 = s.pedir('POST', '/api/latido', {'pestana': 'visita2'})
+        caso('M-099 compartir: el latido de un visitante con secreto cuenta; sin secreto, 403', st == 200 and st2 == 403, (d, d2))
+        st, d = s.pedir('GET', '/api/tablero', host='malo.example:%d' % s.puerto, cabeceras=cab)
+        caso('M-099 compartir: Host ajeno sigue en 403', st == 403, d)
+        # auditoria: en compartir solo cuentan los latidos de quien comparte (esta maquina), y con tope de pestanas
+        s.app.latido('de-otra-maquina', local=False)
+        caso('M-099 compartir: el latido de una IP no local no prolonga la vida', 'de-otra-maquina' not in s.app.pestanas)
+        for k in range(80):
+            s.app.latido('p%d' % k, local=True)
+        caso('M-099 compartir: las pestanas registradas tienen tope (50, las mas viejas afuera)',
+             len(s.app.pestanas) <= 50 and 'p79' in s.app.pestanas and 'p0' not in s.app.pestanas, len(s.app.pestanas))
+        caso('M-099 compartir: tope de vida por defecto 60 minutos', s.app.compartir_minutos == 60)
+    finally:
+        s.bajar()
+    s = Srv(mod, tablero=tb, compartir=True, compartir_ip='127.0.0.1', sin_apagado=False, compartir_minutos=0.02)
+    vigia = threading.Thread(target=s.app.vigilar, args=(s.httpd,), daemon=True)
+    vigia.start()
+    cab = {'X-Tablero-Clave': s.app.clave}
+    for _ in range(10):   # late cada 0,4 s; vence a los 1,2 s: despues ya no hay a quien pedirle
+        if not vigia.is_alive():
+            break
+        try:
+            s.pedir('POST', '/api/latido', {'pestana': 'duena'}, cabeceras=cab)
+        except OSError:
+            break
+        time.sleep(0.4)
+    vigia.join(4)
+    caso('M-099 compartir: vence por --compartir-minutos aunque haya latidos', not vigia.is_alive())
+    s.httpd.server_close()
+    rc, out, err = _prueba.lanzar(SCRIPT, ['--puerto', '0', '--tablero', tb, '--compartir', '--compartir-ip', '127.0.0.1',
+                                           '--tope-arranque', '1'], real=True)
+    caso('M-099 --compartir en consola: imprime el link con ?k=, como cortarlo y el aviso',
+         rc == 0 and '?k=' in out and 'Ctrl+C' in out and 'cualquiera' in out.lower(), out + err)
+    caso('M-099 --compartir en consola: avisa HTTP sin cifrar, el tope de minutos, y no imprime un link sin clave',
+         'sin cifrar' in out and 'minutos' in out and not re.search(r'http://127\.0\.0\.1:\d+/(?!\?k=)', out) and
+         'cerra todas' not in out, out)
+    rc, out, err = _prueba.lanzar(SCRIPT, ['--puerto', '0', '--tablero', tb, '--compartir', '--compartir-ip', '127.0.0.1',
+                                           '--sin-apagado', '--compartir-minutos', '0.02'], real=True)
+    caso('M-099 --compartir-minutos: se apaga solo al vencer (aun con --sin-apagado) y lo avisa',
+         rc == 0 and 'venci' in out.lower(), out + err)
+    caso('docs: la ayuda y el README aclaran la excepcion de --compartir y que va sin cifrar',
+         '(solo 127.0.0.1)' not in open(SCRIPT, encoding='utf-8').read() and
+         'sin cifrar' in open(os.path.join(AQUI, 'README.md'), encoding='utf-8').read())
 
     # --- sin asignar: se lee, no se escribe
     tb2 = modulo_tmp(tmp, 'mod2', DEC_LOCAL)
@@ -520,7 +636,8 @@ def correr_casos(tmp):
     fuente = open(SCRIPT, encoding='utf-8').read()
     caso('el servidor no escribe archivos por su cuenta (todo por tablero-local)',
          not re.search(r"open\([^)]*['\"][wa]b?['\"]", fuente) and 'tablero-local.py' in fuente)
-    caso('el servidor no escucha en 0.0.0.0', '0.0.0.0' not in fuente)
+    caso('el servidor no escucha en 0.0.0.0 salvo con --compartir (una sola aparicion, en direccion_bind)',
+         fuente.count("'0.0.0.0'") == 1 and "return ip or '0.0.0.0'" in fuente)
     textos = fuente + ''.join(open(os.path.join(PAGINA, f), encoding='utf-8').read() for f in os.listdir(PAGINA))
     caso('sin dependencias ni CDN', not re.search(r"https?://(?!127\.0\.0\.1|localhost|dev\.azure\.com/%s|' \+ x|www\.w3\.org/2000/svg\")", textos), re.findall(r'https?://[^\s\'"]+', textos)[:5])
     caso('ninguna URL de Azure con un valor escrito a mano', not re.search(r'dev\.azure\.com/[A-Za-z0-9]', textos))

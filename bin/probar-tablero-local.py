@@ -33,10 +33,20 @@ def ver_cuerpo(tablero, i):
         return rc, out.encode('ascii', 'replace').decode()
 
 
+DEC006_SOLO = ('\n## DEC-006 — Modo de trabajo y tablero\n\n'
+               '**Estado:** **Confirmado al instanciar (2026-11-13): modo solo, tablero local, autor yo.**\n')
+
+
 def main():
     print('== tablero-local')
     tmp = tempfile.mkdtemp(prefix='probar-tablero-')
     tb = os.path.join(tmp, 'backlog')
+    # M-097: el tablero temporal trae su propio DEC-006 asignado al lado. Sin el, en un proyecto con el tablero sin
+    # asignar, el bloqueo de M-077 (que entonces mira los modulos del repo) frena tambien esta carpeta y la suite falla.
+    dec = os.path.join(tmp, 'arquitectura', 'decisiones.md')
+    os.makedirs(os.path.dirname(dec), exist_ok=True)
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
     rc, out = correr(tb, 'listar')
     caso('sin tablero todavia: SIN DATOS (2)', rc == 2)
     rc, out = correr(tb, 'crear', '--tipo', 'Epica', '--titulo', 'Reservas de salas', '--etiqueta', 'reservas', '--json')
@@ -77,10 +87,8 @@ def main():
     caso('Closed con --confirmado: ok', rc == 0 and json.loads(out)['ahora'] == 'Closed')
     rc, out = correr(tb, 'estado', '2', 'Resolved')
     caso('Resolved sin --confirmado y sin DEC-005 firmada: FRENA (1)', rc == 1 and 'DEC-005' in out, out[:300])
-    dec = os.path.join(os.path.dirname(tb), 'arquitectura', 'decisiones.md')
-    os.makedirs(os.path.dirname(dec), exist_ok=True)
     with open(dec, 'w', encoding='utf-8') as h:
-        h.write('## DEC-005 — Modo desatendido\n\n**Estado:** **Confirmado para el modo solo (2026-11-13, firmado por yo).**\n')
+        h.write('## DEC-005 — Modo desatendido\n\n**Estado:** **Confirmado para el modo solo (2026-11-13, firmado por yo).**\n' + DEC006_SOLO)
     rc, out = correr(tb, 'estado', '2', 'Resolved')
     caso('Resolved de una Feature con DEC-005 firmada: FRENA (la autorizacion es para una Tarea)', rc == 1, out[:300])
     rc, out = correr(tb, 'buscar', 'reserva', '--abiertos', '--json')
@@ -92,15 +100,17 @@ def main():
     rc, out = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Endpoint POST /reservas', '--padre', '3', '--json')
     caso('los ids son secuenciales (#4)', rc == 0 and json.loads(out)['id'] == 4)
     with open(dec, 'w', encoding='utf-8') as h:
-        h.write('## DEC-005 — Modo desatendido\n\n**Estado:** ⚠ **Sin firmar** <la firma quien arranca>.\n\n## DEC-006 — x\n\n**Confirmado para el modo solo (otra DEC).**\n')
+        h.write('## DEC-005 — Modo desatendido\n\n**Estado:** ⚠ **Sin firmar** <la firma quien arranca>.\n\n## DEC-006 — x\n\n**Estado:** **Confirmado al instanciar (2026-11-13): modo solo, tablero local, autor yo.** '
+                '**Confirmado para el modo solo (otra DEC).**\n')
     rc, out = correr(tb, 'estado', '4', 'Resolved')
     caso('Resolved de una Tarea con DEC-005 sin firmar (y la firma en otra DEC): FRENA (1)', rc == 1, out[:300])
     with open(dec, 'w', encoding='utf-8') as h:
-        h.write('## DEC-005 — Modo desatendido\n\n**Estado:** **Confirmado para el modo solo (2026-11-13, firmado por yo).**\n')
+        h.write('## DEC-005 — Modo desatendido\n\n**Estado:** **Confirmado para el modo solo (2026-11-13, firmado por yo).**\n' + DEC006_SOLO)
     rc, out = correr(tb, 'estado', '4', 'Resolved', '--json')
     caso('Resolved de una Tarea con DEC-005 firmada: ok sin --confirmado', rc == 0 and json.loads(out)['ahora'] == 'Resolved', out[:300])
-    with open(dec, 'a', encoding='utf-8') as h:
-        h.write('\n## DEC-006 — Modo\n\n**Confirmado al instanciar (2026-11-13): modo equipo, tablero local, autor yo.**\n')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write('## DEC-005 — Modo desatendido\n\n**Estado:** **Confirmado para el modo solo (2026-11-13, firmado por yo).**\n'
+                '\n## DEC-006 — Modo\n\n**Confirmado al instanciar (2026-11-13): modo equipo, tablero local, autor yo.**\n')
     correr(tb, 'estado', '4', 'Active')
     rc, out = correr(tb, 'estado', '4', 'Resolved')
     caso('Resolved de una Tarea en un proyecto de equipo (DEC-006): FRENA aunque DEC-005 diga firmada', rc == 1, out[:300])
@@ -274,6 +284,14 @@ def main():
     caso('6 subidas simultaneas con el mismo nombre: 6 archivos distintos, ninguno pisado',
          len(rutas) == 6 and len(set(rutas)) == 6 and len(contenidos) == 6, res)
     caso('adjuntar no deja temporales', all('.tmp-' not in f for f in os.listdir(os.path.join(tb2, 'adjuntos', str(nid)))))
+    # M-097: que la prueba traiga su DEC-006 no afloja M-077: con el DEC-006 de al lado sin asignar, no se escribe.
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write('## DEC-006 — Modo de trabajo y tablero\n\n**Estado:** ⚠ **Sin confirmar** — tablero sin asignar '
+                '(se asigna con `bin/asignar-tablero.py`).\n')
+    antes = sorted(os.listdir(tb))
+    rc, out = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'no se escribe', '--json')
+    caso('M-077 intacto: con DEC-006 sin asignar al lado, crear FRENA y no escribe',
+         rc == 1 and 'sin asignar' in out and sorted(os.listdir(tb)) == antes, out[:300])
     shutil.rmtree(tmp, ignore_errors=True)
     fallas = [n for n, ok, _ in ESPERADOS if not ok]
     print()
