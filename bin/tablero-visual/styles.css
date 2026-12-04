@@ -9,6 +9,16 @@
   --input: #ffffff; --input-borde: #8590a2; --borde: #dcdfe4; --aviso: #fff7d6; --aviso-borde: #e2b203;
   --e-new: #091e420f; --e-new-texto: #44546f; --e-active: #e9f2ff; --e-active-texto: #0055cc;
   --e-done: #dcfff1; --e-done-texto: #216e4e; --velo: #091e427a; --rojo-suave: #fff4f3;
+  /* M-103: la paleta de proyectos, un valor por tema (franja / fondo del chip / texto del chip) */
+  --p-azul: #1d7afc; --p-azul-fondo: #e9f2ff; --p-azul-texto: #0055cc;
+  --p-verde: #22a06b; --p-verde-fondo: #dcfff1; --p-verde-texto: #216e4e;
+  --p-naranja: #e56910; --p-naranja-fondo: #fff3eb; --p-naranja-texto: #a54800;
+  --p-violeta: #8270db; --p-violeta-fondo: #f3f0ff; --p-violeta-texto: #5e4db2;
+  --p-rojo: #e34935; --p-rojo-fondo: #ffeceb; --p-rojo-texto: #ae2e24;
+  --p-turquesa: #1d9aaa; --p-turquesa-fondo: #e7f9ff; --p-turquesa-texto: #206a83;
+  --p-rosa: #da62ac; --p-rosa-fondo: #ffecf8; --p-rosa-texto: #943d73;
+  --p-amarillo: #cf9f02; --p-amarillo-fondo: #fff7d6; --p-amarillo-texto: #7f5f01;
+  --p-gris: #8590a2; --p-gris-fondo: #f1f2f4; --p-gris-texto: #44546f;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -21,6 +31,15 @@
     --input: #22272b; --input-borde: #738496; --borde: #38414a; --aviso: #332e1b; --aviso-borde: #cf9f02;
     --e-new: #a1bdd914; --e-new-texto: #9fadbc; --e-active: #09326c; --e-active-texto: #85b8ff;
     --e-done: #164b35; --e-done-texto: #7ee2b8; --velo: #03040499; --rojo-suave: #2a1c1b;
+    --p-azul: #579dff; --p-azul-fondo: #09326c; --p-azul-texto: #85b8ff;
+    --p-verde: #2abb7f; --p-verde-fondo: #164b35; --p-verde-texto: #7ee2b8;
+    --p-naranja: #fea362; --p-naranja-fondo: #5f3811; --p-naranja-texto: #fec195;
+    --p-violeta: #9f8fef; --p-violeta-fondo: #352c63; --p-violeta-texto: #b8acf6;
+    --p-rojo: #f87168; --p-rojo-fondo: #5d1f1a; --p-rojo-texto: #fd9891;
+    --p-turquesa: #60c6d2; --p-turquesa-fondo: #164555; --p-turquesa-texto: #9dd9ee;
+    --p-rosa: #e774bb; --p-rosa-fondo: #50253f; --p-rosa-texto: #f797d2;
+    --p-amarillo: #e2b203; --p-amarillo-fondo: #533f04; --p-amarillo-texto: #f5cd47;
+    --p-gris: #8c9bab; --p-gris-fondo: #2c333a; --p-gris-texto: #b6c2cf;
     color-scheme: dark;
   }
 }
@@ -33,6 +52,15 @@
   --input: #22272b; --input-borde: #738496; --borde: #38414a; --aviso: #332e1b; --aviso-borde: #cf9f02;
   --e-new: #a1bdd914; --e-new-texto: #9fadbc; --e-active: #09326c; --e-active-texto: #85b8ff;
   --e-done: #164b35; --e-done-texto: #7ee2b8; --velo: #03040499; --rojo-suave: #2a1c1b;
+  --p-azul: #579dff; --p-azul-fondo: #09326c; --p-azul-texto: #85b8ff;
+  --p-verde: #2abb7f; --p-verde-fondo: #164b35; --p-verde-texto: #7ee2b8;
+  --p-naranja: #fea362; --p-naranja-fondo: #5f3811; --p-naranja-texto: #fec195;
+  --p-violeta: #9f8fef; --p-violeta-fondo: #352c63; --p-violeta-texto: #b8acf6;
+  --p-rojo: #f87168; --p-rojo-fondo: #5d1f1a; --p-rojo-texto: #fd9891;
+  --p-turquesa: #60c6d2; --p-turquesa-fondo: #164555; --p-turquesa-texto: #9dd9ee;
+  --p-rosa: #e774bb; --p-rosa-fondo: #50253f; --p-rosa-texto: #f797d2;
+  --p-amarillo: #e2b203; --p-amarillo-fondo: #533f04; --p-amarillo-texto: #f5cd47;
+  --p-gris: #8c9bab; --p-gris-fondo: #2c333a; --p-gris-texto: #b6c2cf;
   color-scheme: dark;
 }
 
@@ -285,6 +313,36 @@ dialog.config { width: min(760px, 96vw); }
 .enlace-tarjeta:hover { background: var(--tarjeta-hover); }
 .enlace-tarjeta .texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fechas-tarjeta { color: var(--suave); font-size: 12px; }
+
+/* M-103: proyectos. El color llega como clase de la paleta (nunca un valor del archivo); franja izquierda y chip */
+.proyecto-c-azul { --proy: var(--p-azul); --proy-fondo: var(--p-azul-fondo); --proy-texto: var(--p-azul-texto); }
+.proyecto-c-verde { --proy: var(--p-verde); --proy-fondo: var(--p-verde-fondo); --proy-texto: var(--p-verde-texto); }
+.proyecto-c-naranja { --proy: var(--p-naranja); --proy-fondo: var(--p-naranja-fondo); --proy-texto: var(--p-naranja-texto); }
+.proyecto-c-violeta { --proy: var(--p-violeta); --proy-fondo: var(--p-violeta-fondo); --proy-texto: var(--p-violeta-texto); }
+.proyecto-c-rojo { --proy: var(--p-rojo); --proy-fondo: var(--p-rojo-fondo); --proy-texto: var(--p-rojo-texto); }
+.proyecto-c-turquesa { --proy: var(--p-turquesa); --proy-fondo: var(--p-turquesa-fondo); --proy-texto: var(--p-turquesa-texto); }
+.proyecto-c-rosa { --proy: var(--p-rosa); --proy-fondo: var(--p-rosa-fondo); --proy-texto: var(--p-rosa-texto); }
+.proyecto-c-amarillo { --proy: var(--p-amarillo); --proy-fondo: var(--p-amarillo-fondo); --proy-texto: var(--p-amarillo-texto); }
+.proyecto-c-gris { --proy: var(--p-gris); --proy-fondo: var(--p-gris-fondo); --proy-texto: var(--p-gris-texto); }
+.tarjeta.con-proyecto { border-left: 4px solid var(--proy); padding-left: 10px; }
+.chip-proyecto { align-self: flex-start; max-width: 100%; overflow: hidden; padding: 0 6px; border-radius: 3px;
+  background: var(--proy-fondo, var(--lozenge)); color: var(--proy-texto, var(--lozenge-texto)); font-size: 11px; font-weight: 700;
+  text-overflow: ellipsis; white-space: nowrap; }
+.muestra-color { display: inline-block; width: 14px; height: 14px; border-radius: 3px; background: var(--proy); flex: none; }
+.fila-proyecto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--borde); border-left: 4px solid var(--proy); border-radius: 4px; }
+.fila-proyecto input { flex: 1 1 140px; min-width: 0; }
+.fila-proyecto .nota { margin: 0; flex: 1 1 100%; order: 9; }
+.config-proyectos { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+
+/* M-103 A: quien lo hace (persona o agente) y B: vinculadas en otros tableros */
+.ejecuta { display: inline-flex; align-items: center; gap: 3px; max-width: 140px; overflow: hidden; padding: 0 5px; border-radius: 3px;
+  font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ejecuta .ico { width: 13px; height: 13px; }
+.ejecuta-persona { background: var(--lozenge); color: var(--lozenge-texto); }
+.ejecuta-agente { background: var(--e-active); color: var(--e-active-texto); }
+.ejecuta-desconocido { background: var(--rojo-fondo); color: var(--rojo-texto); }
+.externa { cursor: default; }
+.sin-datos { color: var(--rojo-texto); font-style: italic; }
 
 /* La tarjeta en una pestana nueva: el panel a pagina completa */
 body.pagina .barra, body.pagina .herramientas, body.pagina main { display: none; }

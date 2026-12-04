@@ -54,6 +54,12 @@ llama a su `/api`; escribe en el tablero por las skills de `tickets`, con sus GA
 Tablero local con columnas propias (`backlog/tablero.json`, M-100): el estado se lee con su **grupo** (`listar --json`
 da `grupo` y `equivalente`); «abierta» es inicial o en curso, «cerrada» es terminal, sin importar el nombre
 («Bloqueado», «Cancelado»…). Al comparar con Azure se usa el `equivalente`, nunca el nombre propio.
+Proyectos y quién lo hace (M-103): `listar --proyecto <nombre>` filtra por proyecto (`listar --json` da `proyecto` y
+`color`); `listar --ejecuta <id>`, `--solo-agentes` o `--solo-personas` filtran por quién lo hace (`ejecuta`,
+`ejecuta_tipo`); `ejecuta` es una **etiqueta** para filtrar, no un permiso. **Convención (no la impone el
+script):** un agente que busca trabajo filtra por `--ejecuta agente-<su función>` (p. ej. `agente-desarrollo`,
+`agente-qa`) y no toca una tarjeta de `persona` ni una sin `ejecuta` (eso lo decide una persona). Tableros vinculados: `ver <id> --json` trae en `externos` las tarjetas de otros tableros, leídas en vivo y
+sólo leyendo (`sin_datos` si no se pueden leer); lo del otro tablero se escribe sólo por su propio `tablero-local.py`.
 
 ## Flujo
 

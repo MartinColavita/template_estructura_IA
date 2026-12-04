@@ -41,6 +41,10 @@ link del MR).
 - **No asumir dependencias ni repo destino.** Si el texto de la tarjeta no
   deja claro de qué depende, o el Area Path no permite inferir el repo, se
   pregunta — nunca se completa el hueco por cuenta propia.
+- **Sólo lo de su función (M-103, convención):** en el tablero local, el agente lista con
+  `listar --ejecuta agente-desarrollo` y toma, mueve a en curso o se asigna sólo lo de esa lista; no toca
+  una tarjeta de `persona` ni cambia un `ejecuta` ajeno. Es una convención de esta misión, no una barrera del
+  script (`ejecuta` es una etiqueta y el script no frena por ella); la cuida la auditoría. Detalle: [[tomar-tarea]].
 - **Dos confirmaciones, ni una más:** el plan (paso 4), que cubre tomar las
   tarjetas que lista (paso 5), y el "Aprobar" de cada Tarea (6.3), que cubre todo lo que se
   escribe después: reorganizar, pushear y el comentario de cierre. Una tarjeta que ya tiene otra

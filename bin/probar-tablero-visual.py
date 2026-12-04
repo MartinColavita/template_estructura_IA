@@ -391,6 +391,273 @@ def probar_config(mod, tmp, falso):
          'id="motivo-dialogo"' in open(os.path.join(PAGINA, 'index.html'), encoding='utf-8').read())
 
 
+def probar_proyectos(mod, tmp):
+    """M-103: proyectos con color en la pantalla y en la foto (premortem 2026-12-04-premortem-tablero-proyectos)."""
+    print('== M-103 proyectos en el tablero visual')
+    tb = modulo_tmp(tmp, 'mproy', DEC_LOCAL)
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Una')
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Dos')
+    s = Srv(mod, tablero=tb)
+    try:
+        st, d = s.pedir('POST', '/api/config', {'accion': 'proyecto-agregar', 'nombre': 'App Web', 'color': 'azul'})
+        st2, d2 = s.pedir('POST', '/api/config', {'accion': 'proyecto-agregar', 'nombre': 'Portal <script>alert(1)</script>', 'color': 'verde'})
+        caso('proyecto-agregar desde la pantalla; un nombre con <script> no es un nombre valido (400/409)',
+             st == 200 and st2 in (400, 409), (d, d2))
+        st, d = s.pedir('POST', '/api/config', {'accion': 'proyecto-agregar', 'nombre': 'Otro', 'color': 'red;}body{display:none'})
+        caso('causa 2 pantalla: un color CSS se rechaza', st in (400, 409), d)
+        st, d = s.pedir('GET', '/api/config')
+        caso('GET /api/config trae los proyectos, la paleta y escribe_proyectos',
+             [(x.get('nombre'), x.get('color')) for x in d.get('proyectos', [])] == [('App Web', 'azul')] and
+             'azul' in d.get('paleta', []) and d.get('escribe_proyectos') is True, d)
+        st, d = s.pedir('POST', '/api/editar', {'id': 1, 'campo': 'proyecto', 'valor': 'App Web'})
+        st2, d2 = s.pedir('POST', '/api/editar', {'id': 2, 'campo': 'proyecto', 'valor': 'Inexistente'})
+        caso('editar proyecto desde la pantalla; uno inexistente 409', st == 200 and st2 == 409, (d, d2))
+        st, t = s.pedir('GET', '/api/tablero')
+        c1 = [x for x in t.get('tarjetas', []) if x['id'] == 1]
+        caso('el tablero manda proyecto y color de cada tarjeta, y la lista de proyectos para el filtro',
+             c1 and c1[0].get('proyecto') == 'App Web' and c1[0].get('color') == 'azul' and
+             [x.get('nombre') for x in t.get('proyectos', [])] == ['App Web'], t)
+        st, d = s.pedir('GET', '/api/tarjeta?id=1')
+        caso('la tarjeta abierta trae su proyecto y las opciones', d.get('campos', {}).get('proyecto') == 'App Web' and
+             'App Web' in [x.get('nombre') for x in d.get('proyectos', [])], d)
+        st, d = s.pedir('POST', '/api/editar', {'id': 1, 'campo': 'proyecto', 'valor': ''})
+        caso('vaciar el proyecto desde la pantalla pide confirmacion (409 con ANTES)',
+             st == 409 and d.get('requiere_confirmacion') and d.get('antes') == 'App Web', d)
+        st, d = s.pedir('POST', '/api/config', {'accion': 'proyecto-renombrar', 'nombre': 'App Web', 'nuevo': 'App Movil'})
+        st2, d2 = s.pedir('POST', '/api/config', {'accion': 'proyecto-renombrar', 'nombre': 'App Web', 'nuevo': 'App Movil', 'confirmado': True})
+        caso('renombrar con tarjetas: 409 con ANTES/DESPUES y, confirmado, las mueve',
+             st == 409 and d.get('requiere_confirmacion') and st2 == 200 and
+             json.loads(local(tb, 'ver', '1', '--json')[1])['campos'].get('proyecto') == 'App Movil', (d, d2))
+        st, d = s.pedir('POST', '/api/config', {'accion': 'proyecto-color', 'nombre': 'App Movil', 'color': 'naranja'})
+        caso('proyecto-color desde la pantalla', st == 200, d)
+        s.pedir('POST', '/api/config', {'accion': 'proyecto-agregar', 'nombre': 'Destino', 'color': 'rojo'})
+        st, d = s.pedir('POST', '/api/config', {'accion': 'proyecto-sacar', 'nombre': 'App Movil'})
+        st2, d2 = s.pedir('POST', '/api/config', {'accion': 'proyecto-sacar', 'nombre': 'App Movil', 'mover_a': 'Destino', 'confirmado': True})
+        caso('sacar con tarjetas sin destino 409; con mover_a y confirmado, las mueve',
+             st == 409 and st2 == 200 and json.loads(local(tb, 'ver', '1', '--json')[1])['campos'].get('proyecto') == 'Destino', (d, d2))
+        # la foto: chip con clase de la paleta, nombre escapado; un color hostil puesto a mano no llega
+        with open(os.path.join(tb, 'tablero.json'), encoding='utf-8') as h:
+            conf = json.load(h)
+        conf['proyectos'] = [{'nombre': 'Destino', 'color': 'rojo'}]
+        with open(os.path.join(tb, 'tablero.json'), 'w', encoding='utf-8') as h:
+            json.dump(conf, h)
+        p1 = [os.path.join(tb, f) for f in os.listdir(tb) if f.startswith('0002-')][0]
+        with open(p1, encoding='utf-8') as h:
+            t2 = h.read()
+        with open(p1, 'w', encoding='utf-8') as h:   # a mano: un proyecto que no existe, con HTML
+            h.write(t2.replace('etiqueta:', 'proyecto: <script>alert(1)</script>\netiqueta:', 1))
+        st, foto = s.pedir('GET', '/api/exportar')
+        foto = str(foto)
+        caso('la foto muestra el chip con la clase de la paleta', 'proyecto-c-rojo' in foto and '>Destino<' in foto, foto[:300])
+        caso('la foto escapa un nombre de proyecto con <script>',
+             '&lt;script&gt;alert(1)&lt;/script&gt;' in foto and '<script>alert(1)' not in foto, foto[:300])
+        st, t = s.pedir('GET', '/api/tablero')
+        c2 = [x for x in t.get('tarjetas', []) if x['id'] == 2]
+        caso('un proyecto que la configuracion no tiene: color vacio (sin valor del archivo)', c2 and c2[0].get('color') == '', c2)
+        caso('ningun color del archivo llega como estilo a la foto', 'style="background:rojo' not in foto and
+             not re.search(r'style="[^"]*(rojo|azul|verde)', foto))
+    finally:
+        s.bajar()
+    # compartir: los endpoints nuevos 403
+    s = Srv(mod, tablero=tb, compartir=True, compartir_ip='127.0.0.1')
+    try:
+        cab = {'X-Tablero-Clave': s.app.clave}
+        rs = [s.pedir('POST', '/api/config', c, cabeceras=cab)[0] for c in (
+            {'accion': 'proyecto-agregar', 'nombre': 'X', 'color': 'azul'},
+            {'accion': 'proyecto-renombrar', 'nombre': 'Destino', 'nuevo': 'Y', 'confirmado': True},
+            {'accion': 'proyecto-color', 'nombre': 'Destino', 'color': 'azul'},
+            {'accion': 'proyecto-sacar', 'nombre': 'Destino', 'sin_proyecto': True, 'confirmado': True})]
+        rs.append(s.pedir('POST', '/api/editar', {'id': 1, 'campo': 'proyecto', 'valor': '', 'confirmado': True}, cabeceras=cab)[0])
+        st, d = s.pedir('GET', '/api/config', cabeceras=cab)
+        caso('compartir: proyecto-* y editar proyecto 403; la configuracion se ve sin escribir proyectos',
+             rs == [403] * 5 and d.get('escribe_proyectos') is False and
+             json.loads(local(tb, 'ver', '1', '--json')[1])['campos'].get('proyecto') == 'Destino', (rs, d))
+    finally:
+        s.bajar()
+    # vinculado (azure): los proyectos son del tablero local, 403
+    tba = modulo_tmp(tmp, 'mproya', DEC_AZURE)
+    s = Srv(mod, tablero=tba, ficha=ficha(tmp, 'org', 'proy', 'team'))
+    try:
+        os.environ['AZDO_PAT'] = TOKEN
+        st, d = s.pedir('POST', '/api/config', {'accion': 'proyecto-agregar', 'nombre': 'X', 'color': 'azul'})
+        caso('vinculado: proyecto-agregar 403', st == 403, d)
+    finally:
+        os.environ.pop('AZDO_PAT', None)
+        s.bajar()
+    # la pantalla: color por clase mapeada desde la paleta, nunca un valor del archivo, nada de innerHTML
+    js = open(os.path.join(PAGINA, 'app.js'), encoding='utf-8').read()
+    css = open(os.path.join(PAGINA, 'styles.css'), encoding='utf-8').read()
+    caso('app.js: sin innerHTML y el color del proyecto por clase de la paleta',
+         'innerHTML' not in js and 'proyecto-c-' in js and 'PALETA' in js and 'filtro-proyecto' in js, '')
+    faltan = [c for c in getattr(mod.TL, 'PALETA', ('azul',)) if '.proyecto-c-%s' % c not in css]
+    caso('styles.css: una clase por color de la paleta, con valor en los dos temas',
+         not faltan and css.count('--p-azul:') >= 3, faltan)
+
+
+def foto_arbol(carpeta):
+    out = []
+    for raiz, _, archivos in os.walk(carpeta):
+        for f in archivos:
+            p = os.path.join(raiz, f)
+            with open(p, 'rb') as h:
+                out.append((os.path.relpath(p, carpeta), os.path.getmtime(p), h.read()))
+    return sorted(out)
+
+
+def probar_ejecuta_y_vinculos(mod, tmp):
+    """M-103 A (quien lo hace) y B (tableros vinculados) en la pantalla."""
+    print('== M-103 A y B en el tablero visual')
+    tb = modulo_tmp(tmp, 'mej', DEC_LOCAL)
+    otro = modulo_tmp(tmp, 'mrep', DEC_LOCAL)
+    local(otro, 'crear', '--tipo', 'Historia', '--titulo', 'Reproducir <b>audio</b>')
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Una', '--ejecuta', 'agente-qa')
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Dos')
+    local(tb, 'config', 'vinculado-agregar', '--nombre', 'tablero-a', '--ruta', os.path.relpath(otro, tb))
+    foto = foto_arbol(otro)
+    s = Srv(mod, tablero=tb)
+    try:
+        st, t = s.pedir('GET', '/api/tablero')
+        c1 = [x for x in t.get('tarjetas', []) if x['id'] == 1]
+        caso('A: el tablero manda ejecuta, su tipo y su rotulo, y la lista de ejecutores',
+             c1 and c1[0].get('ejecuta') == 'agente-qa' and c1[0].get('ejecuta_tipo') == 'agente' and
+             'persona' in [x.get('id') for x in t.get('ejecutores', [])], t)
+        st, d = s.pedir('POST', '/api/editar', {'id': 2, 'campo': 'ejecuta', 'valor': 'persona'})
+        st2, d2 = s.pedir('POST', '/api/editar', {'id': 2, 'campo': 'ejecuta', 'valor': 'agente-inventado'})
+        caso('A: editar ejecuta desde la pantalla; uno inexistente 409', st == 200 and st2 == 409, (d, d2))
+        st, d = s.pedir('POST', '/api/editar', {'id': 2, 'campo': 'ejecuta', 'valor': ''})
+        caso('A: vaciar ejecuta pide confirmacion', st == 409 and d.get('requiere_confirmacion'), d)
+        st, d = s.pedir('POST', '/api/config', {'accion': 'ejecutor-agregar', 'id': 'agente-datos', 'rotulo': 'Datos'})
+        st2, d2 = s.pedir('GET', '/api/config')
+        caso('A: ejecutor-agregar desde la configuracion', st == 200 and 'agente-datos' in [x['id'] for x in d2.get('ejecutores', [])], (d, d2))
+        st, d = s.pedir('GET', '/api/tarjeta?id=1')
+        caso('A: la tarjeta abierta trae ejecuta y las opciones', d.get('campos', {}).get('ejecuta') == 'agente-qa' and
+             'agente-datos' in [x.get('id') for x in d.get('ejecutores', [])], d)
+        st, d = s.pedir('POST', '/api/vincular-externo', {'id': 1, 'ref': 'tablero-a#1'})
+        st2, d2 = s.pedir('GET', '/api/tarjeta?id=1')
+        ext = d2.get('externos', [])
+        caso('B: vincular-externo y la tarjeta trae la vinculada en vivo', st == 200 and ext and
+             ext[0].get('titulo') == 'Reproducir <b>audio</b>' and ext[0].get('grupo') == 'inicial', (d, d2))
+        st, t = s.pedir('GET', '/api/tablero')
+        caso('B: la tarjeta del tablero trae el contador de vinculadas', [x.get('externos') for x in t['tarjetas'] if x['id'] == 1] == [1], t)
+        st, d = s.pedir('POST', '/api/vincular-externo', {'id': 1, 'ref': 'tablero-a#77'})
+        caso('B: vincular a una tarjeta inexistente: SIN DATOS (404), no 500', st == 404, d)
+        st, d = s.pedir('POST', '/api/desvincular-externo', {'id': 1, 'ref': 'tablero-a#1'})
+        caso('B: desvincular sin confirmado pide confirmacion', st == 409 and d.get('requiere_confirmacion'), d)
+        os.rename(otro, otro + '-x')
+        st, d = s.pedir('GET', '/api/tarjeta?id=1')
+        caso('B: el otro backlog no esta: la tarjeta abre y la vinculada dice SIN DATOS', st == 200 and
+             d.get('externos') and d['externos'][0].get('sin_datos'), d)
+        os.rename(otro + '-x', otro)
+        st, foto_html = s.pedir('GET', '/api/exportar')
+        caso('A: la foto muestra quien lo hace; B: la foto no lee otros tableros',
+             'agente-qa' in str(foto_html) or 'Agente QA' in str(foto_html), str(foto_html)[:200])
+        caso('B: la foto no incluye la tarjeta del otro tablero', 'Reproducir' not in str(foto_html))
+        caso('B: la pantalla nunca escribio en el otro backlog', foto_arbol(otro) == foto)
+    finally:
+        s.bajar()
+    s = Srv(mod, tablero=tb, compartir=True, compartir_ip='127.0.0.1')
+    try:
+        cab = {'X-Tablero-Clave': s.app.clave}
+        rs = [s.pedir('POST', r, c, cabeceras=cab)[0] for r, c in (
+            ('/api/vincular-externo', {'id': 2, 'ref': 'tablero-a#1'}),
+            ('/api/desvincular-externo', {'id': 1, 'ref': 'tablero-a#1', 'confirmado': True}),
+            ('/api/editar', {'id': 1, 'campo': 'ejecuta', 'valor': 'persona'}),
+            ('/api/config', {'accion': 'ejecutor-agregar', 'id': 'agente-w', 'rotulo': 'W'}),
+            ('/api/config', {'accion': 'ejecutor-sacar', 'id': 'agente-datos', 'confirmado': True}))]
+        st, d = s.pedir('GET', '/api/tarjeta?id=1', cabeceras=cab)
+        caso('compartir: vincular/desvincular/editar ejecuta/ejecutores 403; no lee otros tableros',
+             rs == [403] * 5 and d.get('externos') == [], (rs, d))
+    finally:
+        s.bajar()
+    js = open(os.path.join(PAGINA, 'app.js'), encoding='utf-8').read()
+    caso('app.js: filtro Quien, icono robot y seccion de vinculadas', 'filtro-quien' in js and 'robot' in js and 'p-externos' in js)
+
+
+def probar_auditoria_m103(mod, tmp):
+    """Auditoria de M-103 en la pantalla: M1 (editar sin leer vinculados), M2 (compartir sin rutas), B5, B6, B8."""
+    print('== M-103 auditoria en el tablero visual')
+    tb = modulo_tmp(tmp, 'maud', DEC_LOCAL)
+    otro = modulo_tmp(tmp, 'maudo', DEC_LOCAL)
+    local(otro, 'crear', '--tipo', 'Historia', '--titulo', 'Otra')
+    local(tb, 'config', 'proyecto-agregar', '--nombre', 'App Web', '--color', 'azul')
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Una')
+    local(tb, 'config', 'vinculado-agregar', '--nombre', 'tablero-a', '--ruta', otro)
+    local(tb, 'vincular-externo', '1', 'tablero-a#1')
+    p1 = [os.path.join(tb, f) for f in os.listdir(tb) if f.startswith('0001-')][0]
+    with open(p1, encoding='utf-8') as h:
+        t1 = h.read()
+    with open(p1, 'w', encoding='utf-8') as h:   # a mano: proyecto en minusculas, ejecuta en mayusculas
+        h.write(t1.replace('etiqueta:', 'proyecto: app web\nejecuta: Agente-QA\netiqueta:', 1))
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Rara')
+    p2 = [os.path.join(tb, f) for f in os.listdir(tb) if f.startswith('0002-')][0]
+    with open(p2, encoding='utf-8') as h:
+        t2 = h.read()
+    with open(p2, 'w', encoding='utf-8') as h:
+        h.write(t2.replace('etiqueta:', 'ejecuta: robot-x\netiqueta:', 1))
+    s = Srv(mod, tablero=tb)
+    try:
+        st, t = s.pedir('GET', '/api/tablero')
+        c1 = [x for x in t.get('tarjetas', []) if x['id'] == 1]
+        c2 = [x for x in t.get('tarjetas', []) if x['id'] == 2]
+        caso('B5 el servidor manda el nombre canonico de proyecto y de ejecuta',
+             c1 and c1[0].get('proyecto') == 'App Web' and c1[0].get('ejecuta') == 'agente-qa', c1)
+        caso('B6 un ejecuta que no es de la lista: tipo desconocido', c2 and c2[0].get('ejecuta_tipo') == 'desconocido', c2)
+        st, d = s.pedir('GET', '/api/tarjeta?id=1')
+        caso('auditoria 2 B2: el detalle manda ejecuta y proyecto canonicos (Agente-QA a mano se ve como agente)',
+             d.get('campos', {}).get('ejecuta') == 'agente-qa' and d.get('campos', {}).get('proyecto') == 'App Web' and
+             d.get('ejecuta_tipo') == 'agente', d.get('campos'))
+        st, d = s.pedir('GET', '/api/tarjeta?id=2')
+        caso('auditoria 2 B2: un ejecuta fuera de la lista llega marcado desconocido en el detalle',
+             d.get('ejecuta_tipo') == 'desconocido', d)
+        # ejecuta es etiqueta (M-104 abierta): la persona mueve y asigna desde la pantalla una de agente
+        local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'De agente', '--ejecuta', 'agente-desarrollo')
+        st, d = s.pedir('POST', '/api/mover', {'id': 3, 'estado': 'Active'})
+        st2, d2 = s.pedir('POST', '/api/editar', {'id': 3, 'campo': 'asignado', 'valor': 'ana'})
+        caso('etiqueta: mover y asignar desde la pantalla una de agente: 200 y cambia',
+             st == 200 and st2 == 200 and json.loads(local(tb, 'ver', '3', '--json')[1])['campos'].get('estado') == 'Active', (d, d2))
+        st, d = s.pedir('POST', '/api/editar', {'id': 3, 'campo': 'ejecuta', 'valor': 'agente-qa'})
+        caso('auditoria final M1: cambiar el ejecuta desde la pantalla pide confirmacion con ANTES',
+             st == 409 and d.get('requiere_confirmacion') and d.get('antes') == 'agente-desarrollo', d)
+        local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'En curso de otra')
+        nid = max(int(x['id']) for x in json.loads(local(tb, 'listar', '--json')[1]))
+        local(tb, 'tomar', str(nid), '--quien', 'ana')
+        st, d = s.pedir('POST', '/api/editar', {'id': nid, 'campo': 'asignado', 'valor': 'otro'})
+        caso('ronda 4 MEDIO1 pantalla: reasignar una en curso de otra persona pide confirmacion con ANTES',
+             st == 409 and d.get('requiere_confirmacion') and d.get('antes') == 'ana', d)
+        st, d = s.pedir('POST', '/api/editar', {'id': nid, 'campo': 'ejecuta', 'valor': 'agente-qa'})
+        caso('ronda 4 ALTO pantalla: poner ejecuta a una en curso pide confirmacion', st == 409 and d.get('requiere_confirmacion'), d)
+        st, foto = s.pedir('GET', '/api/exportar')
+        caso('B6 la foto lo marca desconocido (no como persona)', 'ejecuta-desconocido' in str(foto), str(foto)[:200])
+        st, d = s.pedir('POST', '/api/desvincular-externo', {'id': 1, 'ref': 'tablero-a#1'})
+        caso('B8 el ANTES de desvincular no arrastra un \\r', st == 409 and '\r' not in d.get('antes', 'x\r') and d.get('antes'), d)
+        # M1: /api/editar no lee los tableros vinculados (una ruta de red no la demora)
+        with open(os.path.join(tb, 'tablero.json'), encoding='utf-8') as h:
+            conf = json.load(h)
+        conf['tableros_vinculados'] = [{'nombre': 'tablero-a', 'ruta': r'\\host-que-no-existe\share\backlog'}]
+        with open(os.path.join(tb, 'tablero.json'), 'w', encoding='utf-8') as h:
+            json.dump(conf, h)
+        llamadas = []
+        orig = mod.TL.tarjeta_externa
+        mod.TL.tarjeta_externa = lambda *a, **k: (llamadas.append(a), orig(*a, **k))[1]
+        try:
+            st, d = s.pedir('POST', '/api/editar', {'id': 1, 'campo': 'titulo', 'valor': 'Una editada'})
+        finally:
+            mod.TL.tarjeta_externa = orig
+        caso('M1 /api/editar no lee los tableros vinculados', st == 200 and not llamadas, (st, d, len(llamadas)))
+    finally:
+        s.bajar()
+    s = Srv(mod, tablero=tb, compartir=True, compartir_ip='127.0.0.1')
+    try:
+        st, d = s.pedir('GET', '/api/config', cabeceras={'X-Tablero-Clave': s.app.clave})
+        caso('M2 compartir: /api/config no manda la ruta de los tableros vinculados',
+             st == 200 and 'host-que-no-existe' not in json.dumps(d) and
+             all('ruta' not in x for x in d.get('tableros_vinculados', [])), d)
+    finally:
+        s.bajar()
+    js = open(os.path.join(PAGINA, 'app.js'), encoding='utf-8').read()
+    caso('B6 app.js tiene la clase ejecuta-desconocido', 'ejecuta-desconocido' in js)
+
+
 def correr_casos(tmp):
     # --- proceso real (interfaz de linea de comandos): nunca abierto -> se apaga solo a su tope, con 0
     tb0 = modulo_tmp(tmp, 'mod0', DEC_LOCAL)
@@ -818,6 +1085,9 @@ def correr_casos(tmp):
         st_l.bajar()
 
     probar_config(mod, tmp, falso)
+    probar_proyectos(mod, tmp)
+    probar_ejecuta_y_vinculos(mod, tmp)
+    probar_auditoria_m103(mod, tmp)
 
     # --- render del markdown (bin/tablero-visual/md.js) con un DOM minimo en node: sin script, sin on*, sin externos
     probar_render(tmp)

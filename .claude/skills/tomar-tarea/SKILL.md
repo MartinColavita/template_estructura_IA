@@ -15,6 +15,15 @@ metadata:
 
 > **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (el local, con `bin/tablero-local.py` y sin MCP); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. Mismos GATEs en todos.
 
+> **Quién lo hace (M-103) — convención, no barrera:** en el tablero local cada tarjeta puede llevar `ejecuta`
+> (`persona` o `agente-<función>`), una **etiqueta** para filtrar quién lo hace. La regla es de las skills: **un
+> agente sólo toma, mueve a en curso o se asigna tarjetas con su propio `ejecuta`** (`listar --ejecuta
+> agente-<función>`, y recién ahí `tomar <id> --quien <yo>`) y **no toca lo de una persona** (`persona` o
+> sin `ejecuta`), ni cambia un `ejecuta` ajeno. El script no sabe quién lo invoca y **no frena por `ejecuta`**: no
+> impide que alguien tome trabajo ajeno (`--como` se acepta por compatibilidad y no tiene efecto). Lo cuida la
+> misión y la auditoría independiente. Cambiar un `ejecuta` ya decidido sigue siendo edición destructiva
+> (`--confirmado`, con ANTES y DESPUÉS). Si el tablero debe imponer esta regla, y cómo, está abierto en M-104.
+
 Resuelve el problema de dos personas agarrando el mismo work item en momentos
 distintos. Usa los campos nativos de Azure **Assigned To** (quién la tiene) y
 **State** (New → Active…) para dejar claro que está tomada y **avisar si ya lo está**.

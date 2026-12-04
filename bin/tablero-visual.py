@@ -21,6 +21,10 @@ BARRERAS (las aplica el servidor; la pantalla solo ayuda):
     solo con "confirmado": true; eliminado (borrar) no existe; una que pide motivo (Bloqueado), con "motivo";
     /api/config cambia nombre, logo y columnas por tablero-local.py config (columnas: solo local; compartir: 403);
   - pisar una descripcion ya escrita o vaciar un campo con valor exige "confirmado": true (edicion destructiva);
+  - M-103: proyectos (color por NOMBRE de la paleta -> clase CSS, nunca un valor del archivo), quien lo hace (ejecuta)
+    y vinculadas en otros tableros (leidas en vivo y solo leyendo; /api/vincular-externo y /api/desvincular-externo
+    escriben solo en la tarjeta de este tablero, por tablero-local.py). Todo eso, solo en el local; compartir: 403 y
+    no se lee ningun otro tablero; la foto tampoco los lee;
   - tarjeta congelada (en un sprint y fuera del grupo inicial), solo en modo equipo (Azure o el tablero local): solo
     admite comentario; mover, editar, la descripcion y vincularla dan 409 (en el local lo frena tablero-local.py, que
     ademas no deja renombrar, recalificar ni sacar una columna con congeladas); en modo solo es solo una marca;
@@ -90,6 +94,9 @@ TOPE_CUERPO_CONFIG = 1024 * 1024 * 4 // 3 + 64 * 1024   # el logo (1 MB) en base
 TIPOS_LOGO = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp'}
 SIN_COLUMNA = 'Sin columna'   # M2c: tarjetas en una columna propia que la configuracion (rota o ausente) no tiene
 ACCIONES_COLUMNAS = ('iniciar', 'columna-agregar', 'columna-renombrar', 'columna-mover', 'columna-grupo', 'columna-sacar')
+ACCIONES_PROYECTOS = ('proyecto-agregar', 'proyecto-renombrar', 'proyecto-color', 'proyecto-sacar')   # M-103: solo local
+ACCIONES_EJECUTORES = ('ejecutor-agregar', 'ejecutor-rotulo', 'ejecutor-sacar')   # M-103 A: solo local
+CAMPOS_EDITABLES = ('titulo', 'etiqueta', 'iteracion', 'asignado', 'puntos', 'proyecto', 'ejecuta')
 UUID = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.I)
 API = 'api-version=7.1'
 AVISO_SIN_ASIGNAR = ('Tablero sin asignar (DEC-006): solo lectura. Se asigna con  python -I bin/asignar-tablero.py '
@@ -450,7 +457,11 @@ class App:
         if modo == 'azure':
             v = dict(v, columnas=[{'nombre': c, 'grupo': GRUPOS_AZURE[c], 'equivalente': c} for c in COLUMNAS],
                      columnas_con_huerfanas=[], aviso='Tablero vinculado: las columnas son las de la plataforma (solo lectura).')
+        if self.compartir:   # auditoria M-103 M2: la ruta (con el usuario de la maquina) no sale a la red
+            v = dict(v, tableros_vinculados=[{'nombre': x['nombre'], 'tarjetas': x.get('tarjetas', 0)}
+                                             for x in v.get('tableros_vinculados', [])])
         return dict(v, logo=bool(self._logo()), modo=modo, escribe_columnas=escribe and modo == 'local',
+                    escribe_proyectos=escribe and modo == 'local', escribe_ejecutores=escribe and modo == 'local',
                     escribe_identidad=escribe, compartido=self.compartir)
 
     def _token(self):
@@ -491,6 +502,13 @@ class App:
                         'padre': int(d['padre']) if str(d.get('padre', '')).isdigit() else None,
                         'asignado': d.get('asignado', '') or '', 'etiqueta': d.get('etiqueta', '') or '',
                         'puntos': d.get('puntos', '') or '', 'iteracion': iteracion,
+                        # M-103: el color es un nombre de la paleta (o ''), nunca un valor del archivo
+                        # B5: nombres canonicos (el filtro de la pantalla compara exacto)
+                        'proyecto': TL.proyecto_canonico(conf, d.get('proyecto', '')), 'color': TL.color_de(conf, d.get('proyecto', '')),
+                        # M-103 A: quien lo hace (B6: 'desconocido' si no es de la lista); B: cuantas vinculadas
+                        'ejecuta': TL.quien_de(conf, d.get('ejecuta', ''))[0], 'ejecuta_tipo': TL.quien_de(conf, d.get('ejecuta', ''))[1],
+                        'ejecuta_rotulo': TL.quien_de(conf, d.get('ejecuta', ''))[2],
+                        'externos': len(d.get('vinculos_externos') or []),
                         'en_sprint': TL.congelada(conf, d), 'congelada': congela and TL.congelada(conf, d),
                         'grupo': grupo(estado),   # A1b: la columna resuelta; M2c: una desconocida, a "Sin columna"
                         'columna': SIN_COLUMNA if grupo(estado) == 'desconocido' else TL.columna_de_tarjeta(conf, d),
@@ -505,7 +523,7 @@ class App:
                 for f in (sorted(os.listdir(carpeta)) if os.path.isdir(carpeta) else [])
                 if RUTA_ADJUNTO.match('/adjuntos/%d/%s' % (i, f)) and f.rsplit('.', 1)[-1] in TIPOS_ADJUNTO]
 
-    def get_tarjeta(self, i):
+    def get_tarjeta(self, i, con_externos=True):
         """La tarjeta completa del tablero local: campos, descripcion, comentarios, hijos y relaciones."""
         modo, _ = self.modo()
         if modo not in ('local', 'sin_asignar'):
@@ -519,12 +537,26 @@ class App:
         breve = lambda k: {'id': k, 'titulo': todos[k][1].get('titulo', ''), 'tipo': todos[k][1].get('tipo', ''),
                            'estado': todos[k][1].get('estado', '')}
         rels = [int(x) for x in (d.get('relaciones') or []) if str(x).isdigit() and int(x) in todos]
-        campos = {k: d.get(k, '') for k in ('id', 'tipo', 'estado', 'titulo', 'padre', 'etiqueta', 'asignado',
+        campos = {k: d.get(k, '') for k in ('id', 'tipo', 'estado', 'titulo', 'padre', 'etiqueta', 'proyecto', 'ejecuta', 'asignado',
                                             'iteracion', 'puntos', 'creado', 'actualizado')}
+        conf, _ = TL.cargar_config(self.tablero)
+        # 2da auditoria B2: el detalle muestra los valores canonicos (como el tablero); uno fuera de la lista, marcado
+        quien = TL.quien_de(conf, d.get('ejecuta', ''))
+        campos['ejecuta'] = quien[0]
+        campos['proyecto'] = TL.proyecto_canonico(conf, d.get('proyecto', ''))
+        proyecto_desconocido = bool(d.get('proyecto')) and not TL.proyecto(conf, d.get('proyecto', ''))
         adjuntos = [] if self.compartir else self._adjuntos(i)   # modo compartir: los adjuntos no salen (PHI)
         return {'campos': campos, 'descripcion': desc.strip(), 'vacia': TL.descripcion_vacia(desc, d), 'adjuntos': adjuntos,
                 'comentarios': comentarios, 'hijos': [breve(k) for k in sorted(todos) if str(todos[k][1].get('padre', '')) == str(i)],
                 'relaciones': [breve(k) for k in rels], 'puntos_validos': list(TL.PUNTOS),
+                'proyectos': [{'nombre': x['nombre'], 'color': x['color']} for x in conf.get('proyectos', [])],
+                'color': TL.color_de(conf, d.get('proyecto', '')),
+                'ejecuta_tipo': quien[1], 'proyecto_desconocido': proyecto_desconocido,
+                'ejecutores': [dict(x, tipo=TL.tipo_ejecutor(x['id'])) for x in conf.get('ejecutores', [])],
+                # M-103 B: en vivo y solo leyendo; en modo compartir no se lee ningun otro tablero
+                'externos': [] if (self.compartir or not con_externos) else (lambda cache: [
+                    TL.tarjeta_externa(conf, self.tablero, str(r), cache) for r in d.get('vinculos_externos') or []])({}),
+                'tableros_vinculados': [] if self.compartir else [x['nombre'] for x in conf.get('tableros_vinculados', [])],
                 'escribe': modo == 'local' and not self.compartir, 'compartido': self.compartir}
 
     def _correr_local(self, *args, entrada=None):
@@ -652,6 +684,8 @@ class App:
                 grupos[SIN_COLUMNA] = 'desconocido'
         base = {'modo': modo, 'columnas': cols, 'grupos': grupos, 'piden_motivo': motivo, 'vacio': VACIO,
                 'escribe': modo in ('local', 'azure'), 'nombre': conf.get('nombre', ''), 'logo': bool(self._logo()),
+                'proyectos': [{'nombre': x['nombre'], 'color': x['color']} for x in conf.get('proyectos', [])] if modo != 'azure' else [],
+                'ejecutores': [dict(x, tipo=TL.tipo_ejecutor(x['id'])) for x in conf.get('ejecutores', [])] if modo != 'azure' else [],
                 'sin_config': not os.path.isfile(os.path.join(self.tablero, TL.CONFIG)),
                 # el aviso de un archivo roto o de tarjetas huerfanas va en el tablero; el de "sin archivo", en la
                 # configuracion (no es un problema: son los cinco de siempre)
@@ -720,6 +754,8 @@ class App:
             padre = d.get('padre')
             if padre not in (None, '', 0):
                 args += ['--padre', _entero(padre)]
+            if d.get('proyecto'):   # M-103: lo valida tablero-local.py (un proyecto que no existe: 409)
+                args.append('--proyecto=' + _texto(d, 'proyecto', 60))
             return 201, self._correr_local(*args)
         if ruta == '/api/config':
             return 200, self._post_config(modo, d)
@@ -768,14 +804,15 @@ class App:
                 raise Rechazo(409, 'pasar #%d "%s" a %s pide el motivo (queda como comentario)' % (i, titulo, nuevo),
                               requiere_motivo=True)
             if modo == 'local':
-                return 200, self._correr_local('estado', i, nuevo, *(['--confirmado'] if confirmado else []),
+                return 200, self._correr_local('estado', i, nuevo,
+                                               *(['--confirmado'] if confirmado else []),
                                                *(['--motivo=' + motivo, '--autor', 'tablero-visual'] if motivo else []), '--json')
             self._azure('_apis/wit/workitems/%d' % i, 'PATCH', [{'op': 'add', 'path': '/fields/System.State', 'value': nuevo}],
                         tipo='application/json-patch+json')
             return 200, {'id': i, 'ahora': nuevo}
         if ruta == '/api/adjuntar' and modo != 'local':
             raise Rechazo(403, 'SIN DATOS: adjuntar en el tablero vinculado todavia no esta soportado. No se escribio nada.')
-        if ruta in ('/api/editar', '/api/cuerpo', '/api/vincular') and modo != 'local':
+        if ruta in ('/api/editar', '/api/cuerpo', '/api/vincular', '/api/vincular-externo', '/api/desvincular-externo') and modo != 'local':
             raise Rechazo(403, 'editar desde la pantalla es del tablero local; en el vinculado, por la skill tickets')
         if ruta == '/api/adjuntar':
             nombre = _texto(d, 'nombre', 200)
@@ -791,20 +828,28 @@ class App:
             return 200, self._correr_local('adjuntar', i, '--desde', '-', '--nombre=' + nombre, '--json', entrada=datos)
         if ruta == '/api/editar':
             campo = _texto(d, 'campo', 20)
-            if campo not in ('titulo', 'etiqueta', 'iteracion', 'asignado', 'puntos'):
-                raise Rechazo(400, 'campo invalido (titulo, etiqueta, iteracion, asignado, puntos)')
+            if campo not in CAMPOS_EDITABLES:
+                raise Rechazo(400, 'campo invalido (%s)' % ', '.join(CAMPOS_EDITABLES))
             valor = _texto(d, 'valor', 200)
-            actual = self.get_tarjeta(i)['campos'].get(campo, '')
+            actual = self.get_tarjeta(i, con_externos=False)['campos'].get(campo, '')   # M1: sin leer otros tableros
             if not valor.strip() and str(actual).strip() and d.get('confirmado') is not True:
                 raise Rechazo(409, 'vaciar %s de #%d (hoy "%s") es edicion destructiva: exige la confirmacion' % (campo, i, actual),
                               requiere_confirmacion=True, antes=str(actual), despues='')
-            return 200, self._correr_local('editar', i, '--campo', campo, '--valor=' + valor, '--json',
-                                           *(['--confirmado'] if d.get('confirmado') is True else []))
+            # cambiar quien lo hace pide confirmacion con ANTES y DESPUES (ejecuta es etiqueta: no frena por ella; M-104)
+            try:
+                return 200, self._correr_local('editar', i, '--campo', campo, '--valor=' + valor, '--json',
+                                               *(['--confirmado'] if d.get('confirmado') is True else []))
+            except Rechazo as r:
+                m = re.search(r'ANTES:\s*([^\r\n]*)\r?\nDESPUES:\s*([^\r\n]*)', r.motivo)
+                if r.status == 409 and m:
+                    raise Rechazo(409, r.motivo.split('\n', 1)[0].rstrip('\r'), requiere_confirmacion=True,
+                                  antes=m.group(1), despues=m.group(2))
+                raise
         if ruta == '/api/cuerpo':
             cuerpo = d.get('cuerpo', '')
             if not isinstance(cuerpo, str) or len(cuerpo) > TOPE_CUERPO - 1024:
                 raise Rechazo(400, 'cuerpo invalido')
-            antes = self.get_tarjeta(i)['descripcion']
+            antes = self.get_tarjeta(i, con_externos=False)['descripcion']
             args = ['cuerpo', i, '--desde', '-', '--json'] + (['--confirmado'] if d.get('confirmado') is True else [])
             try:
                 return 200, self._correr_local(*args, entrada=cuerpo)
@@ -819,6 +864,18 @@ class App:
             if relacion not in ('Related', 'Parent'):
                 raise Rechazo(400, 'relacion invalida (Related o Parent)')
             return 200, self._correr_local('vincular', i, otro, '--relacion', relacion, '--json')
+        if ruta in ('/api/vincular-externo', '/api/desvincular-externo'):
+            # M-103 B: escribe SOLO en la tarjeta de este tablero (por tablero-local.py); la del otro solo se lee
+            ref = _texto(d, 'ref', 60)
+            accion = ruta.rsplit('/', 1)[1]
+            args = [accion, i, ref, '--json'] + (['--confirmado'] if d.get('confirmado') is True and accion.startswith('des') else [])
+            try:
+                return 200, self._correr_local(*args)
+            except Rechazo as r:
+                m = re.search(r'ANTES:\s*([^\r\n]*)\r?\nDESPUES:\s*([^\r\n]*)', r.motivo)
+                if r.status == 409 and m:
+                    raise Rechazo(409, r.motivo.split('\n', 1)[0].rstrip('\r'), requiere_confirmacion=True, antes=m.group(1), despues=m.group(2))
+                raise
         raise Rechazo(404, 'no existe')
 
 
@@ -826,14 +883,41 @@ class App:
         """M-100: la configuracion, siempre por tablero-local.py config (con su validacion). Las columnas, solo en el
         tablero local; con el vinculado son las de la plataforma (403). Nombre y logo, en los dos."""
         accion = _texto(d, 'accion', 30)
-        if accion not in ACCIONES_COLUMNAS + ('nombre', 'logo', 'logo-quitar'):
+        if accion not in ACCIONES_COLUMNAS + ACCIONES_PROYECTOS + ACCIONES_EJECUTORES + ('nombre', 'logo', 'logo-quitar'):
             raise Rechazo(400, 'accion invalida')
+        if accion in ACCIONES_EJECUTORES and modo != 'local':
+            raise Rechazo(403, 'los ejecutores son del tablero local. No se escribio nada.')
         if accion in ACCIONES_COLUMNAS and modo != 'local':
             raise Rechazo(403, 'con el tablero vinculado las columnas son las de la plataforma: no se cambian desde aca. '
                                'No se escribio nada.')
+        if accion in ACCIONES_PROYECTOS and modo != 'local':
+            raise Rechazo(403, 'los proyectos son del tablero local: con el vinculado no se cambian desde aca. '
+                               'No se escribio nada.')
         confirmado = ['--confirmado'] if d.get('confirmado') is True else []
         nombre = lambda: '--nombre=' + _texto(d, 'nombre', 60)
-        if accion == 'iniciar':
+        color = lambda: '--color=' + _texto(d, 'color', 20)   # el nombre de la paleta; lo valida tablero-local.py
+        id_ = lambda: '--id=' + _texto(d, 'id', 64)
+        if accion in ('ejecutor-agregar', 'ejecutor-rotulo'):
+            args = ['config', accion, id_(), '--rotulo=' + _texto(d, 'rotulo', 60)]
+        elif accion == 'ejecutor-sacar':
+            args = ['config', accion, id_()] + confirmado
+            if d.get('mover_a'):
+                args.append('--mover-a=' + _texto(d, 'mover_a', 64))
+            if d.get('sin_ejecutor') is True:
+                args.append('--sin-ejecutor')
+        elif accion == 'proyecto-agregar':
+            args = ['config', accion, nombre(), color()]
+        elif accion == 'proyecto-color':
+            args = ['config', accion, nombre(), color()]
+        elif accion == 'proyecto-renombrar':
+            args = ['config', accion, nombre(), '--nuevo=' + _texto(d, 'nuevo', 60)] + confirmado
+        elif accion == 'proyecto-sacar':
+            args = ['config', accion, nombre()] + confirmado
+            if d.get('mover_a'):
+                args.append('--mover-a=' + _texto(d, 'mover_a', 60))
+            if d.get('sin_proyecto') is True:
+                args.append('--sin-proyecto')
+        elif accion == 'iniciar':
             args = ['config', 'iniciar']
         elif accion in ('columna-agregar', 'columna-grupo'):
             grupo = _texto(d, 'grupo', 20)
@@ -877,9 +961,9 @@ class App:
         try:
             return self._correr_local(*(args + ['--json']))
         except Rechazo as r:
-            m = re.search(r'ANTES:\s*(.*)\nDESPUES:\s*(.*)', r.motivo)
+            m = re.search(r'ANTES:\s*([^\r\n]*)\r?\nDESPUES:\s*([^\r\n]*)', r.motivo)
             if r.status == 409 and m:
-                raise Rechazo(409, r.motivo.split('\n', 1)[0], requiere_confirmacion=True, antes=m.group(1), despues=m.group(2))
+                raise Rechazo(409, r.motivo.split('\n', 1)[0].rstrip('\r'), requiere_confirmacion=True, antes=m.group(1), despues=m.group(2))
             raise
 
     # -- la foto (M-099): un HTML de solo lectura, autocontenido, sin adjuntos ni nada que hable con un servidor
@@ -938,6 +1022,11 @@ def armar_foto(tab, detalles, sprint_nombre='', titulo=''):
             chip = '<span class="tipo-foto" style="background:%s" title="%s"></span>' % (color, e(t.get('tipo', '')))
             padre = por_id.get(t.get('padre'))
             partes = ['<p class="titulo">%s</p>' % e(t.get('titulo', ''))]
+            # M-103: el color va como CLASE de la paleta (validada contra TL.PALETA), nunca como valor; el nombre, escapado
+            pc = t.get('color') if t.get('color') in TL.PALETA else 'gris'
+            proy = ('<span class="chip-proyecto proyecto-c-%s">%s</span>' % (pc, e(t['proyecto']))) if t.get('proyecto') else ''
+            if proy:
+                partes.append(proy)
             if t.get('extracto'):
                 partes.append('<p class="extracto">%s</p>' % e(t['extracto']))
             et = [x.strip() for x in re.split(r'[,;]', t.get('etiqueta') or '') if x.strip()]
@@ -952,13 +1041,21 @@ def armar_foto(tab, detalles, sprint_nombre='', titulo=''):
                 pie.append('<span class="contador">%d/%d</span>' % (t.get('hijos_hechos', 0), t['hijos_total']))
             if t.get('comentarios'):
                 pie.append('<span class="contador">%d coment.</span>' % t['comentarios'])
+            if t.get('ejecuta'):   # M-103 A: quien lo hace (persona o agente), escapado
+                tq = t.get('ejecuta_tipo') if t.get('ejecuta_tipo') in ('agente', 'persona') else 'desconocido'   # B6
+                pie.append('<span class="ejecuta ejecuta-%s" title="%s">%s</span>' % (
+                    tq, 'no es de la lista de ejecutores' if tq == 'desconocido' else e(tq),
+                    e(t.get('ejecuta_rotulo') or t['ejecuta']) + (' ?' if tq == 'desconocido' else '')))
             pie.append('<span class="avatar-texto">%s</span>' % e(t.get('asignado') or 'Sin asignar'))
             partes.append('<footer>%s</footer>' % ''.join(pie))
-            items.append('<article class="tarjeta" tabindex="0" data-abre="d-%d">%s</article>' % (i, ''.join(partes)))
+            items.append('<article class="tarjeta%s" tabindex="0" data-abre="d-%d">%s</article>'
+                         % (' con-proyecto proyecto-c-%s' % pc if proy else '', i, ''.join(partes)))
             desc, coms, d = detalles.get(i, ('', [], {}))
             com_html = ''.join('<li><div class="meta"><strong>%s</strong> <span>%s</span></div><div>%s</div></li>'
                                % (e(c['autor']), e(c['fecha']), e(c['texto'])) for c in coms) or '<li class="vacio">Sin comentarios.</li>'
-            filas = [('Estado', t.get('estado', '')), ('Tipo', t.get('tipo', '')), ('Asignado', t.get('asignado') or 'Sin asignar'),
+            filas = [('Estado', t.get('estado', '')), ('Tipo', t.get('tipo', '')), ('Proyecto', t.get('proyecto') or '—'),
+                     ('Lo hace', t.get('ejecuta_rotulo') or t.get('ejecuta') or '—'),
+                     ('Asignado', t.get('asignado') or 'Sin asignar'),
                      ('Etiquetas', t.get('etiqueta') or '—'), ('Sprint', t.get('iteracion') or '—'), ('Puntos', t.get('puntos') or '—'),
                      ('Padre', ('#%s %s' % (t['padre'], padre['titulo'] if padre else '')) if t.get('padre') else '—'),
                      ('Creada', d.get('creado', '') or '—'), ('Actualizada', d.get('actualizado', '') or '—')]

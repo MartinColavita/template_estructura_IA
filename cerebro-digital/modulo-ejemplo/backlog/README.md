@@ -8,7 +8,7 @@ mano salvo para corregir texto.
 ```bash
 python bin/tablero-local.py crear --tipo Historia --titulo "Crear una reserva" --padre 2 --etiqueta reservas
 python bin/tablero-local.py listar --estado New
-python bin/tablero-local.py tomar 3 --quien martin
+python bin/tablero-local.py tomar 3 --quien martin   # "ejecuta" es etiqueta: el script no frena por ella (convencion de las skills; M-104)
 python bin/tablero-local.py comentar 3 --texto "Cierre: rama task/3-crear-reserva, MR !7"
 python bin/tablero-local.py estado 3 Closed --confirmado
 python bin/tablero-local.py buscar "reserva" --abiertos        # deduplicación por objetivo
