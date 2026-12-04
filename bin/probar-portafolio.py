@@ -358,6 +358,64 @@ def main():
             print('  SIN DATOS B juntura: mklink /J no corrio (caso no corrido)')
         escribir(reg, bueno_b)
 
+        # --- auditoria final: un caso por hallazgo
+        if os.name == 'nt':
+            fin = proyecto_falso(base, 'final', git=False)
+            arq = os.path.join(fin, 'cerebro-digital', 'mod', 'arquitectura')
+            otra = os.path.join(base, 'arq-ajena')
+            escribir(os.path.join(otra, 'decisiones.md'), '## DEC-077 — Ajena\n')
+            escribir(os.path.join(otra, 'infraestructura.md'), '---\nestado: AJENA\n---\n')
+            shutil.rmtree(arq)
+            ok_j = juntura(arq, otra)
+            fuera_t = os.path.join(base, 'tarjeta-ajena')
+            escribir(os.path.join(fuera_t, '50-x.md'), '---\nid: 50\ntipo: Historia\nestado: Active\ntitulo: "ajena"\n---\n')
+            ok_t = juntura(os.path.join(fin, 'cerebro-digital', 'mod', 'backlog', '50-x.md'), fuera_t)
+            if ok_j:
+                correr(orq, 'agregar', '--alias', 'final', '--ruta', fin)
+                rc, out = correr(orq, 'estado', '--alias', 'final', '--json')
+                e = json.loads(out[out.index('['):])[0]
+                ff = open(os.path.join(fdir, 'final-estado.md'), encoding='utf-8').read()
+                caso('final 1: decisiones.md bajo una carpeta juntura va a ilegibles (SIN DATOS), no «Sin ...»',
+                     e.get('decisiones_ilegibles') and 'DEC-077' not in out and 'SIN DATOS: no se pudieron leer' in ff, e.get('decisiones_ilegibles'))
+                caso('final 1: infraestructura.md bajo una juntura: SIN DATOS en la ficha',
+                     any('sin_datos' in x for x in e.get('infraestructura') or []) and 'AJENA' not in out, e.get('infraestructura'))
+                if ok_t:
+                    caso('final 4: una tarjeta enlazada no se lee y cuenta como SIN DATOS del tablero',
+                         (e.get('tablero') or {}).get('enlazadas_sin_datos') == 1 and (e.get('tablero') or {}).get('total') == 4, e.get('tablero'))
+                else:
+                    print('  SIN DATOS final 4: mklink /J no corrio (caso no corrido)')
+                correr(orq, 'quitar', '--alias', 'final')
+                os.rmdir(arq)
+            else:
+                print('  SIN DATOS final 1 y 4: mklink /J no corrio (casos no corridos)')
+            # 3: infraestructura ilegible (> 2 MB)
+            ileg = proyecto_falso(base, 'infra-grande', git=False)
+            escribir(os.path.join(ileg, 'cerebro-digital', 'mod', 'arquitectura', 'infraestructura.md'), 'x' * (2 * 1024 * 1024 + 10))
+            correr(orq, 'agregar', '--alias', 'infragrande', '--ruta', ileg)
+            rc, out = correr(orq, 'estado', '--alias', 'infragrande', '--json')
+            e = json.loads(out[out.index('['):])[0]
+            caso('final 3: infraestructura.md ilegible: SIN DATOS explicito, no «?»',
+                 any('sin_datos' in x for x in e.get('infraestructura') or []), e.get('infraestructura'))
+            correr(orq, 'quitar', '--alias', 'infragrande')
+            # 5: la carpeta de fichas del orquestador es juntura
+            orq2 = os.path.join(base, 'orq2')
+            os.makedirs(os.path.join(orq2, 'cerebro-digital', 'm', 'arquitectura'))
+            ajena = os.path.join(base, 'fichas-ajenas')
+            os.makedirs(ajena)
+            if juntura(os.path.join(orq2, 'cerebro-digital', 'm', 'proyectos'), ajena):
+                correr(orq2, 'agregar', '--alias', 'reproductor', '--ruta', repro)
+                rc, out = correr(orq2, 'estado')
+                caso('final 5: proyectos/ del orquestador es juntura: FRENA sin escribir', rc == 1 and not os.listdir(ajena), out)
+                os.rmdir(os.path.join(orq2, 'cerebro-digital', 'm', 'proyectos'))
+            else:
+                print('  SIN DATOS final 5: mklink /J no corrio (caso no corrido)')
+        # 2: ruta relativa escrita a mano
+        bueno_f = open(reg, encoding='utf-8').read()
+        escribir(reg, json.dumps({'umbral_por_defecto': 10, 'proyectos': [{'alias': 'rel', 'ruta': 'algo/relativo'}]}))
+        rc, out = correr(orq, 'listar')
+        caso('final 2: ruta relativa en el registro FRENA al leer', rc == 1 and 'absoluta' in out, out)
+        escribir(reg, bueno_f)
+
         # --- registro editado a mano: se revalida al leer
         bueno = open(reg, encoding='utf-8').read()
         for nombre, mal in (('alias invalido', {'alias': 'Mal Alias', 'ruta': repro}),

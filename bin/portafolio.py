@@ -165,6 +165,8 @@ def cargar_registro(raiz):
         ruta = x.get('ruta')
         if not isinstance(ruta, str) or not ruta or es_red(ruta):
             raise ValueError('%s: la ruta falta o es de red' % x['alias'])
+        if not os.path.isabs(ruta):
+            raise ValueError('%s: la ruta tiene que ser absoluta (es %r)' % (x['alias'], ruta))
         if dentro(ruta, raiz) or dentro(raiz, ruta):
             raise ValueError('%s: la ruta es el orquestador, esta adentro o lo contiene' % x['alias'])
         if 'umbral' in x and not umbral_valido(x['umbral']):
@@ -270,11 +272,17 @@ def leer_tablero(ruta, tl):
         return {'sin_datos': 'un backlog (o su carpeta) es un symlink o una juntura: no se sigue'}
     if tl is None:
         return {'sin_datos': 'no se pudo cargar bin/tablero-local.py'}
-    total, por_estado, por_grupo, bloqueadas = 0, {}, {}, 0
+    total, por_estado, por_grupo, bloqueadas, enlazadas = 0, {}, {}, 0, 0
     try:
         for b in backlogs:
             conf, _ = tl.cargar_config(b)
-            for _, (_, d, _) in sorted(tl.items(b).items()):
+            textos = {}
+            for q in sorted(glob.glob(os.path.join(b, '[0-9]*.md'))):
+                if enlace(q):   # una tarjeta enlazada no se lee: cuenta como SIN DATOS del tablero
+                    enlazadas += 1
+                elif os.path.isfile(q):
+                    textos[q] = leer(q)
+            for _, (_, d, _) in sorted(tl.items(b, textos).items()):
                 est = str(d.get('estado', '') or '?')
                 col = tl.columna_o_alias(conf, est)
                 nombre = col['nombre'] if col else est
@@ -287,7 +295,7 @@ def leer_tablero(ruta, tl):
     except Exception as e:
         return {'sin_datos': 'no se pudo leer el tablero (%s)' % type(e).__name__}
     return {'total': total, 'por_estado': dict(sorted(por_estado.items())), 'por_grupo': dict(sorted(por_grupo.items())),
-            'bloqueadas': bloqueadas, 'backlogs': [os.path.relpath(b, ruta).replace('\\', '/') for b in backlogs]}
+            'bloqueadas': bloqueadas, 'enlazadas_sin_datos': enlazadas, 'backlogs': [os.path.relpath(b, ruta).replace('\\', '/') for b in backlogs]}
 
 
 def enlace(p):
@@ -324,12 +332,14 @@ def leer_decisiones(ruta, ilegibles=None):
     """[(DEC-nnn, titulo)] de todos los decisiones.md del proyecto. None si no hay ninguno. Uno ilegible o > 2 MB va a
     `ilegibles` (SIN DATOS de ese archivo, se muestra), nunca se calla."""
     ilegibles = [] if ilegibles is None else ilegibles
-    archivos = sorted(p for p in glob.glob(os.path.join(ruta, 'cerebro-digital', '*', 'arquitectura', 'decisiones.md'))
-                      if not con_symlink(p, ruta))
+    archivos = sorted(glob.glob(os.path.join(ruta, 'cerebro-digital', '*', 'arquitectura', 'decisiones.md')))
     if not archivos:
         return None
     out, vistos = [], set()
     for p in archivos:
+        if con_symlink(p, ruta):   # enlazado o con una carpeta enlazada: SIN DATOS de ese archivo, no se sigue
+            ilegibles.append(os.path.relpath(p, ruta).replace('\\', '/'))
+            continue
         try:
             t = leer(p)
         except OSError:
@@ -346,7 +356,9 @@ def leer_infra(ruta):
     """Solo existencia, estado y fecha de la ficha de infraestructura (el contenido puede traer secretos: no se lee)."""
     out = []
     for p in sorted(glob.glob(os.path.join(ruta, 'cerebro-digital', '*', 'arquitectura', 'infraestructura.md'))):
+        rel = os.path.relpath(p, ruta).replace('\\', '/')
         if con_symlink(p, ruta):
+            out.append({'ficha': rel, 'sin_datos': 'es un symlink o una juntura (o su carpeta): no se sigue'})
             continue
         estado = fecha = '?'
         try:
@@ -358,8 +370,9 @@ def leer_infra(ruta):
                 estado = una_linea(e.group(1), 30) if e else '?'
                 fecha = una_linea(f.group(1), 30) if f else '?'
         except OSError:
-            pass
-        out.append({'ficha': os.path.relpath(p, ruta).replace('\\', '/'), 'estado': estado, 'fecha': fecha})
+            out.append({'ficha': rel, 'sin_datos': 'no se pudo leer (ilegible o de mas de 2 MB)'})
+            continue
+        out.append({'ficha': rel, 'estado': estado, 'fecha': fecha})
     return out
 
 
@@ -456,7 +469,10 @@ def ficha(e):
     elif 'sin_datos' in t:
         L.append('SIN DATOS: %s.' % t['sin_datos'])
     else:
-        L += ['- Tarjetas: %d · bloqueadas: %d' % (t['total'], t['bloqueadas']), '', '| Estado | Tarjetas |', '|---|---|']
+        L += ['- Tarjetas: %d · bloqueadas: %d' % (t['total'], t['bloqueadas'])]
+        if t.get('enlazadas_sin_datos'):
+            L.append('- SIN DATOS: %d tarjeta(s) enlazada(s) (symlink o juntura) no se leyeron ni se cuentan' % t['enlazadas_sin_datos'])
+        L += ['', '| Estado | Tarjetas |', '|---|---|']
         L += ['| %s | %d |' % (titulo_seguro(k, 40), v) for k, v in t['por_estado'].items()]
         L += ['', 'Por grupo: %s' % (', '.join('%s %d' % kv for kv in t['por_grupo'].items()) or 'ninguna')]
     L += ['', '## Últimas entradas del log', '']
@@ -473,7 +489,8 @@ def ficha(e):
         L.append('- Total: %d · nuevas desde la última curación: %d' % (len(e['decisiones']), len(e['decisiones_nuevas'])))
         L += ['- %s — %s (nueva)' % d for d in e['decisiones_nuevas']]
     L += ['', '## Infraestructura', '']
-    L += ['- `%s` — estado %s, actualizada %s (el contenido no se copia)' % (titulo_seguro(x['ficha']), titulo_seguro(x['estado'], 30), titulo_seguro(x['fecha'], 30))
+    L += [('- `%s` — SIN DATOS: %s' % (titulo_seguro(x['ficha']), x['sin_datos'])) if 'sin_datos' in x else
+          '- `%s` — estado %s, actualizada %s (el contenido no se copia)' % (titulo_seguro(x['ficha']), titulo_seguro(x['estado'], 30), titulo_seguro(x['fecha'], 30))
           for x in e['infraestructura']] \
         or ['Sin ficha `arquitectura/infraestructura.md`.']
     L += ['', '## Código (git local, sin red)', '']
@@ -649,6 +666,9 @@ def accion(a):
             print('FRENA: no se sabe en qué módulo del orquestador escribir las fichas (--modulo).')
             return FRENA
         carpeta = os.path.join(mod, 'proyectos')
+        if con_symlink(carpeta, raiz):
+            print('FRENA: %s (o una carpeta de su camino) es un symlink o una juntura: no se escribe nada.' % os.path.relpath(carpeta, raiz))
+            return FRENA
         cambiadas = []
         for e in estados:
             if escribir(os.path.join(carpeta, '%s-estado.md' % e['alias']), ficha(e)):
