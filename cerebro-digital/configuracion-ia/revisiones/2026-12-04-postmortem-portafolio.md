@@ -17,7 +17,7 @@ author: "equipo"
 
 | Mejora | Qué se planeó | Qué pasó (con números) | Estado final en mejoras.md |
 |---|---|---|---|
-| M-106 | `bin/portafolio.py` (registro, `estado`, umbral con `curado`), su prueba y la skill `portafolio`, sin escribir nunca en el proyecto seguido | Construido en b55481d (41 casos); tres auditorías independientes con hallazgos, corregidos en 76539a4 (60 casos), 3e6e025 (69 casos) y el commit de cierre (75 casos, 0 fallas; el caso del symlink de `log.md` es SIN DATOS en Windows sin permiso y está cubierto con junturas). Skills: 38 → 39 | aplicada 2026-12-04 · auditada (HALLAZGO: corregidos) · pendiente re-verificación final |
+| M-106 | `bin/portafolio.py` (registro, `estado`, umbral con `curado`), su prueba y la skill `portafolio`, sin escribir nunca en el proyecto seguido | Construido en b55481d (41 casos); tres auditorías independientes con hallazgos, corregidos en 76539a4 (60 casos), 3e6e025 (69 casos) y el commit de cierre (75 casos, 0 fallas; el caso del symlink de `log.md` es SIN DATOS en Windows sin permiso y está cubierto con junturas). Skills: 38 → 39 | aplicada 2026-12-04 · auditada (HALLAZGO: corregidos) · re-verificación final OK (independiente, 5/5 puntos) |
 
 ## Qué se descartó y por qué
 
@@ -41,7 +41,7 @@ author: "equipo"
 
 | Pendiente | Mejora | Por qué no entró |
 |---|---|---|
-| La re-verificación final independiente del commit de cierre | M-106 | La hace otro agente; hasta su veredicto, M-106 queda «pendiente re-verificación final» |
+| La re-verificación final independiente del commit de cierre | M-106 | La hace otro agente; hasta su veredicto, M-106 queda «re-verificación final OK (independiente, 5/5 puntos)» |
 | Una unidad de red mapeada con letra no se detecta como ruta de red | M-106 | Riesgo aceptado en el premortem (sólo lectura lenta, nunca escritura) |
 
 ## Auditorías hechas
