@@ -521,10 +521,22 @@ def main():
         # --- M-107 (2): deteccion de junturas, sin depender de os.path.isjunction (3.12+)
         pf = cargar_pf()
         raiz_repo = os.path.dirname(AQUI)
-        secciones = sorted(x for x in os.listdir(os.path.join(raiz_repo, 'cerebro-digital'))
-                           if os.path.isdir(os.path.join(raiz_repo, 'cerebro-digital', x)) and not x.startswith('.'))
-        caso('M-107: toda seccion del template de este repo esta en PLANTILLA (una nueva se suma a la lista)',
-             all(x in pf.PLANTILLA for x in secciones), [x for x in secciones if x not in pf.PLANTILLA])
+        # Esta guarda sólo aplica al template. PLANTILLA es la lista de SUS secciones; en un proyecto instanciado, sus
+        # módulos de negocio (sintel, reproductor...) no lo son y la lista no tiene nada que decir de ellos. Se distingue
+        # el template por «{{PROYECTO}}» en AGENTS.md: el proyecto lo reemplazó (o no tiene AGENTS.md). Sin esa marca, no corre.
+        agents = os.path.join(raiz_repo, 'AGENTS.md')
+        es_template = False
+        if os.path.isfile(agents):
+            with open(agents, encoding='utf-8') as fh:
+                es_template = '{{PROYECTO}}' in fh.read()
+        if es_template:
+            secciones = sorted(x for x in os.listdir(os.path.join(raiz_repo, 'cerebro-digital'))
+                               if os.path.isdir(os.path.join(raiz_repo, 'cerebro-digital', x)) and not x.startswith('.'))
+            caso('M-107: toda seccion del template de este repo esta en PLANTILLA (una nueva se suma a la lista)',
+                 all(x in pf.PLANTILLA for x in secciones), [x for x in secciones if x not in pf.PLANTILLA])
+        else:
+            NO_CORRIDOS.append('guarda de secciones de PLANTILLA (no es el template: sin «{{PROYECTO}}» en AGENTS.md)')
+            print('  -- no corrido: guarda de secciones de PLANTILLA (el repo es un proyecto, no el template)')
         normal = os.path.join(base, 'carpeta-normal')
         os.makedirs(normal)
         archivo = os.path.join(normal, 'a.md')
