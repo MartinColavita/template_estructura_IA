@@ -201,6 +201,8 @@ def main():
         sinmod = proyecto_falso(base, 'sinmod', git=False)
         rc, out = correr(orq, 'agregar', '--alias', 'conplantilla', '--ruta', sinmod, '--modulo-seguido', 'modulo-ejemplo')
         caso('M-107: --modulo-seguido modulo-ejemplo FRENA (es de la plantilla)', rc == 1 and 'plantilla' in out, out)
+        rc, out = correr(orq, 'agregar', '--alias', 'conseg', '--ruta', sinmod, '--modulo-seguido', 'seguridad')
+        caso('M-107: --modulo-seguido con el nombre de una seccion de la plantilla FRENA y lo dice', rc == 1 and 'plantilla' in out, out)
         rc, out = correr(orq, 'agregar', '--alias', 'conplantilla', '--ruta', sinmod, '--modulo-seguido', 'noexiste')
         caso('M-107: --modulo-seguido que no existe FRENA', rc == 1 and 'no existe' in out, out)
 
@@ -221,6 +223,8 @@ def main():
         rc, out = correr(orq, 'estado', '--modulo', 'modulo-ejemplo')
         caso('M-107: --modulo modulo-ejemplo FRENA y no crea nada en la plantilla',
              rc == 1 and not os.path.exists(os.path.join(orq, 'cerebro-digital', 'modulo-ejemplo', 'proyectos')), out)
+        rc, out = correr(orq, 'estado', '--modulo', 'configuracion-ia')
+        caso('M-107: --modulo configuracion-ia FRENA', rc == 1 and not os.path.exists(os.path.join(orq, 'cerebro-digital', 'configuracion-ia', 'proyectos')), out)
         rc, out = correr(orq, 'estado', '--modulo', 'nadie')
         caso('M-107: --modulo que no existe FRENA', rc == 1, out)
         caso('M-107: ningun FRENA de modulo guardo nada en el registro',
@@ -355,7 +359,9 @@ def main():
         rc, out = correr(orq, 'listar')
         caso('M-107: listar no muestra como curada una huella de M-106', rc == 0 and 'a recalcular' in out and '2026-12-01' not in out, out)
         fv = os.path.join(fdir, 'vieja-estado.md')
-        caso('M-107: la ficha dice que la huella es a recalcular', os.path.isfile(fv) and 'Huella a recalcular' in open(fv, encoding='utf-8').read())
+        tv = open(fv, encoding='utf-8').read() if os.path.isfile(fv) else ''
+        caso('M-107: la ficha dice que la huella es a recalcular', 'Huella a recalcular' in tv, tv)
+        caso('M-107: y la ficha no dice PARA CURAR por una huella a recalcular', 'A RECALCULAR' in tv and 'PARA CURAR' not in tv)
         rc, out = correr(orq, 'curado', '--alias', 'vieja', '--huella', ev['huella_id'])
         caso('M-107: se cura la huella nueva (version 2) con el id mostrado', rc == 0, out)
         hs = json.load(open(hs_path, encoding='utf-8'))
@@ -368,6 +374,22 @@ def main():
 
         rc, out = correr(orq, 'listar', '--umbral', 'abc')
         caso('M-107: un uso incorrecto sale con FRENA (1), no con SIN DATOS (2)', rc == 1 and 'uso incorrecto' in out, out)
+
+        hs_bueno = open(hs_path, encoding='utf-8').read()
+        escribir(hs_path, '{roto')
+        rc, out = correr(orq, 'estado', '--alias', 'reproductor')
+        caso('M-107: un archivo de huellas dañado: estado da SIN DATOS (2), no PARA CURAR', rc == 2 and 'SIN DATOS' in out and 'PARA CURAR' not in out, out)
+        rc, out = correr(orq, 'curado', '--alias', 'reproductor', '--huella', 'x')
+        caso('M-107: y curado no lo reescribe', rc == 2 and open(hs_path, encoding='utf-8').read() == '{roto', out)
+        escribir(hs_path, hs_bueno)
+
+        nombres = proyecto_falso(base, 'nombres', git=False)
+        escribir(os.path.join(nombres, 'cerebro-digital', 'Mi Modulo', 'ficha.md'), '# Mi modulo\n')
+        rc, out = correr(orq, 'agregar', '--alias', 'nombres', '--ruta', nombres, '--modulo-seguido', 'Mi Modulo')
+        rc2, out2 = correr(orq, 'estado', '--alias', 'nombres', '--json')
+        en = json.loads(out2[out2.index('['):])[0] if rc2 in (0, 2) else {}
+        caso('M-107: un modulo con mayusculas y espacios se puede fijar y se cuenta', rc == 0 and en.get('modulos') == ['Mi Modulo'], out + out2)
+        correr(orq, 'quitar', '--alias', 'nombres')
 
         # --- ruta rota
         shutil.rmtree(otro)
@@ -394,6 +416,27 @@ def main():
         g = json.loads(out[out.index('['):])[0].get('git') or {}
         caso('asunto del commit con un email real: marcador', (g.get('commit') or {}).get('asunto') == '<dato-sensible>', g)
         correr(orq, 'quitar', '--alias', 'sens')
+
+        # --- una subcarpeta que no se puede listar (error de os.walk): ilegible, no borrada
+        real_walk = os.walk
+        sub_mod = os.path.join(base, 'sub-error', 'cerebro-digital', 'mod')
+        escribir(os.path.join(sub_mod, 'a.md'), '# a\n')
+        def walk_con_error(top, topdown=True, onerror=None, followlinks=False):
+            if os.path.normcase(os.path.abspath(top)) == os.path.normcase(os.path.abspath(sub_mod)):
+                if onerror:
+                    onerror(PermissionError(13, 'denegado', os.path.join(top, 'sub')))
+                yield top, [], ['a.md']
+            else:
+                yield from real_walk(top, topdown=topdown, onerror=onerror, followlinks=followlinks)
+        pfw = cargar_pf()
+        with unittest.mock.patch('os.walk', walk_con_error):
+            ilg = []
+            hw = pfw.huella(os.path.join(base, 'sub-error'), ['mod'], ilg)
+        caso('M-107: una subcarpeta que no se puede listar queda como ilegible (SIN DATOS)',
+             any(x.startswith('cerebro-digital/mod/sub') for x in ilg), ilg)
+        antes_w = {'cerebro-digital/mod/sub/d.md': 'x' * 64}
+        nw, cw, bw = pfw.comparar(antes_w, hw or {}, ilg)
+        caso('M-107: y lo que estaba dentro de esa subcarpeta no cuenta como borrado', bw == [], bw)
 
         # --- symlinks simulados (no piden permiso): log, tablero y escritura de fichas
         pl = proyecto_falso(base, 'lg-simulado', git=False)
@@ -430,8 +473,9 @@ def main():
             e = json.loads(out[out.index('['):])[0]
             caso('un log.md que es symlink no se sigue', isinstance(e.get('log'), dict) and 'afuera' not in out, e.get('log'))
             correr(orq, 'quitar', '--alias', 'enlazado')
-        else:   # no se pudo crear el symlink real: el caso de arriba (simulado) cubre la misma logica
-            print('  -- symlink real de log.md no creado en este equipo (permiso): cubierto por el enlace simulado')
+        else:   # no se pudo crear el symlink real: se cuenta como no corrido; el caso simulado cubre la misma logica
+            NO_CORRIDOS.append('symlink real de log.md (sin permiso de symlink en este equipo)')
+            print('  -- no corrido: symlink real de log.md (sin permiso de symlink); el caso simulado de arriba cubre la misma logica')
 
         # --- M-107 (2): deteccion de junturas, sin depender de os.path.isjunction (3.12+)
         pf = cargar_pf()
@@ -507,6 +551,8 @@ def main():
         shutil.rmtree(roto)
         rc, out = correr(orq, 'estado', '--alias', 'reproductor')
         caso('E: estado --alias x con otro proyecto en SIN DATOS: salida 2 y lo nombra', rc == 2 and 'rotoluego' in out, out)
+        rc, out = correr(orq, 'estado', '--alias', 'reproductor', '--sin-fichas')
+        caso('E: y con --sin-fichas tambien: salida 2', rc == 2 and 'rotoluego' in out, out)
         correr(orq, 'quitar', '--alias', 'rotoluego')
         correr(orq, 'quitar', '--alias', 'columnas')
 
@@ -697,6 +743,15 @@ def main():
             os.path.join(sin_mod, 'cerebro-digital', 'sintel', 'proyectos', 'reproductor-estado.md')), out)
         rc, out = correr(sin_mod, 'estado')
         caso('M-107: y la siguiente corrida, sin --modulo, usa el guardado', rc == 0, out)
+
+        lt = proyecto_falso(base, 'logt', git=False)
+        correr(orq, 'agregar', '--alias', 'logt', '--ruta', lt)
+        escribir(log_orq, open(log_orq, encoding='utf-8').read() + '\n## 2026-12-02 (Segunda)\n- copia del template\n')
+        rc, out = correr(orq, 'estado', '--alias', 'logt', '--json')
+        el = json.loads(out[out.index('['):])[0]
+        caso('M-107: una entrada del log idéntica a una del orquestador (plantilla) no cuenta como del proyecto',
+             '2026-12-02 (Segunda)' not in (el.get('log') or []) and '2026-12-01 (Arranque)' in (el.get('log') or []), el.get('log'))
+        correr(orq, 'quitar', '--alias', 'logt')
 
         # --- portafolio vacio
         vacio = os.path.join(base, 'vacio')

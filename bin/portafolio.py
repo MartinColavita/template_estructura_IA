@@ -170,8 +170,14 @@ def modulo_valido(m):
     return isinstance(m, str) and bool(ALIAS.match(m)) and m not in PLANTILLA
 
 
+def nombre_negocio_valido(m):
+    """Un nombre de carpeta de negocio: no vacio, sin separadores, sin ocultos, y no de la plantilla."""
+    return (isinstance(m, str) and bool(m.strip()) and not m.startswith('.') and len(m) <= 80
+            and not re.search(r'[\\/:*?"<>|]', m) and m not in PLANTILLA)
+
+
 def lista_de_modulos(ms):
-    return isinstance(ms, list) and len(ms) > 0 and len(set(ms)) == len(ms) and all(modulo_valido(m) for m in ms)
+    return isinstance(ms, list) and len(ms) > 0 and len(set(ms)) == len(ms) and all(nombre_negocio_valido(m) for m in ms)
 
 
 def cargar_registro(raiz):
@@ -218,6 +224,8 @@ def cargar_registro(raiz):
 
 
 def _guardar_json(p, datos):
+    if enlace(p):
+        raise OSError('%s es un symlink o una juntura: no se escribe a traves de el' % os.path.basename(p))
     os.makedirs(os.path.dirname(p), exist_ok=True)
     texto = json.dumps(datos, ensure_ascii=False, indent=2, sort_keys=True) + '\n'
     tmp = p + '.tmp-%d' % os.getpid()
@@ -242,6 +250,19 @@ def cargar_huellas(raiz):
         return {k: v for k, v in d.items() if isinstance(v, dict)} if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def huellas_motivo(raiz):
+    """None si no hay archivo de huellas o se lee; si existe y no vale, el motivo (SIN DATOS: no se toma como vacio)."""
+    p = os.path.join(raiz, HUELLAS)
+    if not os.path.lexists(p):
+        return None
+    try:
+        with open(p, encoding='utf-8-sig') as h:
+            d = json.load(h)
+    except (OSError, ValueError) as e:
+        return 'no se puede leer (%s)' % type(e).__name__
+    return None if isinstance(d, dict) else 'no es un objeto JSON'
 
 
 def guardar_huellas(raiz, d):
@@ -305,9 +326,10 @@ def con_symlink(p, ruta):
 
 # ------------------------------------------------------------------------------------------------ alcance (M-107)
 def _es_modulo(p):
-    """True si la carpeta tiene un .md, o un enlace dentro (cuenta, para que el SIN DATOS se vea). No entra a los enlaces."""
-    for d, dirs, archivos in os.walk(p):
-        if any(a.endswith('.md') for a in archivos):
+    """True si la carpeta tiene un .md, o un enlace o una carpeta que no se puede listar (cuenta, para que el SIN DATOS se vea)."""
+    errores = []
+    for d, dirs, archivos in os.walk(p, onerror=errores.append):
+        if errores or any(a.endswith('.md') for a in archivos):
             return True
         if any(enlace(os.path.join(d, x)) for x in dirs):
             return True
@@ -361,7 +383,9 @@ def huella(ruta, mods, ilegibles=None):
         base = os.path.join(ruta, 'cerebro-digital', m)
         if not os.path.isdir(base) or enlace(base):
             return None
-        for d, dirs, archivos in os.walk(base):
+        def _sin_listar(e, d=None):   # una carpeta que no se puede listar: SIN DATOS de esa parte, no «borrada»
+            ilegibles.append(os.path.relpath(str(getattr(e, 'filename', None) or base), ruta).replace('\\', '/') + '/')
+        for d, dirs, archivos in os.walk(base, onerror=_sin_listar):
             enlazadas = [x for x in dirs if enlace(os.path.join(d, x))]
             for x in enlazadas:   # una carpeta enlazada no se sigue: SIN DATOS de esa parte, no se calla
                 ilegibles.append(os.path.relpath(os.path.join(d, x), ruta).replace('\\', '/') + '/')
@@ -437,8 +461,17 @@ def leer_tablero(ruta, mods, tl):
             'bloqueadas': bloqueadas, 'enlazadas_sin_datos': enlazadas, 'backlogs': [os.path.relpath(b, ruta).replace('\\', '/') for b in backlogs]}
 
 
-def leer_log(ruta):
-    """Los ultimos titulos del log; None si no hay log.md; {'sin_datos': motivo} si es enlace, ilegible o > 2 MB."""
+def titulos_log(p):
+    """Los titulos (sin tratar) de un log.md; set() si no hay o no se lee. Sirve para descontar lo copiado del template."""
+    try:
+        return set(m.group(1).strip() for m in re.finditer(r'^## (.+)$', leer(p), re.M))
+    except OSError:
+        return set()
+
+
+def leer_log(ruta, de_la_plantilla=frozenset()):
+    """Los ultimos titulos del log; None si no hay log.md; {'sin_datos': motivo} si es enlace, ilegible o > 2 MB.
+    Las entradas identicas a las del log del orquestador (la plantilla) no cuentan como del proyecto."""
     p = os.path.join(ruta, 'cerebro-digital', 'log.md')
     if not os.path.lexists(p):
         return None
@@ -448,7 +481,7 @@ def leer_log(ruta):
         t = leer(p)
     except OSError as ex:
         return {'sin_datos': 'log.md no se pudo leer (%s)' % titulo_seguro(ex, 80)}
-    titulos = [titulo_seguro(m.group(1)) for m in re.finditer(r'^## (.+)$', t, re.M)]
+    titulos = [titulo_seguro(m.group(1)) for m in re.finditer(r'^## (.+)$', t, re.M) if m.group(1).strip() not in de_la_plantilla]
     return titulos[-ULTIMAS_LOG:][::-1]
 
 
@@ -523,7 +556,7 @@ def leer_git(ruta):
         return None
 
 
-def estado_de(p, umbral_def, tl, hu=None):
+def estado_de(p, umbral_def, tl, hu=None, de_la_plantilla=frozenset()):
     ruta = p.get('ruta', '')
     e = {'alias': p['alias'], 'ruta': ruta}
     if not ruta or es_red(ruta) or not os.path.isdir(ruta) or not os.path.isdir(os.path.join(ruta, 'cerebro-digital')):
@@ -554,7 +587,7 @@ def estado_de(p, umbral_def, tl, hu=None):
     vistas = set(hu.get('decisiones_curadas') or []) if vigente else set()
     e.update({
         'tablero': leer_tablero(ruta, mods, tl),
-        'log': leer_log(ruta),
+        'log': leer_log(ruta, de_la_plantilla),
         'decisiones': decs,
         'decisiones_ilegibles': decs_ilegibles,
         'decisiones_nuevas': [d for d in (decs or []) if d[0] not in vistas],
@@ -607,7 +640,8 @@ def ficha(e):
                  'Su curación anterior (%s) no cuenta para estos módulos.' % (c['curado_anterior'] or 'nunca'))
     L += ['- Fichas nuevas: %d · cambiadas: %d · borradas: %d (umbral: %d)' % (len(c['nuevas']), len(c['cambiadas']), len(c['borradas']), c['umbral']),
           '- Ilegibles (SIN DATOS, no cuentan como borradas): %d' % len(c['ilegibles']),
-          '- **%s**' % ('PARA CURAR: se pasa a la skill `portafolio`, que pide el «sí» y delega en `cerebro-curator`' if c['para_curar'] else 'Bajo el umbral: nada para curar todavía'), '']
+          '- **%s**' % ('A RECALCULAR: se cura de nuevo con el huella_id de estado (la huella vieja no cuenta)' if c['a_recalcular'] else
+                       ('PARA CURAR: se pasa a la skill `portafolio`, que pide el «sí» y delega en `cerebro-curator`' if c['para_curar'] else 'Bajo el umbral: nada para curar todavía')), '']
     for rot, lista in (('Ilegibles', c['ilegibles']), ('Nuevas', c['nuevas']), ('Cambiadas', c['cambiadas']), ('Borradas', c['borradas'])):
         if lista:
             L.append('%s: %s%s' % (rot, ', '.join('`%s`' % titulo_seguro(x) for x in lista[:20]), ' (y %d más)' % (len(lista) - 20) if len(lista) > 20 else ''))
@@ -624,7 +658,7 @@ def ficha(e):
         L += ['', '| Estado | Tarjetas |', '|---|---|']
         L += ['| %s | %d |' % (titulo_seguro(k, 40), v) for k, v in t['por_estado'].items()]
         L += ['', 'Por grupo: %s' % (', '.join('%s %d' % kv for kv in t['por_grupo'].items()) or 'ninguna')]
-    L += ['', '## Últimas entradas del log', '']
+    L += ['', '## Últimas entradas del log (sin las copiadas del template, idénticas a las del log del orquestador)', '']
     if isinstance(e['log'], dict):
         L.append('SIN DATOS: %s.' % e['log']['sin_datos'])
     else:
@@ -717,6 +751,12 @@ def accion(a):
         print('FRENA: el registro %s no se puede leer (%s). Se arregla a mano o con git.' % (REGISTRO, e))
         return FRENA
 
+    if a.accion in ('estado', 'listar', 'curado', 'quitar'):
+        m_h = huellas_motivo(raiz)
+        if m_h:
+            print('SIN DATOS: %s %s. No se muestra ni se cura el conocimiento hasta arreglarlo a mano (no se reescribe).' % (HUELLAS, m_h))
+            return SIN_DATOS
+
     if a.accion == 'agregar':
         if not ALIAS.match(a.alias or ''):
             print('FRENA: alias inválido (minúsculas, dígitos, - y _, hasta 40).')
@@ -748,7 +788,7 @@ def accion(a):
         pedidos = a.modulo_seguido or []
         if pedidos:
             if not lista_de_modulos(pedidos) or len(set(pedidos)) != len(pedidos):
-                print('FRENA: --modulo-seguido tiene que ser una carpeta de negocio, sin repetir: configuracion-ia y modulo-ejemplo son de la plantilla.')
+                print('FRENA: --modulo-seguido tiene que ser el nombre de una carpeta de negocio, sin repetir. No pueden llamarse como una seccion de la plantilla (arquitectura, configuracion-ia, conocimiento, desarrollo, devops, diseno, modernizacion, modulo-ejemplo, networking, qa, seguridad, tickets).')
                 return FRENA
             for m in pedidos:
                 if not os.path.isdir(os.path.join(ruta, 'cerebro-digital', m)):
@@ -860,8 +900,14 @@ def accion(a):
                 print('OK: módulo del orquestador guardado en el registro: %s.' % a.modulo)
     tl = _tablero_local()
     hs = cargar_huellas(raiz)
-    todos, otros_sin_datos = [], []
-    estados = [estado_de(p, reg['umbral_por_defecto'], tl, hs.get(p['alias'])) for p in proys]
+    plantilla_log = titulos_log(os.path.join(raiz, 'cerebro-digital', 'log.md'))
+    estados = [estado_de(p, reg['umbral_por_defecto'], tl, hs.get(p['alias']), plantilla_log) for p in proys]
+    # E: con --alias el indice (y el aviso de otros SIN DATOS) se arma releyendo todos; vale tambien con --sin-fichas
+    todos = estados if not a.alias else [estado_de(p, reg['umbral_por_defecto'], tl, hs.get(p['alias']), plantilla_log) for p in reg['proyectos']]
+    otros_sin_datos = []
+    if any('sin_datos' in x for x in todos):
+        pedidos = set(x['alias'] for x in estados)
+        otros_sin_datos = [x['alias'] for x in todos if 'sin_datos' in x and x['alias'] not in pedidos]
     if not a.sin_fichas:
         carpeta = os.path.join(destino, 'proyectos')
         if con_symlink(carpeta, raiz):
@@ -872,11 +918,6 @@ def accion(a):
             for e in estados:
                 if escribir(os.path.join(carpeta, '%s-estado.md' % e['alias']), ficha(e)):
                     cambiadas.append('%s-estado.md' % e['alias'])
-            # E: con --alias el indice se arma releyendo todos (lo mas simple); si otro da SIN DATOS, la salida es 2 igual
-            todos = estados if not a.alias else [estado_de(p, reg['umbral_por_defecto'], tl, hs.get(p['alias'])) for p in reg['proyectos']]
-            if any('sin_datos' in x for x in todos):
-                pedidos = set(x['alias'] for x in estados)
-                otros_sin_datos = [x['alias'] for x in todos if 'sin_datos' in x and x['alias'] not in pedidos]
             if escribir(os.path.join(carpeta, 'portafolio-proyectos.md'), indice(todos)):
                 cambiadas.append('portafolio-proyectos.md')
             firmar_log(raiz, cambiadas)

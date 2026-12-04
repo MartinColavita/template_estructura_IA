@@ -63,8 +63,12 @@ versiona): se muestra el comando y se corre con el «sí» de la persona. Un reg
   infraestructura y la huella se leen de esos módulos. Si el registro los fija (`agregar --modulo-seguido <m>`, repetible),
   mandan; si no, se detectan en cada corrida y la ficha dice cuáles son.
 - Un proyecto que sólo tiene la plantilla es **SIN DATOS** (no «0 pendientes»): hay que fijarle su módulo de negocio.
-- El `log.md` del proyecto se lee entero: si todavía es el copiado del template, sus entradas se ven hasta que el proyecto
-  escriba las suyas (la ficha lo dice).
+- El `log.md` del proyecto se lee entero, salvo las entradas **idénticas** a las del log del orquestador (que son de la
+  plantilla): esas no se muestran como del proyecto.
+- Un módulo de negocio **no puede llamarse como una sección de la plantilla** (`seguridad`, `tickets`, `qa`…): el programa
+  lo frena con ese motivo y no lo cuenta. Es una decisión abierta (renombrar la sección del template o dar un mecanismo).
+- Un archivo `portafolio-huellas.json` que existe y no se lee es **SIN DATOS** de todo el portafolio: no se muestra ni se cura
+  nada hasta arreglarlo a mano; el programa no lo reescribe.
 - **Huella de otra versión.** Una huella tomada antes de M-107 (la que contaba todo el cerebro) es **A RECALCULAR**: no se
   compara; el conteo arranca de cero, la última curación se muestra pero no cuenta, y se cura de nuevo con el `huella_id`
   que muestra `estado`. Nunca se toma como curado algo que nadie vio.
