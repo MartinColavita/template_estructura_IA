@@ -833,16 +833,17 @@ def main():
         caso('M-107: el --json no muestra un token de la infraestructura (ni un trozo)', 'ghp_abcdef' not in out and 'ABCD' not in out, out)
         correr(orq, 'quitar', '--alias', 'inf')
 
-        # --- S4: el --json no muestra un nombre de archivo con un email real (sale como marcador)
-        caso('M-107: una clave partida entre carpetas (con barra) no deja ver ningun trozo', 'ABCDEFGHIJ' not in out and 'abcdefghijklmnopqrstuv' not in out, out)
         sens2 = proyecto_falso(base, 'sens2', git=False)
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'funcional', 'juan.perez@empresa.com.ar.md'), '# x\n')
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'juan.perez@empresa.com.ar', 'x.md'), '# y\n')
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'AccountKey=ABCDEFGHIJKLMNOPQRSTUV', 'abcdefghijklmnopqrstuv.md'), '# z')
-        escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'ABCDEFGHIJKLMNOPQRSTUV', 'abcdefghijklmnopqrstuv.md'), '# w')
+        escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'ABCDEFGHIJKLMNOPQRS7UV', 'abcdefghijklmnopqrs9uv.md'), '# w')
+        escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'ProcesoDeFacturacionElectronicaParaClientesCorporativos', 'paso-uno.md'), '# v')
         correr(orq, 'agregar', '--alias', 'sens2', '--ruta', sens2)
         rc, out = correr(orq, 'estado', '--alias', 'sens2', '--json', '--sin-fichas')
         caso('M-107: el --json no muestra un nombre de archivo con un email real', 'juan.perez' not in out and '<dato-sensible>' in out, out)
+        caso('M-107: una clave partida entre carpetas (con barra) no deja ver ningun trozo', 'ABCDEFGHIJ' not in out and 'abcdefghijklmnopqrs' not in out, out)
+        caso('M-107: un nombre de carpeta largo y sin digitos (CamelCase) sigue visible (no es clave)', 'ProcesoDeFacturacionElectronicaParaClientesCorporativos' in out, out)
         correr(orq, 'quitar', '--alias', 'sens2')
 
         # --- portafolio vacio
