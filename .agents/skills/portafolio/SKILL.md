@@ -42,21 +42,24 @@ el resultado en criollo y, cuando hay conocimiento para curar, pide el «sí» y
 
 | Pedido | Comando | Qué se muestra |
 |---|---|---|
-| «Sumá el proyecto X a <orquestador>» | `python -I bin/portafolio.py agregar --alias <x> --ruta <carpeta> [--umbral N] [--modulo-seguido <m>]` | Alta o el motivo del freno (ruta sin `cerebro-digital/`, de red, el propio orquestador, alias repetido, sin módulo de negocio) |
+| «Sumá el proyecto X a <orquestador>» | `python -I bin/portafolio.py agregar --alias <x> --ruta <carpeta> [--umbral N] [--modulo-seguido <m>] [--modulo <m>]` | Alta o el motivo del freno (ruta sin `cerebro-digital/`, de red, el propio orquestador, alias repetido, sin módulo de negocio) |
 | «Sacá el proyecto X» | `python -I bin/portafolio.py quitar --alias <x>` | Que se sacó del registro; su ficha generada queda hasta que la borre una persona |
 | «¿Qué proyectos sigo?» | `python -I bin/portafolio.py listar` | Alias, ruta, última curación y umbral |
-| «Estado de los proyectos» / «actualizá el portafolio» | `python -I bin/portafolio.py estado [--alias <x>] [--json] [--modulo <m>]` | Por proyecto: tarjetas y bloqueadas, decisiones nuevas, conocimiento pendiente contra el umbral y su `huella_id`; las fichas en `cerebro-digital/<modulo>/proyectos/` (sin «sí»: excepción de arriba). `--modulo` se pide la primera vez: queda guardado en el registro |
+| «Estado de los proyectos» / «actualizá el portafolio» | `python -I bin/portafolio.py estado [--alias <x>] [--json] [--modulo <m>] [--sin-fichas]` | Por proyecto: tarjetas y bloqueadas, decisiones nuevas, conocimiento pendiente contra el umbral y su `huella_id`; las fichas en `cerebro-digital/<modulo>/proyectos/` (sin «sí»: excepción de arriba). `--modulo` se pide la primera vez: queda guardado en el registro. `--sin-fichas` no escribe nada y no necesita módulo (es lo que usa la curación) |
 | (después de aprobar el resumen del curador) | `python -I bin/portafolio.py curado --alias <x> --huella <huella_id>` | Huella actualizada; si el proyecto cambió desde lo mostrado, FRENA y se vuelve a `estado` |
 
-Salidas: `0` OK, `1` FRENA (se dice cuál barrera), `2` SIN DATOS (se nombra el proyecto). Agregar o quitar escribe
+Salidas: `0` OK, `1` FRENA (se dice cuál barrera, también un uso incorrecto), `2` SIN DATOS (se nombra el proyecto). Agregar o quitar escribe
 el registro versionado del orquestador (`cerebro-digital/configuracion-ia/portafolio.json`: alias, ruta, umbral, los
-módulos de negocio fijados y el módulo del orquestador; las huellas van aparte, en `portafolio-huellas.json`, que no se
+módulos de negocio fijados, en la clave `modulos` de cada proyecto, y el módulo del orquestador, en `modulo_orquestador`; las huellas van aparte, en `portafolio-huellas.json`, que no se
 versiona): se muestra el comando y se corre con el «sí» de la persona. Un registro editado a mano que no vale FRENA al leerse.
 
 ## Qué cuenta como conocimiento del proyecto
 
-- **Sólo los módulos de negocio** del proyecto seguido: las carpetas de `cerebro-digital/` con algún `.md`, sin
-  `configuracion-ia/` ni `modulo-ejemplo/` (vienen copiadas del template) ni las ocultas. El tablero, las decisiones, la
+- **Sólo los módulos de negocio** del proyecto seguido: las carpetas de `cerebro-digital/` con algún `.md`, sin las
+  secciones transversales del template (`arquitectura/`, `conocimiento/`, `desarrollo/`, `devops/`, `diseno/`,
+  `modernizacion/`, `networking/`, `qa/`, `seguridad/`, `tickets/`, `configuracion-ia/` y `modulo-ejemplo/`), que vienen
+  copiadas del template, ni las ocultas. Por eso un módulo de negocio no puede llamarse igual que una de esas secciones.
+  Una juntura o un symlink dentro de un módulo se ve como ilegible (SIN DATOS) y la curación no avanza hasta resolverlo. El tablero, las decisiones, la
   infraestructura y la huella se leen de esos módulos. Si el registro los fija (`agregar --modulo-seguido <m>`, repetible),
   mandan; si no, se detectan en cada corrida y la ficha dice cuáles son.
 - Un proyecto que sólo tiene la plantilla es **SIN DATOS** (no «0 pendientes»): hay que fijarle su módulo de negocio.
@@ -69,8 +72,8 @@ versiona): se muestra el comando y se corre con el «sí» de la persona. Un reg
 ## El módulo del orquestador
 
 Las fichas van a `cerebro-digital/<modulo>/proyectos/`. Ese módulo se pasa **una vez** con `--modulo` (en `agregar` o
-`estado`) y queda en el registro. Sin módulo guardado, `estado` **frena antes de leer nada**: nunca adivina ni escribe en
-`modulo-ejemplo/`, que es de la plantilla.
+`estado`) y queda en el registro. Sin módulo guardado, un `estado` que **escribe** frena antes de leer nada: nunca adivina
+ni escribe en `modulo-ejemplo/`, que es de la plantilla. Con `--sin-fichas` no escribe, así que no lo necesita.
 
 ## Curar el conocimiento (umbral)
 

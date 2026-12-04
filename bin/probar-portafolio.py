@@ -86,6 +86,8 @@ def proyecto_falso(base, nombre, git=True, asunto='feat: primero', extra_modulo=
     escribir(os.path.join(cd, 'log.md'), '---\nid: log\n---\n# Historial\n\n## 2026-11-30 (Alta de juan.perez@empresa.com.ar)\n- z\n\n## 2026-12-01 (Arranque)\n- x\n\n## 2026-12-02 (Segunda)\n- y\n')
     # ruido de la plantilla que NO debe contar (M-107): modulo-ejemplo, configuracion-ia, index raiz
     escribir(os.path.join(cd, 'index.md'), '# indice de la plantilla\n')
+    for sec in ('arquitectura', 'conocimiento', 'desarrollo', 'devops', 'diseno', 'modernizacion', 'networking', 'qa', 'seguridad', 'tickets'):
+        escribir(os.path.join(cd, sec, 'index.md'), '# seccion transversal de la plantilla\n')
     escribir(os.path.join(cd, 'configuracion-ia', 'skills', 'x.md'), '# skill de la plantilla\n')
     escribir(os.path.join(cd, 'modulo-ejemplo', 'arquitectura', 'decisiones.md'), '## DEC-900 — De la plantilla\n')
     tarjeta(os.path.join(cd, 'modulo-ejemplo', 'backlog'), 90, 'New', 'Tarjeta de la plantilla')
@@ -129,6 +131,18 @@ def con_lstat(ruta_falsa, atributos, etiqueta):
     def falso(p, *a, **k):
         if os.path.normcase(os.path.abspath(p)) == objetivo:
             return types.SimpleNamespace(st_mode=modo_stat.S_IFDIR | 0o755, st_file_attributes=atributos, st_reparse_tag=etiqueta)
+        return real(p, *a, **k)
+    return unittest.mock.patch.object(os, 'lstat', falso)
+
+
+def con_enlace_simulado(ruta_falsa):
+    """Hace que os.lstat diga que `ruta_falsa` es un symlink (corre en cualquier sistema, sin permiso de symlink)."""
+    real = os.lstat
+    objetivo = os.path.normcase(os.path.abspath(ruta_falsa))
+
+    def falso(p, *a, **k):
+        if os.path.normcase(os.path.abspath(p)) == objetivo:
+            return types.SimpleNamespace(st_mode=modo_stat.S_IFLNK | 0o777, st_file_attributes=0x410, st_reparse_tag=0xA000000C)
         return real(p, *a, **k)
     return unittest.mock.patch.object(os, 'lstat', falso)
 
@@ -222,7 +236,7 @@ def main():
         caso('estado da 0 con todo legible', rc == 0, out)
         caso('M-107: el modulo del orquestador quedo guardado en el registro',
              json.load(open(reg, encoding='utf-8')).get('modulo_orquestador') == 'sintel')
-        caso('M-107: sin --modulo, estado usa el guardado (sintel)', correr(orq, 'estado', '--sin-fichas')[0] == 0)
+        caso('M-107: sin --modulo, estado (que escribe) usa el guardado (sintel)', correr(orq, 'estado')[0] == 0)
         t = r.get('tablero') or {}
         caso('tablero: 4 tarjetas, 2 bloqueadas, conteo por columna (la tarjeta de la plantilla no cuenta)',
              t.get('total') == 4 and t.get('bloqueadas') == 2 and t.get('por_estado', {}).get('Bloqueado') == 2, t)
@@ -338,6 +352,8 @@ def main():
              and cv.get('pendientes') == 3 and len(ev.get('decisiones_nuevas') or []) == 3, out)
         rc, out = correr(orq, 'estado', '--alias', 'vieja')
         caso('M-107: la tabla dice A RECALCULAR y no PARA CURAR por error', 'A RECALCULAR' in out, out)
+        rc, out = correr(orq, 'listar')
+        caso('M-107: listar no muestra como curada una huella de M-106', rc == 0 and 'a recalcular' in out and '2026-12-01' not in out, out)
         fv = os.path.join(fdir, 'vieja-estado.md')
         caso('M-107: la ficha dice que la huella es a recalcular', os.path.isfile(fv) and 'Huella a recalcular' in open(fv, encoding='utf-8').read())
         rc, out = correr(orq, 'curado', '--alias', 'vieja', '--huella', ev['huella_id'])
@@ -349,6 +365,9 @@ def main():
         caso('M-107: despues de curar la version nueva, ya no es a recalcular y no hay pendientes',
              cv.get('a_recalcular') is False and cv.get('pendientes') == 0, cv)
         correr(orq, 'quitar', '--alias', 'vieja')
+
+        rc, out = correr(orq, 'listar', '--umbral', 'abc')
+        caso('M-107: un uso incorrecto sale con FRENA (1), no con SIN DATOS (2)', rc == 1 and 'uso incorrecto' in out, out)
 
         # --- ruta rota
         shutil.rmtree(otro)
@@ -376,6 +395,24 @@ def main():
         caso('asunto del commit con un email real: marcador', (g.get('commit') or {}).get('asunto') == '<dato-sensible>', g)
         correr(orq, 'quitar', '--alias', 'sens')
 
+        # --- symlinks simulados (no piden permiso): log, tablero y escritura de fichas
+        pl = proyecto_falso(base, 'lg-simulado', git=False)
+        pfl = cargar_pf()
+        with con_enlace_simulado(os.path.join(pl, 'cerebro-digital', 'log.md')):
+            lg_s = pfl.leer_log(pl)
+        caso('M-107: un log.md que es symlink (simulado) no se sigue: SIN DATOS del log', isinstance(lg_s, dict) and 'sin_datos' in lg_s, lg_s)
+        with con_enlace_simulado(os.path.join(pl, 'cerebro-digital', 'mod', 'backlog', 'tablero.json')):
+            tb_s = pfl.leer_tablero(pl, ['mod'], pfl._tablero_local())
+        caso('M-107: un tablero.json que es symlink (simulado) da SIN DATOS del tablero', isinstance(tb_s, dict) and 'sin_datos' in tb_s, tb_s)
+        fs = os.path.join(base, 'ficha-simulada.md')
+        with con_enlace_simulado(fs):
+            try:
+                pfl.escribir(fs, '# x\n')
+                escribio = True
+            except OSError:
+                escribio = False
+        caso('M-107: una ficha no se escribe a traves de un symlink (simulado)', not escribio)
+
         # --- symlinks
         enlazado = proyecto_falso(base, 'enlazado', git=False)
         afuera = os.path.join(base, 'afuera.md')
@@ -393,12 +430,16 @@ def main():
             e = json.loads(out[out.index('['):])[0]
             caso('un log.md que es symlink no se sigue', isinstance(e.get('log'), dict) and 'afuera' not in out, e.get('log'))
             correr(orq, 'quitar', '--alias', 'enlazado')
-        else:   # un symlink de archivo pide permiso de symlink en Windows: si no lo hay, el caso no corre y se informa
-            NO_CORRIDOS.append('log.md symlink (este equipo no deja crear symlinks de archivo)')
-            print('  -- no corrido: log.md symlink (este equipo no deja crear symlinks de archivo)')
+        else:   # no se pudo crear el symlink real: el caso de arriba (simulado) cubre la misma logica
+            print('  -- symlink real de log.md no creado en este equipo (permiso): cubierto por el enlace simulado')
 
         # --- M-107 (2): deteccion de junturas, sin depender de os.path.isjunction (3.12+)
         pf = cargar_pf()
+        raiz_repo = os.path.dirname(AQUI)
+        secciones = sorted(x for x in os.listdir(os.path.join(raiz_repo, 'cerebro-digital'))
+                           if os.path.isdir(os.path.join(raiz_repo, 'cerebro-digital', x)) and not x.startswith('.'))
+        caso('M-107: toda seccion del template de este repo esta en PLANTILLA (una nueva se suma a la lista)',
+             all(x in pf.PLANTILLA for x in secciones), [x for x in secciones if x not in pf.PLANTILLA])
         normal = os.path.join(base, 'carpeta-normal')
         os.makedirs(normal)
         archivo = os.path.join(normal, 'a.md')
@@ -410,7 +451,7 @@ def main():
             real_j = os.path.join(base, 'destino-juntura')
             os.makedirs(real_j)
             if juntura(jj, real_j):
-                caso('M-107: una juntura se detecta (con isjunction disponible)', pf.enlace(jj))
+                caso('M-107: una juntura se detecta (ruta general de cada Python)', pf.enlace(jj))
                 caso('M-107: una juntura se detecta SIN os.path.isjunction (ruta de Python 3.11)',
                      sin_isjunction(lambda: pf.enlace(jj)) is True)
                 caso('M-107: sin isjunction, una carpeta normal sigue sin ser enlace', sin_isjunction(lambda: pf.enlace(normal)) is False)
@@ -515,6 +556,28 @@ def main():
             os.rmdir(destino)
         else:
             no_corrido('juntura hacia afuera')
+
+        # --- juntura DENTRO de un modulo (M-107, auditoria): visible como ilegible; no se lee; no se cura
+        if os.name == 'nt':
+            ext = proyecto_falso(base, 'ext', git=False)
+            fuera_ext = os.path.join(base, 'fuera-ext')
+            escribir(os.path.join(fuera_ext, 'x.md'), '# fuera\n')
+            os.makedirs(os.path.join(ext, 'cerebro-digital', 'extra'))
+            if juntura(os.path.join(ext, 'cerebro-digital', 'extra', 'juntura'), fuera_ext):
+                correr(orq, 'agregar', '--alias', 'ext', '--ruta', ext)
+                rc, out = correr(orq, 'estado', '--alias', 'ext', '--json')
+                e = json.loads(out[out.index('['):])[0]
+                cx = e.get('conocimiento') or {}
+                caso('M-107: una juntura dentro de un modulo queda como ilegible (SIN DATOS visible)',
+                     any('extra/juntura/' in x for x in cx.get('ilegibles', [])), cx.get('ilegibles'))
+                caso('M-107: y no se leen ni se cuentan los archivos de afuera',
+                     not any(k.startswith('cerebro-digital/extra/juntura') for k in cx.get('nuevas', []) + cx.get('cambiadas', [])), cx)
+                rc, out = correr(orq, 'curado', '--alias', 'ext', '--huella', e['huella_id'])
+                caso('M-107: con una juntura dentro de un modulo, curado da SIN DATOS (2) y no avanza', rc == 2, out)
+                correr(orq, 'quitar', '--alias', 'ext')
+                os.rmdir(os.path.join(ext, 'cerebro-digital', 'extra', 'juntura'))
+            else:
+                no_corrido('M-107: juntura dentro de un modulo')
 
         # --- B: anidados y realpath al leer el registro
         p1 = proyecto_falso(base, 'p1', git=False)
