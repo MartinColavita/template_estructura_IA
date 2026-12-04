@@ -94,7 +94,7 @@ regenerarlo después de cambiar skills, scripts o decisiones.
 | `modulo-ejemplo/extraccion-reuniones/` | Insumo crudo de reuniones, sin consolidar |
 | `diseno/diseno-sistema.md` | Tokens y componentes visuales del producto |
 
-## 🛠️ Skills del Ecosistema (38 habilidades)
+## 🛠️ Skills del Ecosistema (39 habilidades)
 
 Registradas en `cerebro-digital/configuracion-ia/skills/` (fuente canónica) y reflejadas en los espejos `.claude/skills/`
 y `.agents/skills/`. Se agrupan por las **10 secciones de la Puerta de Skills** (`metadata.seccion` de cada skill;
@@ -116,6 +116,7 @@ el objeto del pedido, con su índice en `references/indice-seccion.md`. Las cinc
 - `atender-hallazgos`: recorre los hallazgos del Doctor uno por uno, con decisión humana en cada uno.
 - `documentar-aplicacion`: al cerrar un slice o la app, la guía de uso y la documentación técnica y funcional, generadas desde el Cerebro (`bin/generar-documentacion.py`) con pantallas de Stitch y diagramas, y pulidas sin inventar.
 - `mejorar-ecosistema`: autocorrección consultada: la IA registra en `mejoras.md` lo que detecta mal en arquitectura, reglas, skills o scripts y lo pregunta de a una; nunca lo aplica sola.
+- `portafolio`: un proyecto orquestador sigue a otros leyéndolos, nunca escribiendo en ellos (`bin/portafolio.py`): estado de cada uno en fichas generadas y aviso de conocimiento para curar cuando pasa el umbral, con el «sí» y por `cerebro-curator`.
 
 ### Tickets (`tickets`)
 
