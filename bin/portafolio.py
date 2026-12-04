@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Portafolio (M-106): un proyecto ORQUESTADOR sigue a otros proyectos independientes LEYENDOLOS, nunca escribiendo en ellos.
+"""Portafolio (M-106; correcciones M-107): un proyecto ORQUESTADOR sigue a otros proyectos independientes LEYENDOLOS, nunca escribiendo en ellos.
 
-    python -I bin/portafolio.py agregar --alias reproductor --ruta <carpeta del proyecto> [--umbral 10]
+    python -I bin/portafolio.py agregar --alias reproductor --ruta <carpeta del proyecto> [--umbral 10] [--modulo-seguido reproductor]
     python -I bin/portafolio.py quitar --alias reproductor
     python -I bin/portafolio.py listar [--json]
-    python -I bin/portafolio.py estado [--alias reproductor] [--json] [--sin-fichas]
+    python -I bin/portafolio.py estado [--alias reproductor] [--json] [--sin-fichas] [--modulo <modulo del orquestador>]
     python -I bin/portafolio.py curado --alias reproductor --huella <huella_id que dio estado --json>
-    Opciones comunes: [--raiz <orquestador>] (por defecto, este repositorio) [--modulo <modulo del orquestador>]
+    Opciones comunes: [--raiz <orquestador>] (por defecto, este repositorio)
 
 Tres estados, nunca dos:  0 = OK   1 = FRENA (una barrera; se dice cual)   2 = SIN DATOS (un proyecto no se pudo leer)
 `estado --alias x` relee todos para armar el indice: si OTRO proyecto da SIN DATOS, la salida tambien es 2 (se dice cual).
@@ -19,11 +19,16 @@ no saben que existen. Esto lo hace un script, determinista y sin modelo, siempre
 
 QUE HACE
 - agregar / quitar / listar: el registro VERSIONADO en cerebro-digital/configuracion-ia/portafolio.json del orquestador
-  (alias, ruta real y umbral). La ruta tiene que existir, tener cerebro-digital/, no ser de red, no ser el orquestador
-  ni estar adentro de el o contenerlo, ni estar anidada con otro proyecto del portafolio. Al leer el registro se
-  revalidan alias, ruta y umbral: uno que no vale FRENA. Las huellas (estado local, con hashes) van aparte, en
-  portafolio-huellas.json, que no se versiona (.gitignore).
-- estado: lee cada proyecto (SOLO LECTURA): su tablero local (cerebro-digital/*/backlog/, conteo por estado con las
+  (alias, ruta real, umbral y, si se fijan, los modulos de negocio). La ruta tiene que existir, tener cerebro-digital/,
+  no ser de red, no ser el orquestador ni estar adentro de el o contenerlo, ni estar anidada con otro proyecto del
+  portafolio. Al leer el registro se revalidan alias, ruta, umbral, modulos y el modulo del orquestador: uno que no vale
+  FRENA. Las huellas (estado local, con hashes) van aparte, en portafolio-huellas.json, que no se versiona (.gitignore).
+- MODULOS DE NEGOCIO (M-107): sólo cuenta el conocimiento del proyecto seguido, no la plantilla. Son los modulos de
+  negocio: las carpetas de cerebro-digital/ con al menos un .md, sin configuracion-ia/ ni modulo-ejemplo/ (que vienen
+  copiadas del template) ni las ocultas. Si el registro los fija (agregar --modulo-seguido, repetible), mandan; si no, se
+  detectan en cada corrida. Sin ningun modulo, el proyecto es SIN DATOS (no 0). El tablero, las decisiones, la
+  infraestructura y la huella se leen SOLO de esos modulos; el log.md del proyecto se lee entero (se dice en la ficha).
+- estado: lee cada proyecto (SOLO LECTURA): su tablero local (backlog/ de cada modulo, conteo por estado con las
   columnas de su tablero.json y las bloqueadas -columna con pide_motivo-), las ultimas entradas de su log.md (solo los
   titulos), sus decisiones (solo "DEC-nnn - titulo"; nuevas = las que no estaban en la ultima curacion), la ficha de
   infraestructura (solo si existe, su estado y fecha; nunca el contenido) y la rama y el ultimo commit (git local, sin
@@ -31,12 +36,22 @@ QUE HACE
   y el indice proyectos/portafolio-proyectos.md, con frontmatter, wikilinks y la marca "generada, no editar"; si alguna
   cambio, agrega una linea firmada por el script en cerebro-digital/log.md del orquestador. Es la EXCEPCION acotada de
   AGENTS.md: fichas de estado generadas, sin conocimiento de negocio; el conocimiento pasa por cerebro-curator.
-- UMBRAL DE CONOCIMIENTO: la huella (sha256 por archivo .md del cerebro-digital/ del proyecto, sin backlog/) se guarda
-  en el registro con `curado`. `estado` cuenta las fichas nuevas, cambiadas y borradas desde entonces y, si llegan al
-  umbral (10 por defecto, --umbral al agregar), marca el proyecto "para curar". `estado --json` da un huella_id (la
-  huella y las decisiones vistas); `curado --huella <id>` guarda la huella solo si el proyecto sigue igual que cuando
-  se mostro (si cambio, FRENA: se volveria curado algo que nadie vio). Lo corre la skill portafolio despues de que la
-  persona aprueba y el curador resume. Un archivo que no se puede leer es SIN DATOS de ese archivo, nunca "borrado".
+- MODULO DEL ORQUESTADOR: las fichas van a cerebro-digital/<modulo>/proyectos/. El modulo se guarda en el registro
+  (`modulo_orquestador`) con --modulo en agregar o estado. Sin modulo guardado (ni --modulo), estado FRENA antes de
+  leer nada: nunca adivina. cerebro-digital/modulo-ejemplo/ y configuracion-ia/ nunca reciben fichas.
+- UMBRAL DE CONOCIMIENTO: la huella (sha256 por archivo .md de los modulos de negocio, sin backlog/) se guarda en el
+  registro con `curado`, junto con su version (2) y los modulos. `estado` cuenta las fichas nuevas, cambiadas y borradas
+  desde entonces y, si llegan al umbral (10 por defecto, --umbral al agregar), marca el proyecto "para curar". Una
+  huella de otra version o de otros modulos (la de M-106 contaba todo el cerebro) es "a recalcular": no se compara, el
+  conteo arranca de cero y la fecha de la curacion anterior se muestra, pero no cuenta como curacion. `estado --json`
+  da un huella_id (la huella y las decisiones vistas); `curado --huella <id>` guarda la huella solo si el proyecto sigue
+  igual que cuando se mostro (si cambio, FRENA: se volveria curado algo que nadie vio). Lo corre la skill portafolio
+  despues de que la persona aprueba y el curador resume. Un archivo que no se puede leer es SIN DATOS de ese archivo,
+  nunca "borrado".
+- JUNTURAS (M-107): un symlink o una juntura de Windows no se sigue. Funciona en Python 3.11 y en 3.12+: en Windows, un
+  punto de reanalisis cuya etiqueta NO es la de la nube (OneDrive marca sus archivos asi y no son enlaces) cuenta como
+  enlace; una etiqueta desconocida tambien (falla cerrado). Si el Python no informa el punto de reanalisis, FRENA antes
+  de leer ningun proyecto.
 
 QUE NO HACE. Nunca escribe fuera del orquestador (ni un archivo en el proyecto seguido: git se corre con
 GIT_OPTIONAL_LOCKS=0 y sin red; no sigue symlinks). No copia el cuerpo de ninguna ficha ni titulos de tarjetas: solo
@@ -75,6 +90,11 @@ ULTIMAS_LOG = 5
 TOPE_ARCHIVOS = 5000
 TOPE_BYTES = 2 * 1024 * 1024        # por archivo que se hashea o se lee
 MARCA = 'Ficha GENERADA por bin/portafolio.py: no editar a mano (se pisa). Fuente: el proyecto seguido, sólo leído.'
+PLANTILLA = ('configuracion-ia', 'modulo-ejemplo')   # carpetas de cerebro-digital/ que vienen del template: no son del proyecto
+HUELLA_VERSION = 2    # M-107: la huella cuenta sólo los módulos de negocio; sin esta versión (o con otros módulos) es «a recalcular»
+ATRIBUTO_PUNTO_REANALISIS = 0x400          # FILE_ATTRIBUTE_REPARSE_POINT
+ETIQUETA_NUBE = 0x9000001A                 # marcadores de la nube (OneDrive): no son enlaces; el resto de los puntos, sí
+MASCARA_VARIANTE_NUBE = 0x0000F000
 
 
 def _tablero_local():
@@ -143,8 +163,17 @@ def umbral_valido(u):
     return isinstance(u, int) and not isinstance(u, bool) and u >= 1
 
 
+def modulo_valido(m):
+    """Un nombre de carpeta de negocio: alias válido y no de la plantilla."""
+    return isinstance(m, str) and bool(ALIAS.match(m)) and m not in PLANTILLA
+
+
+def lista_de_modulos(ms):
+    return isinstance(ms, list) and len(ms) > 0 and len(set(ms)) == len(ms) and all(modulo_valido(m) for m in ms)
+
+
 def cargar_registro(raiz):
-    """El registro, revalidado entero (alias, ruta y umbral). ValueError con el motivo si algo no vale."""
+    """El registro, revalidado entero (alias, ruta, umbral, modulos y modulo del orquestador). ValueError con el motivo si algo no vale."""
     p = ruta_registro(raiz)
     if not os.path.isfile(p):
         return {'umbral_por_defecto': UMBRAL, 'proyectos': []}
@@ -155,6 +184,9 @@ def cargar_registro(raiz):
     r.setdefault('umbral_por_defecto', UMBRAL)
     if not umbral_valido(r['umbral_por_defecto']):
         raise ValueError('umbral_por_defecto tiene que ser un entero de 1 o mas (es %r)' % (r['umbral_por_defecto'],))
+    if r.get('modulo_orquestador') is not None and not modulo_valido(r['modulo_orquestador']):
+        raise ValueError('modulo_orquestador no vale (%r): tiene que ser una carpeta del orquestador que no sea de la plantilla'
+                         % (r['modulo_orquestador'],))
     vistos = set()
     for x in r['proyectos']:
         if not isinstance(x, dict) or not isinstance(x.get('alias'), str) or not ALIAS.match(x['alias']):
@@ -171,6 +203,8 @@ def cargar_registro(raiz):
             raise ValueError('%s: la ruta es el orquestador, esta adentro o lo contiene' % x['alias'])
         if 'umbral' in x and not umbral_valido(x['umbral']):
             raise ValueError('%s: el umbral tiene que ser un entero de 1 o mas (es %r)' % (x['alias'], x['umbral']))
+        if x.get('modulos') is not None and not lista_de_modulos(x['modulos']):
+            raise ValueError('%s: modulos tiene que ser una lista de carpetas de negocio, sin repetir y sin las de la plantilla' % x['alias'])
         if os.path.exists(ruta) and os.path.normcase(os.path.realpath(ruta)) != os.path.normcase(os.path.abspath(ruta)):
             raise ValueError('%s: la ruta pasa por un symlink o una juntura (se guarda la ruta real)' % x['alias'])
     ps = r['proyectos']
@@ -191,13 +225,15 @@ def _guardar_json(p, datos):
 
 
 def guardar_registro(raiz, reg):
-    reg = {'umbral_por_defecto': reg['umbral_por_defecto'],
-           'proyectos': [dict((k, x[k]) for k in ('alias', 'ruta', 'umbral', 'agregado') if k in x) for x in reg['proyectos']]}
-    _guardar_json(ruta_registro(raiz), reg)
+    out = {'umbral_por_defecto': reg['umbral_por_defecto'],
+           'proyectos': [dict((k, x[k]) for k in ('alias', 'ruta', 'umbral', 'agregado', 'modulos') if k in x) for x in reg['proyectos']]}
+    if reg.get('modulo_orquestador'):
+        out['modulo_orquestador'] = reg['modulo_orquestador']
+    _guardar_json(ruta_registro(raiz), out)
 
 
 def cargar_huellas(raiz):
-    """{alias: {'huella', 'curado', 'decisiones_curadas'}} (estado local). Roto o ausente: vacio (nunca curado)."""
+    """{alias: {'huella', 'curado', 'decisiones_curadas', 'version', 'modulos'}} (estado local). Roto o ausente: vacio (nunca curado)."""
     try:
         with open(os.path.join(raiz, HUELLAS), encoding='utf-8-sig') as h:
             d = json.load(h)
@@ -222,36 +258,117 @@ def dentro(hijo, padre):
     return hijo == padre or hijo.startswith(padre.rstrip(os.sep) + os.sep)
 
 
-# ------------------------------------------------------------------------------------------------ lectura (solo)
-def huella(ruta, ilegibles=None):
-    """{ruta relativa: sha256} de cada .md de cerebro-digital/ del proyecto, sin backlog/ ni symlinks, con el hash del
-    archivo entero (por bloques). Un archivo que no se lee va a `ilegibles` (SIN DATOS de ese archivo), no a la huella.
-    None si no se puede tomar."""
-    base = os.path.join(ruta, 'cerebro-digital')
-    if not os.path.isdir(base) or enlace(base):
+# ------------------------------------------------------------------------------------------------ enlaces (M-107)
+def capacidad_enlaces():
+    """None si este Python puede detectar las junturas de Windows; si no, el motivo (se frena antes de leer nada)."""
+    if os.name != 'nt':
         return None
+    try:
+        st = os.lstat(AQUI)
+    except OSError as e:
+        return 'no se puede leer la carpeta del script (%s)' % type(e).__name__
+    if not hasattr(st, 'st_file_attributes') or not hasattr(st, 'st_reparse_tag'):
+        return 'Python %s no informa el punto de reanalisis; usar 3.11 o mas nuevo' % '.'.join(map(str, sys.version_info[:2]))
+    return None
+
+
+def enlace(p):
+    """Un symlink o una juntura de Windows: no se sigue. Sin os.path.isjunction (3.12+): en Windows, un punto de
+    reanalisis cuya etiqueta NO es la de la nube (OneDrive marca sus archivos asi y no son enlaces)."""
+    if os.path.islink(p):
+        return True
+    if hasattr(os.path, 'isjunction') and os.path.isjunction(p):   # 3.12+: la detección directa
+        return True
+    if os.name != 'nt':
+        return False
+    try:
+        st = os.lstat(p)
+    except OSError:
+        return False
+    if not getattr(st, 'st_file_attributes', 0) & ATRIBUTO_PUNTO_REANALISIS:
+        return False
+    etiqueta = (getattr(st, 'st_reparse_tag', 0) or 0) & 0xFFFFFFFF
+    return (etiqueta & ~MASCARA_VARIANTE_NUBE) != ETIQUETA_NUBE   # las variantes de la nube usan los bits 12 a 15
+
+
+def con_symlink(p, ruta):
+    """True si el archivo o alguna carpeta entre el y el proyecto es un symlink o una juntura (no se sigue)."""
+    tope = os.path.normcase(os.path.abspath(ruta))
+    while os.path.normcase(os.path.abspath(p)) != tope and os.path.dirname(p) != p:
+        if enlace(p):
+            return True
+        p = os.path.dirname(p)
+    return False
+
+
+# ------------------------------------------------------------------------------------------------ alcance (M-107)
+def modulos_de(ruta, registrados=None):
+    """Los modulos de negocio que se siguen. Si el registro los fija, mandan. Si no, las carpetas de cerebro-digital/ con
+    al menos un .md, sin la plantilla (configuracion-ia/, modulo-ejemplo/) ni las ocultas; un enlace cuenta (y da SIN DATOS
+    despues, nunca se calla). Lista ordenada."""
+    if registrados:
+        return sorted(registrados)
+    base = os.path.join(ruta, 'cerebro-digital')
+    out = []
+    for n in sorted(os.listdir(base)):
+        p = os.path.join(base, n)
+        if n in PLANTILLA or n.startswith('.') or not os.path.isdir(p):
+            continue
+        if enlace(p) or any(a.endswith('.md') for _, _, archivos in os.walk(p) for a in archivos):
+            out.append(n)
+    return out
+
+
+def alcance(ruta, registrados=None):
+    """(modulos, motivo): motivo = por qué no se puede seguir el conocimiento (SIN DATOS), o None."""
+    try:
+        mods = modulos_de(ruta, registrados)
+    except OSError as ex:
+        return [], 'no se pudo listar cerebro-digital/ (%s)' % type(ex).__name__
+    if not mods:
+        return [], ('no tiene módulo de negocio en cerebro-digital/ (sólo la plantilla: configuracion-ia/ y modulo-ejemplo/); '
+                    'se fija con agregar --modulo-seguido')
+    for m in mods:
+        d = os.path.join(ruta, 'cerebro-digital', m)
+        if not os.path.isdir(d):
+            return [], 'el módulo %s no existe en el proyecto' % titulo_seguro(m, 60)
+        if enlace(d):
+            return [], 'el módulo %s es un symlink o una juntura: no se sigue' % titulo_seguro(m, 60)
+    return mods, None
+
+
+# ------------------------------------------------------------------------------------------------ lectura (solo)
+def huella(ruta, mods, ilegibles=None):
+    """{ruta relativa: sha256} de cada .md de los modulos de negocio (cerebro-digital/<modulo>/), sin backlog/ ni enlaces,
+    con el hash del archivo entero (por bloques). Un archivo que no se lee, o un enlace, va a `ilegibles` (SIN DATOS de
+    ese archivo), no a la huella. None si no se puede tomar (un modulo que no existe o es enlace, o pasa del tope)."""
     ilegibles = [] if ilegibles is None else ilegibles
     out = {}
-    for d, dirs, archivos in os.walk(base):
-        dirs[:] = sorted(x for x in dirs if x != 'backlog' and not x.startswith('.') and not enlace(os.path.join(d, x)))
-        for a in sorted(archivos):
-            if not a.endswith('.md'):
-                continue
-            p = os.path.join(d, a)
-            if enlace(p):
-                continue
-            if len(out) >= TOPE_ARCHIVOS:
-                return None
-            rel = os.path.relpath(p, ruta).replace('\\', '/')
-            try:
-                s = hashlib.sha256()
-                with open(p, 'rb') as h:
-                    for bloque in iter(lambda: h.read(1024 * 1024), b''):
-                        s.update(bloque)
-            except OSError:
-                ilegibles.append(rel)
-                continue
-            out[rel] = s.hexdigest()
+    for m in mods:
+        base = os.path.join(ruta, 'cerebro-digital', m)
+        if not os.path.isdir(base) or enlace(base):
+            return None
+        for d, dirs, archivos in os.walk(base):
+            dirs[:] = sorted(x for x in dirs if x != 'backlog' and not x.startswith('.') and not enlace(os.path.join(d, x)))
+            for a in sorted(archivos):
+                if not a.endswith('.md'):
+                    continue
+                p = os.path.join(d, a)
+                rel = os.path.relpath(p, ruta).replace('\\', '/')
+                if enlace(p):
+                    ilegibles.append(rel)
+                    continue
+                if len(out) >= TOPE_ARCHIVOS:
+                    return None
+                try:
+                    s = hashlib.sha256()
+                    with open(p, 'rb') as h:
+                        for bloque in iter(lambda: h.read(1024 * 1024), b''):
+                            s.update(bloque)
+                except OSError:
+                    ilegibles.append(rel)
+                    continue
+                out[rel] = s.hexdigest()
     return out
 
 
@@ -263,9 +380,9 @@ def comparar(antes, ahora, ilegibles=()):
     return nuevas, cambiadas, borradas
 
 
-def leer_tablero(ruta, tl):
-    """Conteo por estado de cada backlog local del proyecto. None si no tiene ninguno; {'sin_datos': motivo} si falla."""
-    backlogs = sorted(d for d in glob.glob(os.path.join(ruta, 'cerebro-digital', '*', 'backlog')) if os.path.isdir(d))
+def leer_tablero(ruta, mods, tl):
+    """Conteo por estado de cada backlog local de los modulos. None si no tiene ninguno; {'sin_datos': motivo} si falla."""
+    backlogs = sorted(b for b in (os.path.join(ruta, 'cerebro-digital', m, 'backlog') for m in mods) if os.path.isdir(b))
     if not backlogs:
         return None
     if any(con_symlink(b, ruta) for b in backlogs):
@@ -298,21 +415,6 @@ def leer_tablero(ruta, tl):
             'bloqueadas': bloqueadas, 'enlazadas_sin_datos': enlazadas, 'backlogs': [os.path.relpath(b, ruta).replace('\\', '/') for b in backlogs]}
 
 
-def enlace(p):
-    """Un symlink o una juntura de Windows: no se sigue."""
-    return os.path.islink(p) or bool(getattr(os.path, "isjunction", lambda x: False)(p))
-
-
-def con_symlink(p, ruta):
-    """True si el archivo o alguna carpeta entre el y el proyecto es un symlink o una juntura (no se sigue)."""
-    tope = os.path.normcase(os.path.abspath(ruta))
-    while os.path.normcase(os.path.abspath(p)) != tope and os.path.dirname(p) != p:
-        if enlace(p):
-            return True
-        p = os.path.dirname(p)
-    return False
-
-
 def leer_log(ruta):
     """Los ultimos titulos del log; None si no hay log.md; {'sin_datos': motivo} si es enlace, ilegible o > 2 MB."""
     p = os.path.join(ruta, 'cerebro-digital', 'log.md')
@@ -328,11 +430,11 @@ def leer_log(ruta):
     return titulos[-ULTIMAS_LOG:][::-1]
 
 
-def leer_decisiones(ruta, ilegibles=None):
-    """[(DEC-nnn, titulo)] de todos los decisiones.md del proyecto. None si no hay ninguno. Uno ilegible o > 2 MB va a
+def leer_decisiones(ruta, mods, ilegibles=None):
+    """[(DEC-nnn, titulo)] de los decisiones.md de los modulos. None si no hay ninguno. Uno ilegible o > 2 MB va a
     `ilegibles` (SIN DATOS de ese archivo, se muestra), nunca se calla."""
     ilegibles = [] if ilegibles is None else ilegibles
-    archivos = sorted(glob.glob(os.path.join(ruta, 'cerebro-digital', '*', 'arquitectura', 'decisiones.md')))
+    archivos = [p for p in (os.path.join(ruta, 'cerebro-digital', m, 'arquitectura', 'decisiones.md') for m in mods) if os.path.lexists(p)]
     if not archivos:
         return None
     out, vistos = [], set()
@@ -352,10 +454,12 @@ def leer_decisiones(ruta, ilegibles=None):
     return out
 
 
-def leer_infra(ruta):
-    """Solo existencia, estado y fecha de la ficha de infraestructura (el contenido puede traer secretos: no se lee)."""
+def leer_infra(ruta, mods):
+    """Solo existencia, estado y fecha de la ficha de infraestructura de cada modulo (el contenido puede traer secretos: no se lee)."""
     out = []
-    for p in sorted(glob.glob(os.path.join(ruta, 'cerebro-digital', '*', 'arquitectura', 'infraestructura.md'))):
+    for p in [os.path.join(ruta, 'cerebro-digital', m, 'arquitectura', 'infraestructura.md') for m in mods]:
+        if not os.path.lexists(p):
+            continue
         rel = os.path.relpath(p, ruta).replace('\\', '/')
         if con_symlink(p, ruta):
             out.append({'ficha': rel, 'sin_datos': 'es un symlink o una juntura (o su carpeta): no se sigue'})
@@ -406,28 +510,39 @@ def estado_de(p, umbral_def, tl, hu=None):
     if enlace(os.path.join(ruta, 'cerebro-digital')):
         e['sin_datos'] = 'cerebro-digital/ es un symlink o una juntura: no se sigue'
         return e
+    mods, motivo = alcance(ruta, p.get('modulos'))
+    if motivo:
+        e['sin_datos'] = motivo
+        return e
+    e['modulos'] = mods
+    e['modulos_fijados'] = bool(p.get('modulos'))
     ilegibles = []
-    ahora = huella(ruta, ilegibles)
+    ahora = huella(ruta, mods, ilegibles)
     hu = hu or {}
     if ahora is None:
-        e['sin_datos'] = 'no se pudo tomar la huella del cerebro (pasa de %d archivos o no se lee)' % TOPE_ARCHIVOS
+        e['sin_datos'] = 'no se pudo tomar la huella del cerebro (pasa de %d archivos, o no se lee)' % TOPE_ARCHIVOS
         return e
-    nuevas, cambiadas, borradas = comparar(hu.get('huella'), ahora, ilegibles)
+    vigente = hu.get('version') == HUELLA_VERSION and hu.get('modulos') == mods
+    a_recalcular = 'huella' in hu and not vigente     # una huella vieja: no se compara, el conteo arranca de cero
+    nuevas, cambiadas, borradas = comparar(hu.get('huella') if vigente else None, ahora, ilegibles)
     umbral = int(p.get('umbral') or umbral_def)
     pendientes = len(nuevas) + len(cambiadas) + len(borradas)
     decs_ilegibles = []
-    decs = leer_decisiones(ruta, decs_ilegibles)
-    vistas = set(hu.get('decisiones_curadas') or [])
+    decs = leer_decisiones(ruta, mods, decs_ilegibles)
+    vistas = set(hu.get('decisiones_curadas') or []) if vigente else set()
     e.update({
-        'tablero': leer_tablero(ruta, tl),
+        'tablero': leer_tablero(ruta, mods, tl),
         'log': leer_log(ruta),
         'decisiones': decs,
         'decisiones_ilegibles': decs_ilegibles,
         'decisiones_nuevas': [d for d in (decs or []) if d[0] not in vistas],
-        'infraestructura': leer_infra(ruta),
+        'infraestructura': leer_infra(ruta, mods),
         'git': leer_git(ruta),
         'huella_id': id_huella(ahora, [d[0] for d in (decs or [])]),
-        'conocimiento': {'curado': hu.get('curado') or None, 'ilegibles': sorted(ilegibles), 'nuevas': nuevas, 'cambiadas': cambiadas,
+        'conocimiento': {'curado': hu.get('curado') if vigente else None,
+                         'a_recalcular': a_recalcular,
+                         'curado_anterior': hu.get('curado') if a_recalcular else None,
+                         'ilegibles': sorted(ilegibles), 'nuevas': nuevas, 'cambiadas': cambiadas,
                          'borradas': borradas, 'pendientes': pendientes, 'umbral': umbral,
                          'para_curar': pendientes >= umbral},
     })
@@ -435,12 +550,19 @@ def estado_de(p, umbral_def, tl, hu=None):
 
 
 # ------------------------------------------------------------------------------------------------ fichas (orquestador)
-def modulo_orquestador(raiz, modulo):
-    if modulo:
-        d = os.path.join(raiz, 'cerebro-digital', modulo)
-        return d if ALIAS.match(modulo) and os.path.isdir(d) else None
-    mods = sorted(os.path.dirname(d) for d in glob.glob(os.path.join(raiz, 'cerebro-digital', '*', 'arquitectura')) if os.path.isdir(d))
-    return mods[0] if len(mods) == 1 else None
+def modulo_destino(raiz, reg, pedido):
+    """La carpeta cerebro-digital/<modulo>/ del orquestador donde van las fichas: el --modulo, o el guardado en el registro.
+    (carpeta, None) o (None, motivo de FRENA). Nunca adivina ni escribe en la plantilla."""
+    m = pedido or reg.get('modulo_orquestador')
+    if not m:
+        return None, ('FRENA: no se sabe en qué módulo del orquestador escribir las fichas. Pasá --modulo <módulo> una vez '
+                      '(queda guardado en el registro).')
+    if not modulo_valido(m):
+        return None, 'FRENA: %s no es un módulo del orquestador que reciba fichas (modulo-ejemplo y configuracion-ia son de la plantilla).' % titulo_seguro(m, 60)
+    d = os.path.join(raiz, 'cerebro-digital', m)
+    if not os.path.isdir(d) or enlace(d):
+        return None, 'FRENA: el módulo %s no existe en el orquestador o es un symlink o una juntura.' % m
+    return d, None
 
 
 def ficha(e):
@@ -454,9 +576,14 @@ def ficha(e):
         L += ['**SIN DATOS**: %s. Nada se leyó del proyecto.' % e['sin_datos'], '']
         return '\n'.join(L)
     c = e['conocimiento']
+    origen = 'fijados en el registro' if e.get('modulos_fijados') else 'detectados: carpetas de cerebro-digital/ con .md, sin la plantilla'
     L += ['## Conocimiento (umbral de curación)', '',
-          '- Última curación: %s' % (c['curado'] or 'nunca'),
-          '- Fichas nuevas: %d · cambiadas: %d · borradas: %d (umbral: %d)' % (len(c['nuevas']), len(c['cambiadas']), len(c['borradas']), c['umbral']),
+          '- Módulos de negocio seguidos: %s (%s)' % (', '.join('`%s`' % titulo_seguro(m, 60) for m in e['modulos']), origen),
+          '- Última curación: %s' % (c['curado'] or 'nunca')]
+    if c['a_recalcular']:
+        L.append('- **Huella a recalcular**: es de otra versión o de otro alcance (la de M-106 contaba todo el cerebro); no se compara. '
+                 'Su curación anterior (%s) no cuenta para estos módulos.' % (c['curado_anterior'] or 'nunca'))
+    L += ['- Fichas nuevas: %d · cambiadas: %d · borradas: %d (umbral: %d)' % (len(c['nuevas']), len(c['cambiadas']), len(c['borradas']), c['umbral']),
           '- Ilegibles (SIN DATOS, no cuentan como borradas): %d' % len(c['ilegibles']),
           '- **%s**' % ('PARA CURAR: se pasa a la skill `portafolio`, que pide el «sí» y delega en `cerebro-curator`' if c['para_curar'] else 'Bajo el umbral: nada para curar todavía'), '']
     for rot, lista in (('Ilegibles', c['ilegibles']), ('Nuevas', c['nuevas']), ('Cambiadas', c['cambiadas']), ('Borradas', c['borradas'])):
@@ -465,7 +592,7 @@ def ficha(e):
     L += ['', '## Tablero', '']
     t = e['tablero']
     if t is None:
-        L.append('Sin tablero local (`cerebro-digital/*/backlog/`): el tablero del proyecto, si tiene, está en otra herramienta.')
+        L.append('Sin tablero local (`cerebro-digital/<modulo>/backlog/` de los módulos seguidos): el tablero del proyecto, si tiene, está en otra herramienta.')
     elif 'sin_datos' in t:
         L.append('SIN DATOS: %s.' % t['sin_datos'])
     else:
@@ -484,7 +611,7 @@ def ficha(e):
     if e.get('decisiones_ilegibles'):
         L.append('SIN DATOS: no se pudieron leer %s (ilegibles o de más de 2 MB).' % ', '.join('`%s`' % titulo_seguro(x) for x in e['decisiones_ilegibles']))
     if e['decisiones'] is None:
-        L.append('Sin `arquitectura/decisiones.md`.')
+        L.append('Sin `arquitectura/decisiones.md` en los módulos seguidos.')
     else:
         L.append('- Total: %d · nuevas desde la última curación: %d' % (len(e['decisiones']), len(e['decisiones_nuevas'])))
         L += ['- %s — %s (nueva)' % d for d in e['decisiones_nuevas']]
@@ -492,7 +619,7 @@ def ficha(e):
     L += [('- `%s` — SIN DATOS: %s' % (titulo_seguro(x['ficha']), x['sin_datos'])) if 'sin_datos' in x else
           '- `%s` — estado %s, actualizada %s (el contenido no se copia)' % (titulo_seguro(x['ficha']), titulo_seguro(x['estado'], 30), titulo_seguro(x['fecha'], 30))
           for x in e['infraestructura']] \
-        or ['Sin ficha `arquitectura/infraestructura.md`.']
+        or ['Sin ficha `arquitectura/infraestructura.md` en los módulos seguidos.']
     L += ['', '## Código (git local, sin red)', '']
     g = e['git']
     if g is None:
@@ -516,8 +643,11 @@ def indice(estados):
         t, c = e['tablero'], e['conocimiento']
         tt = '—' if t is None else ('SIN DATOS' if 'sin_datos' in t else str(t['total']))
         tb = '—' if t is None else ('SIN DATOS' if 'sin_datos' in t else str(t['bloqueadas']))
-        L.append('| `%s` | [[%s-estado]] | %s | %s | %s |' % (e['alias'], e['alias'], tt, tb,
-                 ('PARA CURAR (%d de %d)' if c['para_curar'] else '%d de %d') % (c['pendientes'], c['umbral'])))
+        if c['a_recalcular']:
+            conoc = 'A RECALCULAR (%d de %d)' % (c['pendientes'], c['umbral'])
+        else:
+            conoc = ('PARA CURAR (%d de %d)' if c['para_curar'] else '%d de %d') % (c['pendientes'], c['umbral'])
+        L.append('| `%s` | [[%s-estado]] | %s | %s | %s |' % (e['alias'], e['alias'], tt, tb, conoc))
     return '\n'.join(L) + '\n'
 
 
@@ -571,6 +701,11 @@ def accion(a):
         if es_red(a.ruta):
             print('FRENA: la ruta es de red; el portafolio sólo lee carpetas locales.')
             return FRENA
+        if a.modulo:
+            _, motivo = modulo_destino(raiz, reg, a.modulo)
+            if motivo:
+                print(motivo)
+                return FRENA
         ruta = os.path.realpath(os.path.abspath(a.ruta))
         if not os.path.isdir(os.path.join(ruta, 'cerebro-digital')):
             print('FRENA: %s no existe o no tiene cerebro-digital/.' % ruta)
@@ -584,13 +719,31 @@ def accion(a):
         if a.umbral is not None and a.umbral < 1:
             print('FRENA: el umbral tiene que ser 1 o más.')
             return FRENA
+        pedidos = a.modulo_seguido or []
+        if pedidos:
+            if not lista_de_modulos(pedidos) or len(set(pedidos)) != len(pedidos):
+                print('FRENA: --modulo-seguido tiene que ser una carpeta de negocio, sin repetir: configuracion-ia y modulo-ejemplo son de la plantilla.')
+                return FRENA
+            for m in pedidos:
+                if not os.path.isdir(os.path.join(ruta, 'cerebro-digital', m)):
+                    print('FRENA: el módulo %s no existe en %s.' % (titulo_seguro(m, 60), os.path.join(ruta, 'cerebro-digital')))
+                    return FRENA
+        mods, motivo = alcance(ruta, sorted(pedidos) if pedidos else None)
+        if motivo:
+            print('FRENA: %s no se puede seguir: %s.' % (ruta, motivo))
+            return FRENA
         nuevo = {'alias': a.alias, 'ruta': ruta, 'agregado': hoy()}
         if a.umbral is not None:
             nuevo['umbral'] = a.umbral
+        if pedidos:
+            nuevo['modulos'] = sorted(pedidos)
         reg['proyectos'].append(nuevo)
         reg['proyectos'].sort(key=lambda x: x['alias'])
+        if a.modulo:
+            reg['modulo_orquestador'] = a.modulo
         guardar_registro(raiz, reg)
-        print('OK: %s agregado al portafolio (%s). Nunca se curó: el primer `estado` cuenta todo su cerebro como nuevo.' % (a.alias, ruta))
+        print('OK: %s agregado al portafolio (%s). Módulos de negocio: %s (%s). Nunca se curó: el primer `estado` cuenta todo ese conocimiento como nuevo.'
+              % (a.alias, ruta, ', '.join(titulo_seguro(m, 60) for m in mods), 'fijados' if pedidos else 'detectados'))
         return OK
 
     if a.accion == 'quitar':
@@ -625,13 +778,17 @@ def accion(a):
             print('FRENA: falta --huella <huella_id> (el que mostró estado --json y la persona aprobó).')
             return FRENA
         ruta = x['ruta']
+        mods, motivo = alcance(ruta, x.get('modulos')) if os.path.isdir(ruta) else ([], 'la ruta no existe')
+        if motivo:
+            print('SIN DATOS: %s: %s. La huella no se actualizó.' % (a.alias, motivo))
+            return SIN_DATOS
         ilegibles = []
-        h = huella(ruta, ilegibles) if os.path.isdir(ruta) else None
+        h = huella(ruta, mods, ilegibles)
         if h is None or ilegibles:
             print('SIN DATOS: no se pudo leer entero el cerebro de %s; la huella no se actualizó.' % a.alias)
             return SIN_DATOS
         decs_ileg = []
-        decs = [d[0] for d in (leer_decisiones(ruta, decs_ileg) or [])]
+        decs = [d[0] for d in (leer_decisiones(ruta, mods, decs_ileg) or [])]
         if decs_ileg:
             print('SIN DATOS: no se pudieron leer las decisiones de %s; la huella no se actualizó.' % a.alias)
             return SIN_DATOS
@@ -640,9 +797,9 @@ def accion(a):
                   'muestra y se cura lo nuevo; la huella no se actualizó.' % (a.alias, a.huella, id_huella(h, decs)))
             return FRENA
         hs = cargar_huellas(raiz)
-        hs[a.alias] = {'huella': h, 'curado': hoy(), 'decisiones_curadas': decs}
+        hs[a.alias] = {'huella': h, 'curado': hoy(), 'decisiones_curadas': decs, 'version': HUELLA_VERSION, 'modulos': mods}
         guardar_huellas(raiz, hs)
-        print('OK: huella de %s actualizada (%d fichas, %d decisiones).' % (a.alias, len(h), len(decs)))
+        print('OK: huella de %s actualizada (%d fichas de %s, %d decisiones).' % (a.alias, len(h), ', '.join(titulo_seguro(m, 60) for m in mods), len(decs)))
         return OK
 
     # estado
@@ -656,16 +813,23 @@ def accion(a):
     if not proys:
         print('SIN DATOS: el portafolio está vacío (agregar --alias --ruta).')
         return SIN_DATOS
+    if not a.sin_fichas:
+        # el modulo del orquestador se resuelve ANTES de leer nada: sin modulo, no se escribe ni se adivina
+        destino, motivo = modulo_destino(raiz, reg, a.modulo)
+        if motivo:
+            print(motivo)
+            return FRENA
+        if a.modulo and reg.get('modulo_orquestador') != a.modulo:
+            reg['modulo_orquestador'] = a.modulo
+            guardar_registro(raiz, reg)
+            if not a.json:
+                print('OK: módulo del orquestador guardado en el registro: %s.' % a.modulo)
     tl = _tablero_local()
     hs = cargar_huellas(raiz)
     todos, otros_sin_datos = [], []
     estados = [estado_de(p, reg['umbral_por_defecto'], tl, hs.get(p['alias'])) for p in proys]
     if not a.sin_fichas:
-        mod = modulo_orquestador(raiz, a.modulo)
-        if not mod:
-            print('FRENA: no se sabe en qué módulo del orquestador escribir las fichas (--modulo).')
-            return FRENA
-        carpeta = os.path.join(mod, 'proyectos')
+        carpeta = os.path.join(destino, 'proyectos')
         if con_symlink(carpeta, raiz):
             print('FRENA: %s (o una carpeta de su camino) es un symlink o una juntura: no se escribe nada.' % os.path.relpath(carpeta, raiz))
             return FRENA
@@ -690,8 +854,9 @@ def accion(a):
                 continue
             c, t = e['conocimiento'], e['tablero']
             tt = 'sin tablero local' if t is None else ('tablero SIN DATOS' if 'sin_datos' in t else '%d tarjetas, %d bloqueadas' % (t['total'], t['bloqueadas']))
+            marca = ' -> A RECALCULAR (huella de otra versión)' if c['a_recalcular'] else (' -> PARA CURAR' if c['para_curar'] else '')
             print('%s: %s; %d decisiones nuevas; conocimiento %d de %d%s' % (
-                e['alias'], tt, len(e['decisiones_nuevas']), c['pendientes'], c['umbral'], ' -> PARA CURAR' if c['para_curar'] else ''))
+                e['alias'], tt, len(e['decisiones_nuevas']), c['pendientes'], c['umbral'], marca))
     if otros_sin_datos:
         print('SIN DATOS en el indice: %s (otros proyectos del portafolio).' % ', '.join(otros_sin_datos))
         return SIN_DATOS
@@ -706,7 +871,9 @@ def main():
     ap.add_argument('--umbral', type=int)
     ap.add_argument('--huella')
     ap.add_argument('--raiz')
-    ap.add_argument('--modulo')
+    ap.add_argument('--modulo', help='modulo del orquestador donde van las fichas (se guarda en el registro)')
+    ap.add_argument('--modulo-seguido', action='append', dest='modulo_seguido',
+                    help='modulo de negocio del proyecto seguido (repetible; con agregar)')
     ap.add_argument('--json', action='store_true')
     ap.add_argument('--sin-fichas', action='store_true')
     a = ap.parse_args()
@@ -715,6 +882,10 @@ def main():
         return FRENA
     if a.accion == 'agregar' and not a.ruta:
         print('FRENA: falta --ruta.')
+        return FRENA
+    motivo = capacidad_enlaces()
+    if motivo:
+        print('FRENA: no se pueden detectar las junturas de Windows con este Python (%s). No se lee ningún proyecto.' % motivo)
         return FRENA
     try:
         return accion(a)

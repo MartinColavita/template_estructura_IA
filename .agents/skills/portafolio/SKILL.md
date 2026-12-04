@@ -42,20 +42,39 @@ el resultado en criollo y, cuando hay conocimiento para curar, pide el «sí» y
 
 | Pedido | Comando | Qué se muestra |
 |---|---|---|
-| «Sumá el proyecto X a <orquestador>» | `python -I bin/portafolio.py agregar --alias <x> --ruta <carpeta> [--umbral N]` | Alta o el motivo del freno (ruta sin `cerebro-digital/`, de red, el propio orquestador, alias repetido) |
+| «Sumá el proyecto X a <orquestador>» | `python -I bin/portafolio.py agregar --alias <x> --ruta <carpeta> [--umbral N] [--modulo-seguido <m>]` | Alta o el motivo del freno (ruta sin `cerebro-digital/`, de red, el propio orquestador, alias repetido, sin módulo de negocio) |
 | «Sacá el proyecto X» | `python -I bin/portafolio.py quitar --alias <x>` | Que se sacó del registro; su ficha generada queda hasta que la borre una persona |
 | «¿Qué proyectos sigo?» | `python -I bin/portafolio.py listar` | Alias, ruta, última curación y umbral |
-| «Estado de los proyectos» / «actualizá el portafolio» | `python -I bin/portafolio.py estado [--alias <x>] [--json]` | Por proyecto: tarjetas y bloqueadas, decisiones nuevas, conocimiento pendiente contra el umbral y su `huella_id`; las fichas en `cerebro-digital/<modulo>/proyectos/` (sin «sí»: excepción de arriba) |
+| «Estado de los proyectos» / «actualizá el portafolio» | `python -I bin/portafolio.py estado [--alias <x>] [--json] [--modulo <m>]` | Por proyecto: tarjetas y bloqueadas, decisiones nuevas, conocimiento pendiente contra el umbral y su `huella_id`; las fichas en `cerebro-digital/<modulo>/proyectos/` (sin «sí»: excepción de arriba). `--modulo` se pide la primera vez: queda guardado en el registro |
 | (después de aprobar el resumen del curador) | `python -I bin/portafolio.py curado --alias <x> --huella <huella_id>` | Huella actualizada; si el proyecto cambió desde lo mostrado, FRENA y se vuelve a `estado` |
 
 Salidas: `0` OK, `1` FRENA (se dice cuál barrera), `2` SIN DATOS (se nombra el proyecto). Agregar o quitar escribe
-el registro versionado del orquestador (`cerebro-digital/configuracion-ia/portafolio.json`: alias, ruta y umbral; las
-huellas van aparte, en `portafolio-huellas.json`, que no se versiona): se muestra el comando y se corre con el «sí»
-de la persona. Un registro editado a mano con un alias, una ruta o un umbral que no valen FRENA al leerse.
+el registro versionado del orquestador (`cerebro-digital/configuracion-ia/portafolio.json`: alias, ruta, umbral, los
+módulos de negocio fijados y el módulo del orquestador; las huellas van aparte, en `portafolio-huellas.json`, que no se
+versiona): se muestra el comando y se corre con el «sí» de la persona. Un registro editado a mano que no vale FRENA al leerse.
+
+## Qué cuenta como conocimiento del proyecto
+
+- **Sólo los módulos de negocio** del proyecto seguido: las carpetas de `cerebro-digital/` con algún `.md`, sin
+  `configuracion-ia/` ni `modulo-ejemplo/` (vienen copiadas del template) ni las ocultas. El tablero, las decisiones, la
+  infraestructura y la huella se leen de esos módulos. Si el registro los fija (`agregar --modulo-seguido <m>`, repetible),
+  mandan; si no, se detectan en cada corrida y la ficha dice cuáles son.
+- Un proyecto que sólo tiene la plantilla es **SIN DATOS** (no «0 pendientes»): hay que fijarle su módulo de negocio.
+- El `log.md` del proyecto se lee entero: si todavía es el copiado del template, sus entradas se ven hasta que el proyecto
+  escriba las suyas (la ficha lo dice).
+- **Huella de otra versión.** Una huella tomada antes de M-107 (la que contaba todo el cerebro) es **A RECALCULAR**: no se
+  compara; el conteo arranca de cero, la última curación se muestra pero no cuenta, y se cura de nuevo con el `huella_id`
+  que muestra `estado`. Nunca se toma como curado algo que nadie vio.
+
+## El módulo del orquestador
+
+Las fichas van a `cerebro-digital/<modulo>/proyectos/`. Ese módulo se pasa **una vez** con `--modulo` (en `agregar` o
+`estado`) y queda en el registro. Sin módulo guardado, `estado` **frena antes de leer nada**: nunca adivina ni escribe en
+`modulo-ejemplo/`, que es de la plantilla.
 
 ## Curar el conocimiento (umbral)
 
-1. `estado` compara la huella del cerebro de cada proyecto (un hash por ficha, sin el backlog) con la de la última
+1. `estado` compara la huella de los módulos de negocio de cada proyecto (un hash por ficha, sin el backlog) con la de la última
    curación. Si las fichas nuevas, cambiadas y borradas llegan al umbral (10 por defecto), el proyecto queda
    **PARA CURAR**.
 2. Se muestra el aviso, en criollo: *«El reproductor tiene 12 fichas nuevas o cambiadas desde la última vez (el
