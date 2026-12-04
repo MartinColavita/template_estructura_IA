@@ -954,8 +954,16 @@ def main():
         return SIN_DATOS
     plataformas = encontrar(repo)
     if not plataformas:
-        print('SIN DATOS -- no hay ningun pipeline en %s (.github/workflows/*.yml, .gitlab-ci.yml, azure-pipelines*.yml): '
-              'no hay nada que verificar.' % repo)
+        motivo = ('no hay ningun pipeline en %s (.github/workflows/*.yml, .gitlab-ci.yml, azure-pipelines*.yml): '
+                  'no hay nada que verificar.' % repo)
+        if a.json:
+            # --json siempre sale como JSON (mismo esquema que con pipelines), tambien cuando no hay nada que mirar
+            print(json.dumps({'estado': 'SIN DATOS', 'estado_yaml': 'SIN DATOS', 'plataforma_confirmada': confirmada or None,
+                              'repo': repo, 'plataformas': {}, 'chequeos': [], 'profundo': bool(a.profundo),
+                              'archivos_sin_datos': [], 'avisos': [], 'no_mira': list(NO_MIRA), 'motivo': motivo},
+                             ensure_ascii=True, indent=1))
+        else:
+            print('SIN DATOS -- ' + motivo)
         return SIN_DATOS
     R, AMB = Resultado(), Ambientes(a.ambientes, a.modulo)
     lock = leer_lock(repo)

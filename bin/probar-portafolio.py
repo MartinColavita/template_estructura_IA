@@ -249,7 +249,7 @@ def main():
             correr(orq, 'agregar', '--alias', 'enlazado', '--ruta', enlazado)
             rc, out = correr(orq, 'estado', '--alias', 'enlazado', '--json')
             e = json.loads(out[out.index('['):])[0]
-            caso('un log.md que es symlink no se sigue', e.get('log') is None and 'afuera' not in out, e.get('log'))
+            caso('un log.md que es symlink no se sigue', isinstance(e.get('log'), dict) and 'afuera' not in out, e.get('log'))
             correr(orq, 'quitar', '--alias', 'enlazado')
         else:
             print('  SIN DATOS un log.md que es symlink no se sigue: el sistema no deja crear symlinks (caso no corrido)')
@@ -272,6 +272,91 @@ def main():
                 os.rmdir(destino)
             else:
                 print('  SIN DATOS juntura: mklink /J no corrio (caso no corrido)')
+
+        # --- A: cerebro-digital/ o un backlog enlazados (juntura; en Windows no pide permisos)
+        def juntura(destino, origen):
+            return os.name == 'nt' and subprocess.run(['cmd', '/c', 'mklink', '/J', destino, origen], capture_output=True).returncode == 0
+        real = proyecto_falso(base, 'cerebro-real', git=False)
+        envuelto = os.path.join(base, 'envuelto')
+        os.makedirs(envuelto)
+        if juntura(os.path.join(envuelto, 'cerebro-digital'), os.path.join(real, 'cerebro-digital')):
+            correr(orq, 'agregar', '--alias', 'envuelto', '--ruta', envuelto)
+            rc, out = correr(orq, 'estado', '--alias', 'envuelto', '--json')
+            e = json.loads(out[out.index('['):])[0]
+            caso('A: cerebro-digital/ que es juntura: SIN DATOS del proyecto (2), no se sigue',
+                 rc == 2 and 'sin_datos' in e and 'tablero' not in e, out)
+            correr(orq, 'quitar', '--alias', 'envuelto')
+            os.rmdir(os.path.join(envuelto, 'cerebro-digital'))
+        else:
+            print('  SIN DATOS A cerebro-digital juntura: mklink /J no corrio (caso no corrido)')
+        conbl = proyecto_falso(base, 'con-backlog-enlazado', git=False)
+        fuera_bl = os.path.join(real, 'cerebro-digital', 'mod', 'backlog')
+        dest_bl = os.path.join(conbl, 'cerebro-digital', 'otro', 'backlog')
+        os.makedirs(os.path.dirname(dest_bl), exist_ok=True)
+        if juntura(dest_bl, fuera_bl):
+            correr(orq, 'agregar', '--alias', 'conbl', '--ruta', conbl)
+            rc, out = correr(orq, 'estado', '--alias', 'conbl', '--json')
+            e = json.loads(out[out.index('['):])[0]
+            caso('A: un backlog que es juntura: el tablero da SIN DATOS, no se cuenta', 'sin_datos' in (e.get('tablero') or {}), e.get('tablero'))
+            correr(orq, 'quitar', '--alias', 'conbl')
+            os.rmdir(dest_bl)
+        else:
+            print('  SIN DATOS A backlog juntura: mklink /J no corrio (caso no corrido)')
+
+        # --- C: nombres de columna y de archivo pasan por los detectores
+        cc = proyecto_falso(base, 'columnas', git=False)
+        b = os.path.join(cc, 'cerebro-digital', 'mod', 'backlog')
+        cfg = json.load(open(os.path.join(b, 'tablero.json'), encoding='utf-8'))
+        cfg['columnas'].insert(2, {'nombre': 'Espera 30123456', 'grupo': 'en_curso'})
+        escribir(os.path.join(b, 'tablero.json'), json.dumps(cfg))
+        tarjeta(b, 7, 'Espera 30123456')
+        escribir(os.path.join(cc, 'cerebro-digital', 'mod', 'funcional', 'juan.perez@empresa.com.ar.md'), '# x\n')
+        escribir(os.path.join(cc, 'cerebro-digital', 'mod', 'arquitectura', 'infraestructura.md'),
+                 '---\nestado: token=abcdef123456\nlast_updated: 2026-12-01\n---\n')
+        correr(orq, 'agregar', '--alias', 'columnas', '--ruta', cc)
+        correr(orq, 'estado', '--alias', 'columnas')
+        fc = open(os.path.join(fdir, 'columnas-estado.md'), encoding='utf-8').read()
+        caso('C: columna, nombre de archivo y estado de infraestructura sensibles: marcador',
+             '30123456' not in fc and 'juan.perez' not in fc and 'abcdef123456' not in fc and '<dato-sensible>' in fc, fc)
+
+        # --- D: decisiones.md de mas de 2 MB: SIN DATOS explicito
+        escribir(os.path.join(cc, 'cerebro-digital', 'mod', 'arquitectura', 'decisiones.md'), '## DEC-001 — x\n' + 'a' * (2 * 1024 * 1024 + 10))
+        rc, out = correr(orq, 'estado', '--alias', 'columnas', '--json')
+        e = json.loads(out[out.index('['):])[0]
+        fc = open(os.path.join(fdir, 'columnas-estado.md'), encoding='utf-8').read()
+        caso('D: decisiones.md de mas de 2 MB: SIN DATOS explicito en el JSON y en la ficha',
+             e.get('decisiones_ilegibles') and 'SIN DATOS: no se pudieron leer' in fc, e.get('decisiones_ilegibles'))
+        rc, out = correr(orq, 'curado', '--alias', 'columnas', '--huella', e['huella_id'])
+        caso('D: curado con decisiones ilegibles: SIN DATOS, no avanza', rc == 2, out)
+
+        # --- E: estado --alias con OTRO proyecto roto: la salida es 2
+        roto = proyecto_falso(base, 'roto-luego', git=False)
+        correr(orq, 'agregar', '--alias', 'rotoluego', '--ruta', roto)
+        shutil.rmtree(roto)
+        rc, out = correr(orq, 'estado', '--alias', 'reproductor')
+        caso('E: estado --alias x con otro proyecto en SIN DATOS: salida 2 y lo nombra', rc == 2 and 'rotoluego' in out, out)
+        correr(orq, 'quitar', '--alias', 'rotoluego')
+        correr(orq, 'quitar', '--alias', 'columnas')
+
+        # --- B: anidados y realpath al leer el registro
+        p1 = proyecto_falso(base, 'p1', git=False)
+        os.makedirs(os.path.join(p1, 'sub', 'cerebro-digital'))
+        bueno_b = open(reg, encoding='utf-8').read()
+        escribir(reg, json.dumps({'umbral_por_defecto': 10, 'proyectos': [{'alias': 'a', 'ruta': p1}, {'alias': 'b', 'ruta': os.path.join(p1, 'sub')}]}))
+        rc, out = correr(orq, 'estado')
+        caso('B: registro a mano con a=p1 y b=p1/sub FRENA al leer', rc == 1 and 'anidados' in out, out)
+        alias_p1 = os.path.join(base, 'alias-p1')
+        if juntura(alias_p1, p1):
+            escribir(reg, json.dumps({'umbral_por_defecto': 10, 'proyectos': [{'alias': 'a', 'ruta': alias_p1}]}))
+            rc, out = correr(orq, 'listar')
+            caso('B: una ruta del registro que pasa por una juntura FRENA al leer', rc == 1, out)
+            escribir(reg, json.dumps({'umbral_por_defecto': 10, 'proyectos': [{'alias': 'a', 'ruta': p1}, {'alias': 'b', 'ruta': alias_p1}]}))
+            rc, out = correr(orq, 'listar')
+            caso('B: el mismo proyecto por la ruta real y por una juntura FRENA', rc == 1, out)
+            os.rmdir(alias_p1)
+        else:
+            print('  SIN DATOS B juntura: mklink /J no corrio (caso no corrido)')
+        escribir(reg, bueno_b)
 
         # --- registro editado a mano: se revalida al leer
         bueno = open(reg, encoding='utf-8').read()

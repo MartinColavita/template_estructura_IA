@@ -9,6 +9,9 @@
     Opciones comunes: [--raiz <orquestador>] (por defecto, este repositorio) [--modulo <modulo del orquestador>]
 
 Tres estados, nunca dos:  0 = OK   1 = FRENA (una barrera; se dice cual)   2 = SIN DATOS (un proyecto no se pudo leer)
+`estado --alias x` relee todos para armar el indice: si OTRO proyecto da SIN DATOS, la salida tambien es 2 (se dice cual).
+Un log.md o un decisiones.md ilegible, de mas de 2 MB o enlazado es SIN DATOS explicito en la ficha, nunca "no tiene".
+cerebro-digital/ o un backlog que es symlink o juntura: SIN DATOS (del proyecto o de su tablero), no se sigue.
 
 POR QUE EXISTE. Un proyecto que coordina a otros (un orquestador) necesita saber como esta cada uno -tablero, ultimos
 cambios del Cerebro, decisiones, infraestructura, rama- sin abrirlos uno por uno y SIN tocarlos: los proyectos seguidos
@@ -122,7 +125,8 @@ def sensible(s):
 def titulo_seguro(s, tope=140):
     """Un titulo del proyecto seguido, en una linea, o el marcador si los detectores dan positivo."""
     s = una_linea(s, 10 ** 6)
-    return SENSIBLE if sensible(s) else una_linea(s, tope)
+    sin_ext = re.sub(r'\.[A-Za-z0-9]{1,5}$', '', s)   # un nombre de archivo: el email no termina en ".md"
+    return SENSIBLE if sensible(s) or sensible(sin_ext) or sensible(re.split(r'[\/]', sin_ext)[-1]) else una_linea(s, tope)
 
 
 def id_huella(h, decisiones):
@@ -165,6 +169,13 @@ def cargar_registro(raiz):
             raise ValueError('%s: la ruta es el orquestador, esta adentro o lo contiene' % x['alias'])
         if 'umbral' in x and not umbral_valido(x['umbral']):
             raise ValueError('%s: el umbral tiene que ser un entero de 1 o mas (es %r)' % (x['alias'], x['umbral']))
+        if os.path.exists(ruta) and os.path.normcase(os.path.realpath(ruta)) != os.path.normcase(os.path.abspath(ruta)):
+            raise ValueError('%s: la ruta pasa por un symlink o una juntura (se guarda la ruta real)' % x['alias'])
+    ps = r['proyectos']
+    for i in range(len(ps)):
+        for j in range(i + 1, len(ps)):
+            if dentro(ps[i]['ruta'], ps[j]['ruta']) or dentro(ps[j]['ruta'], ps[i]['ruta']):
+                raise ValueError('%s y %s estan anidados (uno adentro del otro)' % (ps[i]['alias'], ps[j]['alias']))
     return r
 
 
@@ -215,7 +226,7 @@ def huella(ruta, ilegibles=None):
     archivo entero (por bloques). Un archivo que no se lee va a `ilegibles` (SIN DATOS de ese archivo), no a la huella.
     None si no se puede tomar."""
     base = os.path.join(ruta, 'cerebro-digital')
-    if not os.path.isdir(base):
+    if not os.path.isdir(base) or enlace(base):
         return None
     ilegibles = [] if ilegibles is None else ilegibles
     out = {}
@@ -255,6 +266,8 @@ def leer_tablero(ruta, tl):
     backlogs = sorted(d for d in glob.glob(os.path.join(ruta, 'cerebro-digital', '*', 'backlog')) if os.path.isdir(d))
     if not backlogs:
         return None
+    if any(con_symlink(b, ruta) for b in backlogs):
+        return {'sin_datos': 'un backlog (o su carpeta) es un symlink o una juntura: no se sigue'}
     if tl is None:
         return {'sin_datos': 'no se pudo cargar bin/tablero-local.py'}
     total, por_estado, por_grupo, bloqueadas = 0, {}, {}, 0
@@ -293,19 +306,24 @@ def con_symlink(p, ruta):
 
 
 def leer_log(ruta):
+    """Los ultimos titulos del log; None si no hay log.md; {'sin_datos': motivo} si es enlace, ilegible o > 2 MB."""
     p = os.path.join(ruta, 'cerebro-digital', 'log.md')
-    if not os.path.isfile(p) or con_symlink(p, ruta):
+    if not os.path.lexists(p):
         return None
+    if con_symlink(p, ruta):
+        return {'sin_datos': 'log.md es un symlink o una juntura: no se sigue'}
     try:
         t = leer(p)
-    except OSError:
-        return None
+    except OSError as ex:
+        return {'sin_datos': 'log.md no se pudo leer (%s)' % titulo_seguro(ex, 80)}
     titulos = [titulo_seguro(m.group(1)) for m in re.finditer(r'^## (.+)$', t, re.M)]
     return titulos[-ULTIMAS_LOG:][::-1]
 
 
-def leer_decisiones(ruta):
-    """[(DEC-nnn, titulo)] de todos los decisiones.md del proyecto. None si no hay ninguno."""
+def leer_decisiones(ruta, ilegibles=None):
+    """[(DEC-nnn, titulo)] de todos los decisiones.md del proyecto. None si no hay ninguno. Uno ilegible o > 2 MB va a
+    `ilegibles` (SIN DATOS de ese archivo, se muestra), nunca se calla."""
+    ilegibles = [] if ilegibles is None else ilegibles
     archivos = sorted(p for p in glob.glob(os.path.join(ruta, 'cerebro-digital', '*', 'arquitectura', 'decisiones.md'))
                       if not con_symlink(p, ruta))
     if not archivos:
@@ -315,6 +333,7 @@ def leer_decisiones(ruta):
         try:
             t = leer(p)
         except OSError:
+            ilegibles.append(os.path.relpath(p, ruta).replace('\\', '/'))
             continue
         for m in re.finditer(r'^## (DEC-\d{3,})\s*[—–-]+\s*(.+)$', t, re.M):
             if m.group(1) not in vistos:
@@ -371,6 +390,9 @@ def estado_de(p, umbral_def, tl, hu=None):
     if not ruta or es_red(ruta) or not os.path.isdir(ruta) or not os.path.isdir(os.path.join(ruta, 'cerebro-digital')):
         e['sin_datos'] = 'la ruta no existe, es de red o no tiene cerebro-digital/'
         return e
+    if enlace(os.path.join(ruta, 'cerebro-digital')):
+        e['sin_datos'] = 'cerebro-digital/ es un symlink o una juntura: no se sigue'
+        return e
     ilegibles = []
     ahora = huella(ruta, ilegibles)
     hu = hu or {}
@@ -380,12 +402,14 @@ def estado_de(p, umbral_def, tl, hu=None):
     nuevas, cambiadas, borradas = comparar(hu.get('huella'), ahora, ilegibles)
     umbral = int(p.get('umbral') or umbral_def)
     pendientes = len(nuevas) + len(cambiadas) + len(borradas)
-    decs = leer_decisiones(ruta)
+    decs_ilegibles = []
+    decs = leer_decisiones(ruta, decs_ilegibles)
     vistas = set(hu.get('decisiones_curadas') or [])
     e.update({
         'tablero': leer_tablero(ruta, tl),
         'log': leer_log(ruta),
         'decisiones': decs,
+        'decisiones_ilegibles': decs_ilegibles,
         'decisiones_nuevas': [d for d in (decs or []) if d[0] not in vistas],
         'infraestructura': leer_infra(ruta),
         'git': leer_git(ruta),
@@ -424,7 +448,7 @@ def ficha(e):
           '- **%s**' % ('PARA CURAR: se pasa a la skill `portafolio`, que pide el «sí» y delega en `cerebro-curator`' if c['para_curar'] else 'Bajo el umbral: nada para curar todavía'), '']
     for rot, lista in (('Ilegibles', c['ilegibles']), ('Nuevas', c['nuevas']), ('Cambiadas', c['cambiadas']), ('Borradas', c['borradas'])):
         if lista:
-            L.append('%s: %s%s' % (rot, ', '.join('`%s`' % x for x in lista[:20]), ' (y %d más)' % (len(lista) - 20) if len(lista) > 20 else ''))
+            L.append('%s: %s%s' % (rot, ', '.join('`%s`' % titulo_seguro(x) for x in lista[:20]), ' (y %d más)' % (len(lista) - 20) if len(lista) > 20 else ''))
     L += ['', '## Tablero', '']
     t = e['tablero']
     if t is None:
@@ -433,18 +457,24 @@ def ficha(e):
         L.append('SIN DATOS: %s.' % t['sin_datos'])
     else:
         L += ['- Tarjetas: %d · bloqueadas: %d' % (t['total'], t['bloqueadas']), '', '| Estado | Tarjetas |', '|---|---|']
-        L += ['| %s | %d |' % (una_linea(k, 40), v) for k, v in t['por_estado'].items()]
+        L += ['| %s | %d |' % (titulo_seguro(k, 40), v) for k, v in t['por_estado'].items()]
         L += ['', 'Por grupo: %s' % (', '.join('%s %d' % kv for kv in t['por_grupo'].items()) or 'ninguna')]
     L += ['', '## Últimas entradas del log', '']
-    L += ['- %s' % x for x in e['log']] if e['log'] else ['SIN DATOS: no tiene `cerebro-digital/log.md` o está vacío.']
+    if isinstance(e['log'], dict):
+        L.append('SIN DATOS: %s.' % e['log']['sin_datos'])
+    else:
+        L += ['- %s' % x for x in e['log']] if e['log'] else ['Sin entradas: no tiene `cerebro-digital/log.md` o está vacío.']
     L += ['', '## Decisiones', '']
+    if e.get('decisiones_ilegibles'):
+        L.append('SIN DATOS: no se pudieron leer %s (ilegibles o de más de 2 MB).' % ', '.join('`%s`' % titulo_seguro(x) for x in e['decisiones_ilegibles']))
     if e['decisiones'] is None:
-        L.append('SIN DATOS: no tiene `arquitectura/decisiones.md`.')
+        L.append('Sin `arquitectura/decisiones.md`.')
     else:
         L.append('- Total: %d · nuevas desde la última curación: %d' % (len(e['decisiones']), len(e['decisiones_nuevas'])))
         L += ['- %s — %s (nueva)' % d for d in e['decisiones_nuevas']]
     L += ['', '## Infraestructura', '']
-    L += ['- `%s` — estado %s, actualizada %s (el contenido no se copia)' % (x['ficha'], x['estado'], x['fecha']) for x in e['infraestructura']] \
+    L += ['- `%s` — estado %s, actualizada %s (el contenido no se copia)' % (titulo_seguro(x['ficha']), titulo_seguro(x['estado'], 30), titulo_seguro(x['fecha'], 30))
+          for x in e['infraestructura']] \
         or ['Sin ficha `arquitectura/infraestructura.md`.']
     L += ['', '## Código (git local, sin red)', '']
     g = e['git']
@@ -583,7 +613,11 @@ def accion(a):
         if h is None or ilegibles:
             print('SIN DATOS: no se pudo leer entero el cerebro de %s; la huella no se actualizó.' % a.alias)
             return SIN_DATOS
-        decs = [d[0] for d in (leer_decisiones(ruta) or [])]
+        decs_ileg = []
+        decs = [d[0] for d in (leer_decisiones(ruta, decs_ileg) or [])]
+        if decs_ileg:
+            print('SIN DATOS: no se pudieron leer las decisiones de %s; la huella no se actualizó.' % a.alias)
+            return SIN_DATOS
         if id_huella(h, decs) != a.huella:
             print('FRENA: %s cambió desde el estado que se aprobó (huella %s, ahora %s). Se corre estado de nuevo, se '
                   'muestra y se cura lo nuevo; la huella no se actualizó.' % (a.alias, a.huella, id_huella(h, decs)))
@@ -607,6 +641,7 @@ def accion(a):
         return SIN_DATOS
     tl = _tablero_local()
     hs = cargar_huellas(raiz)
+    todos, otros_sin_datos = [], []
     estados = [estado_de(p, reg['umbral_por_defecto'], tl, hs.get(p['alias'])) for p in proys]
     if not a.sin_fichas:
         mod = modulo_orquestador(raiz, a.modulo)
@@ -618,7 +653,11 @@ def accion(a):
         for e in estados:
             if escribir(os.path.join(carpeta, '%s-estado.md' % e['alias']), ficha(e)):
                 cambiadas.append('%s-estado.md' % e['alias'])
+        # E: con --alias el indice se arma releyendo todos (lo mas simple); si otro da SIN DATOS, la salida es 2 igual
         todos = estados if not a.alias else [estado_de(p, reg['umbral_por_defecto'], tl, hs.get(p['alias'])) for p in reg['proyectos']]
+        if any('sin_datos' in x for x in todos):
+            pedidos = set(x['alias'] for x in estados)
+            otros_sin_datos = [x['alias'] for x in todos if 'sin_datos' in x and x['alias'] not in pedidos]
         if escribir(os.path.join(carpeta, 'portafolio-proyectos.md'), indice(todos)):
             cambiadas.append('portafolio-proyectos.md')
         firmar_log(raiz, cambiadas)
@@ -633,6 +672,9 @@ def accion(a):
             tt = 'sin tablero local' if t is None else ('tablero SIN DATOS' if 'sin_datos' in t else '%d tarjetas, %d bloqueadas' % (t['total'], t['bloqueadas']))
             print('%s: %s; %d decisiones nuevas; conocimiento %d de %d%s' % (
                 e['alias'], tt, len(e['decisiones_nuevas']), c['pendientes'], c['umbral'], ' -> PARA CURAR' if c['para_curar'] else ''))
+    if otros_sin_datos:
+        print('SIN DATOS en el indice: %s (otros proyectos del portafolio).' % ', '.join(otros_sin_datos))
+        return SIN_DATOS
     return SIN_DATOS if any('sin_datos' in e for e in estados) else OK
 
 
