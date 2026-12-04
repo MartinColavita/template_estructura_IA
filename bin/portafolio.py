@@ -514,7 +514,7 @@ def leer_log(ruta, de_la_plantilla=frozenset()):
     try:
         t = leer(p)
     except OSError as ex:
-        return {'sin_datos': 'log.md no se pudo leer (%s)' % titulo_seguro(ex, 80)}
+        return {'sin_datos': 'log.md no se pudo leer (%s)' % type(ex).__name__}
     titulos = [titulo_seguro(m.group(1)) for m in re.finditer(r'^## (.+)$', t, re.M) if m.group(1).strip() not in de_la_plantilla]
     return titulos[-ULTIMAS_LOG:][::-1]
 
@@ -670,7 +670,8 @@ def para_mostrar(e):
         tb['por_grupo'] = {titulo_seguro(k, 60): v for k, v in tb['por_grupo'].items()}
         tb['backlogs'] = [titulo_seguro(x, 200) for x in tb['backlogs']]
         out['tablero'] = tb
-    out['infraestructura'] = [dict(x, ficha=titulo_seguro(x['ficha'], 200)) if 'ficha' in x else x for x in e['infraestructura']]
+    out['infraestructura'] = [dict(x, ficha=titulo_seguro(x['ficha'], 200), estado=titulo_seguro(x.get('estado', ''), 30),
+                                   fecha=titulo_seguro(x.get('fecha', ''), 30)) if 'ficha' in x else x for x in e['infraestructura']]
     out['modulos'] = [titulo_seguro(m, 80) for m in e.get('modulos', [])]
     return out
 
@@ -831,6 +832,9 @@ def accion(a):
         if not os.path.isdir(os.path.join(ruta, 'cerebro-digital')):
             print('FRENA: %s no existe o no tiene cerebro-digital/.' % ruta)
             return FRENA
+        if enlace(os.path.join(ruta, 'cerebro-digital')) or enlace(ruta):
+            print('FRENA: cerebro-digital/ (o la carpeta del proyecto) es un symlink o una juntura: no se sigue.')
+            return FRENA
         if dentro(ruta, raiz) or dentro(raiz, ruta):
             print('FRENA: la ruta es el orquestador, está adentro o lo contiene.')
             return FRENA
@@ -957,6 +961,10 @@ def accion(a):
             print(motivo)
             return FRENA
         if a.modulo and reg.get('modulo_orquestador') != a.modulo:
+            if con_symlink(os.path.join(destino, 'proyectos'), raiz):
+                print('FRENA: %s (o una carpeta de su camino) es un symlink o una juntura: no se escribe nada.'
+                      % os.path.relpath(os.path.join(destino, 'proyectos'), raiz))
+                return FRENA
             reg['modulo_orquestador'] = a.modulo
             guardar_registro(raiz, reg)
             if not a.json:

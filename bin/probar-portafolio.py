@@ -604,12 +604,9 @@ def main():
         envuelto = os.path.join(base, 'envuelto')
         os.makedirs(envuelto)
         if montar(os.path.join(envuelto, 'cerebro-digital'), os.path.join(real, 'cerebro-digital')):
-            correr(orq, 'agregar', '--alias', 'envuelto', '--ruta', envuelto)
-            rc, out = correr(orq, 'estado', '--alias', 'envuelto', '--json')
-            e = json.loads(out[out.index('['):])[0]
-            caso('A: cerebro-digital/ que es juntura: SIN DATOS del proyecto (2), no se sigue',
-                 rc == 2 and 'sin_datos' in e and 'tablero' not in e, out)
-            correr(orq, 'quitar', '--alias', 'envuelto')
+            rc_a, out_a = correr(orq, 'agregar', '--alias', 'envuelto', '--ruta', envuelto)
+            caso('A: el alta de un proyecto cuyo cerebro-digital/ es juntura FRENA (1), no dice OK', rc_a == 1 and 'juntura' in out_a, out_a)
+            caso('A: y no entra al registro', 'envuelto' not in open(reg, encoding='utf-8').read())
             os.rmdir(os.path.join(envuelto, 'cerebro-digital'))
         else:
             no_corrido('A: cerebro-digital/ juntura')
@@ -807,6 +804,15 @@ def main():
 
         # --- Q5: el proyecto lg-simulado no se toco (hash de todo su arbol)
         caso('Q5: el proyecto lg-simulado no cambio (hash de todo el arbol)', foto(pl) == foto_pl_inicial)
+
+        # --- S5: el --json no muestra un token que venga en el estado de la infraestructura
+        inf = proyecto_falso(base, 'inf', git=False)
+        escribir(os.path.join(inf, 'cerebro-digital', 'mod', 'arquitectura', 'infraestructura.md'),
+                 '---\nestado: token=abcdef123456\nlast_updated: 2026-12-01\n---\n')
+        correr(orq, 'agregar', '--alias', 'inf', '--ruta', inf)
+        rc, out = correr(orq, 'estado', '--alias', 'inf', '--json', '--sin-fichas')
+        caso('M-107: el --json no muestra un token de la infraestructura', 'abcdef123456' not in out, out)
+        correr(orq, 'quitar', '--alias', 'inf')
 
         # --- S4: el --json no muestra un nombre de archivo con un email real (sale como marcador)
         sens2 = proyecto_falso(base, 'sens2', git=False)
