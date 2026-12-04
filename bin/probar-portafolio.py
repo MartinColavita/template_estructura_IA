@@ -610,6 +610,25 @@ def main():
             os.rmdir(os.path.join(envuelto, 'cerebro-digital'))
         else:
             no_corrido('A: cerebro-digital/ juntura')
+        if os.name == 'nt':
+            jl = proyecto_falso(base, 'jl', git=False)
+            correr(orq, 'agregar', '--alias', 'jl', '--ruta', jl)
+            shutil.rmtree(os.path.join(jl, 'cerebro-digital'))
+            if juntura(os.path.join(jl, 'cerebro-digital'), os.path.join(real, 'cerebro-digital')):
+                rc, out = correr(orq, 'listar')
+                caso('A6: listar de un proyecto cuyo cerebro-digital/ es juntura da SIN DATOS (2), no «nunca»',
+                     rc == 2 and 'SIN DATOS' in out and 'nunca' not in out, out)
+                os.rmdir(os.path.join(jl, 'cerebro-digital'))
+            else:
+                no_corrido('A6: listar con cerebro-digital/ juntura')
+            correr(orq, 'quitar', '--alias', 'jl')
+            jr = os.path.join(base, 'jr-proyecto')
+            if juntura(jr, real):
+                rc, out = correr(orq, 'agregar', '--alias', 'jr', '--ruta', jr)
+                caso('B: el alta con la carpeta del proyecto como juntura FRENA (1)', rc == 1 and 'juntura' in out, out)
+                os.rmdir(jr)
+            else:
+                no_corrido('B: carpeta del proyecto como juntura')
         conbl = proyecto_falso(base, 'con-backlog-enlazado', git=False)
         fuera_bl = os.path.join(real, 'cerebro-digital', 'mod', 'backlog')
         dest_bl = os.path.join(conbl, 'cerebro-digital', 'otro', 'backlog')
@@ -808,15 +827,16 @@ def main():
         # --- S5: el --json no muestra un token que venga en el estado de la infraestructura
         inf = proyecto_falso(base, 'inf', git=False)
         escribir(os.path.join(inf, 'cerebro-digital', 'mod', 'arquitectura', 'infraestructura.md'),
-                 '---\nestado: token=abcdef123456\nlast_updated: 2026-12-01\n---\n')
+                 '---\nestado: ghp_abcdefghijklmnopqrstuvwxyz0123456789ABCD\nlast_updated: 2026-12-01\n---\n')
         correr(orq, 'agregar', '--alias', 'inf', '--ruta', inf)
         rc, out = correr(orq, 'estado', '--alias', 'inf', '--json', '--sin-fichas')
-        caso('M-107: el --json no muestra un token de la infraestructura', 'abcdef123456' not in out, out)
+        caso('M-107: el --json no muestra un token de la infraestructura (ni un trozo)', 'ghp_abcdef' not in out and 'ABCD' not in out, out)
         correr(orq, 'quitar', '--alias', 'inf')
 
         # --- S4: el --json no muestra un nombre de archivo con un email real (sale como marcador)
         sens2 = proyecto_falso(base, 'sens2', git=False)
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'funcional', 'juan.perez@empresa.com.ar.md'), '# x\n')
+        escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'juan.perez@empresa.com.ar', 'x.md'), '# y\n')
         correr(orq, 'agregar', '--alias', 'sens2', '--ruta', sens2)
         rc, out = correr(orq, 'estado', '--alias', 'sens2', '--json', '--sin-fichas')
         caso('M-107: el --json no muestra un nombre de archivo con un email real', 'juan.perez' not in out and '<dato-sensible>' in out, out)

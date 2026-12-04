@@ -389,6 +389,8 @@ def secciones_excluidas(ruta):
 
 def alcance(ruta, registrados=None):
     """(modulos, motivo): motivo = por qué no se puede seguir el conocimiento (SIN DATOS), o None."""
+    if enlace(os.path.join(ruta, 'cerebro-digital')):
+        return [], 'cerebro-digital/ es un symlink o una juntura: no se sigue'
     try:
         mods = modulos_de(ruta, registrados)
     except OSError as ex:
@@ -560,8 +562,8 @@ def leer_infra(ruta, mods):
             if m:
                 e = re.search(r'^estado:\s*(\S+)', m.group(1), re.M)
                 f = re.search(r'^last_updated:\s*(\S+)', m.group(1), re.M)
-                estado = una_linea(e.group(1), 30) if e else '?'
-                fecha = una_linea(f.group(1), 30) if f else '?'
+                estado = una_linea(e.group(1), 10 ** 6) if e else '?'
+                fecha = una_linea(f.group(1), 10 ** 6) if f else '?'
         except OSError:
             out.append({'ficha': rel, 'sin_datos': 'no se pudo leer (ilegible o de mas de 2 MB)'})
             continue
@@ -655,6 +657,21 @@ def modulo_destino(raiz, reg, pedido):
     return d, None
 
 
+def ruta_segura(x, tope=400):
+    """Una ruta relativa del proyecto, saneada componente por componente (un email en una carpeta tambien cuenta)."""
+    return '/'.join(titulo_seguro(c, tope) for c in str(x).split('/'))
+
+
+def _infra_segura(x):
+    y = dict(x)
+    if 'ficha' in y:
+        y['ficha'] = ruta_segura(y['ficha'], 200)
+    for k in ('estado', 'fecha'):
+        if k in y:
+            y[k] = titulo_seguro(y[k], 30)
+    return y
+
+
 def para_mostrar(e):
     """La copia de un estado que se imprime con --json: nombres de archivo, de columna y de carpeta pasan por los detectores."""
     if 'sin_datos' in e:
@@ -662,16 +679,16 @@ def para_mostrar(e):
     out = dict(e)
     c = dict(e['conocimiento'])
     for k in ('nuevas', 'cambiadas', 'borradas', 'ilegibles'):
-        c[k] = [titulo_seguro(x, 400) for x in c[k]]
+        c[k] = [ruta_segura(x, 400) for x in c[k]]
     out['conocimiento'] = c
     if e.get('tablero') and 'sin_datos' not in e['tablero']:
         tb = dict(e['tablero'])
         tb['por_estado'] = {titulo_seguro(k, 60): v for k, v in tb['por_estado'].items()}
         tb['por_grupo'] = {titulo_seguro(k, 60): v for k, v in tb['por_grupo'].items()}
-        tb['backlogs'] = [titulo_seguro(x, 200) for x in tb['backlogs']]
+        tb['backlogs'] = [ruta_segura(x, 200) for x in tb['backlogs']]
         out['tablero'] = tb
-    out['infraestructura'] = [dict(x, ficha=titulo_seguro(x['ficha'], 200), estado=titulo_seguro(x.get('estado', ''), 30),
-                                   fecha=titulo_seguro(x.get('fecha', ''), 30)) if 'ficha' in x else x for x in e['infraestructura']]
+    out['infraestructura'] = [_infra_segura(x) for x in e['infraestructura']]
+    out['decisiones_ilegibles'] = [ruta_segura(x, 300) for x in e.get('decisiones_ilegibles', [])]
     out['modulos'] = [titulo_seguro(m, 80) for m in e.get('modulos', [])]
     return out
 
@@ -701,7 +718,7 @@ def ficha(e):
                        ('PARA CURAR: se pasa a la skill `portafolio`, que pide el «sí» y delega en `cerebro-curator`' if c['para_curar'] else 'Bajo el umbral: nada para curar todavía')), '']
     for rot, lista in (('Ilegibles', c['ilegibles']), ('Nuevas', c['nuevas']), ('Cambiadas', c['cambiadas']), ('Borradas', c['borradas'])):
         if lista:
-            L.append('%s: %s%s' % (rot, ', '.join('`%s`' % titulo_seguro(x) for x in lista[:20]), ' (y %d más)' % (len(lista) - 20) if len(lista) > 20 else ''))
+            L.append('%s: %s%s' % (rot, ', '.join('`%s`' % ruta_segura(x) for x in lista[:20]), ' (y %d más)' % (len(lista) - 20) if len(lista) > 20 else ''))
     L += ['', '## Tablero', '']
     t = e['tablero']
     if t is None:
@@ -722,7 +739,7 @@ def ficha(e):
         L += ['- %s' % x for x in e['log']] if e['log'] else ['Sin entradas: no tiene `cerebro-digital/log.md` o está vacío.']
     L += ['', '## Decisiones', '']
     if e.get('decisiones_ilegibles'):
-        L.append('SIN DATOS: no se pudieron leer %s (ilegibles o de más de 2 MB).' % ', '.join('`%s`' % titulo_seguro(x) for x in e['decisiones_ilegibles']))
+        L.append('SIN DATOS: no se pudieron leer %s (ilegibles o de más de 2 MB).' % ', '.join('`%s`' % ruta_segura(x) for x in e['decisiones_ilegibles']))
     if e['decisiones'] is None:
         L.append('Sin `arquitectura/decisiones.md` en los módulos seguidos.')
     else:
@@ -828,6 +845,9 @@ def accion(a):
             if motivo:
                 print(motivo)
                 return FRENA
+        if enlace(os.path.abspath(a.ruta)):
+            print('FRENA: la carpeta del proyecto es un symlink o una juntura: no se sigue.')
+            return FRENA
         ruta = os.path.realpath(os.path.abspath(a.ruta))
         if not os.path.isdir(os.path.join(ruta, 'cerebro-digital')):
             print('FRENA: %s no existe o no tiene cerebro-digital/.' % ruta)
