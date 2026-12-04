@@ -839,6 +839,7 @@ def main():
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'funcional', 'juan.perez@empresa.com.ar.md'), '# x\n')
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'juan.perez@empresa.com.ar', 'x.md'), '# y\n')
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'AccountKey=ABCDEFGHIJKLMNOPQRSTUV', 'abcdefghijklmnopqrstuv.md'), '# z')
+        escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'ABCDEFGHIJKLMNOPQRSTUV', 'abcdefghijklmnopqrstuv.md'), '# w')
         correr(orq, 'agregar', '--alias', 'sens2', '--ruta', sens2)
         rc, out = correr(orq, 'estado', '--alias', 'sens2', '--json', '--sin-fichas')
         caso('M-107: el --json no muestra un nombre de archivo con un email real', 'juan.perez' not in out and '<dato-sensible>' in out, out)
