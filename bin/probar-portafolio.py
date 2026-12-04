@@ -834,9 +834,11 @@ def main():
         correr(orq, 'quitar', '--alias', 'inf')
 
         # --- S4: el --json no muestra un nombre de archivo con un email real (sale como marcador)
+        caso('M-107: una clave partida entre carpetas (con barra) no deja ver ningun trozo', 'ABCDEFGHIJ' not in out and 'abcdefghijklmnopqrstuv' not in out, out)
         sens2 = proyecto_falso(base, 'sens2', git=False)
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'funcional', 'juan.perez@empresa.com.ar.md'), '# x\n')
         escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'juan.perez@empresa.com.ar', 'x.md'), '# y\n')
+        escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'AccountKey=ABCDEFGHIJKLMNOPQRSTUV', 'abcdefghijklmnopqrstuv.md'), '# z')
         correr(orq, 'agregar', '--alias', 'sens2', '--ruta', sens2)
         rc, out = correr(orq, 'estado', '--alias', 'sens2', '--json', '--sin-fichas')
         caso('M-107: el --json no muestra un nombre de archivo con un email real', 'juan.perez' not in out and '<dato-sensible>' in out, out)

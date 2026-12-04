@@ -658,8 +658,12 @@ def modulo_destino(raiz, reg, pedido):
 
 
 def ruta_segura(x, tope=400):
-    """Una ruta relativa del proyecto, saneada componente por componente (un email en una carpeta tambien cuenta)."""
-    return '/'.join(titulo_seguro(c, tope) for c in str(x).split('/'))
+    """Una ruta relativa del proyecto: primero la ruta entera (un secreto puede cruzar una barra), y despues cada componente
+    (un email en el nombre de una carpeta tambien cuenta)."""
+    s = str(x)
+    if sensible(s):
+        return SENSIBLE
+    return '/'.join(titulo_seguro(c, tope) for c in s.split('/'))
 
 
 def _infra_segura(x):
