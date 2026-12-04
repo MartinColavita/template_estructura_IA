@@ -27,12 +27,16 @@ el resultado en criollo y, cuando hay conocimiento para curar, pide el «sí» y
 
 - **Nunca se escribe en un proyecto seguido**: ni una ficha, ni un comentario en su tablero, ni un commit. Si algo de
   allá hay que cambiarlo, se dice qué y se trabaja **en ese proyecto**, con sus propias reglas.
-- **Nada de secretos ni datos de personas**: el script trae conteos, títulos del log y de las decisiones, nombres de
-  archivo y fechas; nunca el contenido de una ficha ni de la de infraestructura. No se abre a mano lo que el script
-  no trajo para «completar» la respuesta.
+- **Secretos y datos de personas**: el script trae conteos, nombres de archivo, fechas y los títulos del log, de las
+  decisiones y el asunto del último commit; nunca el contenido de una ficha ni de la de infraestructura. Esos títulos
+  pasan por los detectores de `bin/auditoria/` (secretos y datos personales) y lo que da positivo queda como
+  `<dato-sensible>`; son **heurísticos** (no ven un nombre propio ni una dirección): antes de commitear las fichas
+  generadas se miran como cualquier texto versionado. No se abre a mano lo que el script no trajo.
 - **SIN DATOS no es OK**: una ruta rota o un proyecto ilegible se informa como SIN DATOS, nunca como «sin novedades».
-- **Las fichas generadas no se editan**: se pisan en cada `estado`. Lo que valga como conocimiento del orquestador
-  pasa por el curador.
+- **Excepción acotada de `AGENTS.md`**: `estado` escribe las fichas generadas (`<modulo>/proyectos/<alias>-estado.md`
+  y `portafolio-proyectos.md`) **sin pedir el «sí»** y sin curador, porque no traen conocimiento de negocio; si
+  alguna cambió, el script firma su línea en `log.md`. No se editan a mano (se pisan). Lo que valga como
+  conocimiento del orquestador pasa por `cerebro-curator`, con el «sí».
 
 ## Qué pide la persona → qué se corre
 
@@ -41,11 +45,13 @@ el resultado en criollo y, cuando hay conocimiento para curar, pide el «sí» y
 | «Sumá el proyecto X a <orquestador>» | `python -I bin/portafolio.py agregar --alias <x> --ruta <carpeta> [--umbral N]` | Alta o el motivo del freno (ruta sin `cerebro-digital/`, de red, el propio orquestador, alias repetido) |
 | «Sacá el proyecto X» | `python -I bin/portafolio.py quitar --alias <x>` | Que se sacó del registro; su ficha generada queda hasta que la borre una persona |
 | «¿Qué proyectos sigo?» | `python -I bin/portafolio.py listar` | Alias, ruta, última curación y umbral |
-| «Estado de los proyectos» / «actualizá el portafolio» | `python -I bin/portafolio.py estado [--alias <x>]` | Por proyecto: tarjetas y bloqueadas, decisiones nuevas, conocimiento pendiente contra el umbral; las fichas en `cerebro-digital/<modulo>/proyectos/` |
+| «Estado de los proyectos» / «actualizá el portafolio» | `python -I bin/portafolio.py estado [--alias <x>] [--json]` | Por proyecto: tarjetas y bloqueadas, decisiones nuevas, conocimiento pendiente contra el umbral y su `huella_id`; las fichas en `cerebro-digital/<modulo>/proyectos/` (sin «sí»: excepción de arriba) |
+| (después de aprobar el resumen del curador) | `python -I bin/portafolio.py curado --alias <x> --huella <huella_id>` | Huella actualizada; si el proyecto cambió desde lo mostrado, FRENA y se vuelve a `estado` |
 
 Salidas: `0` OK, `1` FRENA (se dice cuál barrera), `2` SIN DATOS (se nombra el proyecto). Agregar o quitar escribe
-el registro del orquestador (`cerebro-digital/configuracion-ia/portafolio.json`): se muestra el comando y se corre
-con el «sí» de la persona.
+el registro versionado del orquestador (`cerebro-digital/configuracion-ia/portafolio.json`: alias, ruta y umbral; las
+huellas van aparte, en `portafolio-huellas.json`, que no se versiona): se muestra el comando y se corre con el «sí»
+de la persona. Un registro editado a mano con un alias, una ruta o un umbral que no valen FRENA al leerse.
 
 ## Curar el conocimiento (umbral)
 
@@ -55,12 +61,14 @@ con el «sí» de la persona.
 2. Se muestra el aviso, en criollo: *«El reproductor tiene 12 fichas nuevas o cambiadas desde la última vez (el
    umbral es 10) y una decisión nueva, DEC-014. ¿Querés que el curador arme el resumen para traerlo al
    orquestador?»* Sin el «sí» no se sigue (en un proyecto que lo pide así —SINTEL—, la palabra es **CONFIRMO**).
-3. Con el «sí», se delega en `cerebro-curator` con la lista de archivos que dio `estado --json`: el curador lee esas
+3. Con el «sí», se delega en `cerebro-curator` con la lista de archivos que dio `estado --json` (y se anota su
+   `huella_id`): el curador lee esas
    fichas del proyecto seguido (sólo lectura), arma el resumen sin secretos ni datos de personas y lo persiste **en
    el orquestador** con frontmatter, wikilinks y firma en `log.md`, sólo lo que la persona validó.
-4. Recién después de que la persona aprueba el resumen: `python -I bin/portafolio.py curado --alias <x>` (actualiza
-   la huella y las decisiones vistas). Si el resumen no se aprobó, **no** se corre: el aviso vuelve en el próximo
-   `estado`.
+4. Recién después de que la persona aprueba el resumen: `python -I bin/portafolio.py curado --alias <x> --huella
+   <huella_id>` (actualiza la huella y las decisiones vistas). Si el proyecto cambió desde lo que se mostró, **frena**:
+   se corre `estado` de nuevo y se cura lo nuevo. Si el resumen no se aprobó, **no** se corre: el aviso vuelve en el
+   próximo `estado`. Un archivo que no se pudo leer es SIN DATOS (no cuenta como borrado) y `curado` no avanza.
 
 ## Qué no hace
 

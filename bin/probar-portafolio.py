@@ -47,12 +47,12 @@ def tarjeta(dir_, i, estado, titulo='algo'):
     escribir(os.path.join(dir_, '%d-x.md' % i), '---\nid: %d\ntipo: Historia\nestado: %s\ntitulo: "%s"\n---\n# #%d\n' % (i, estado, titulo, i))
 
 
-def proyecto_falso(base, nombre, git=True):
+def proyecto_falso(base, nombre, git=True, asunto='feat: primero'):
     r = os.path.join(base, nombre)
     cd = os.path.join(r, 'cerebro-digital')
-    escribir(os.path.join(cd, 'log.md'), '---\nid: log\n---\n# Historial\n\n## 2026-12-01 (Arranque)\n- x\n\n## 2026-12-02 (Segunda)\n- y\n')
+    escribir(os.path.join(cd, 'log.md'), '---\nid: log\n---\n# Historial\n\n## 2026-11-30 (Alta de juan.perez@empresa.com.ar)\n- z\n\n## 2026-12-01 (Arranque)\n- x\n\n## 2026-12-02 (Segunda)\n- y\n')
     escribir(os.path.join(cd, 'mod', 'arquitectura', 'decisiones.md'),
-             '# Decisiones\n\n## DEC-001 — Primera\ntexto\n\n## DEC-002 — Segunda\ntexto\n')
+             '# Decisiones\n\n## DEC-001 — Primera\ntexto\n\n## DEC-002 — Segunda\ntexto\n\n## DEC-003 — Base con password=Sup3rS3creto\ntexto\n')
     escribir(os.path.join(cd, 'mod', 'arquitectura', 'infraestructura.md'),
              '---\nestado: F-Draft\nlast_updated: 2026-12-01\n---\nCLAVE_SECRETA=no-se-copia\n')
     escribir(os.path.join(cd, 'mod', 'funcional', 'ficha.md'), '# Ficha\n<persona> Juan Perez DNI 12345678\n')
@@ -67,7 +67,7 @@ def proyecto_falso(base, nombre, git=True):
     tarjeta(b, 4, 'Bloqueado')
     if git:
         env = dict(os.environ, GIT_AUTHOR_NAME='t', GIT_AUTHOR_EMAIL='t@t', GIT_COMMITTER_NAME='t', GIT_COMMITTER_EMAIL='t@t')
-        for c in (['init', '-q', '-b', 'principal'], ['add', '-A'], ['commit', '-q', '-m', 'feat: primero']):
+        for c in (['init', '-q', '-b', 'principal'], ['add', '-A'], ['commit', '-q', '-m', asunto]):
             subprocess.run(['git', '-C', r] + c, capture_output=True, env=env)
     return r
 
@@ -77,6 +77,8 @@ def main():
     try:
         orq = os.path.join(base, 'orquestador')
         os.makedirs(os.path.join(orq, 'cerebro-digital', 'sintel', 'arquitectura'))
+        log_orq = os.path.join(orq, 'cerebro-digital', 'log.md')
+        escribir(log_orq, '# Historial\n')
         repro = proyecto_falso(base, 'reproductor')
         otro = proyecto_falso(base, 'otro', git=False)
         foto_repro = foto(repro)
@@ -102,6 +104,17 @@ def main():
         caso('el orquestador no se sigue a si mismo', rc == 1, out)
         rc, out = correr(orq, 'agregar', '--alias', 'red', '--ruta', r'\\servidor\share\proyecto')
         caso('una ruta de red FRENA', rc == 1, out)
+        os.makedirs(os.path.join(repro, 'cerebro-digital', 'mod', 'cerebro-digital'), exist_ok=True)
+        rc, out = correr(orq, 'agregar', '--alias', 'anidado', '--ruta', os.path.join(repro, 'cerebro-digital', 'mod'))
+        caso('un proyecto anidado adentro de otro (con su propio cerebro-digital/) FRENA', rc == 1, out)
+        os.rmdir(os.path.join(repro, 'cerebro-digital', 'mod', 'cerebro-digital'))
+        os.makedirs(os.path.join(base, 'cerebro-digital'), exist_ok=True)
+        rc, out = correr(orq, 'agregar', '--alias', 'contenedor', '--ruta', base)
+        caso('una carpeta que contiene al orquestador y a otro proyecto FRENA', rc == 1, out)
+        os.rmdir(os.path.join(base, 'cerebro-digital'))
+        datos = json.load(open(reg, encoding='utf-8'))
+        caso('el registro guarda la ruta real y no guarda huellas',
+             datos['proyectos'][0]['ruta'] == os.path.realpath(repro) and 'huella' not in json.dumps(datos), datos)
         rc, out = correr(orq, 'agregar', '--alias', 'otro', '--ruta', otro)
         caso('agregar un segundo proyecto', rc == 0, out)
         rc, out = correr(orq, 'listar', '--json')
@@ -124,7 +137,10 @@ def main():
         caso('tablero: 4 tarjetas, 2 bloqueadas, conteo por columna',
              t.get('total') == 4 and t.get('bloqueadas') == 2 and t.get('por_estado', {}).get('Bloqueado') == 2, t)
         caso('log: las ultimas entradas, la mas nueva primero', (r.get('log') or [''])[0].startswith('2026-12-02'), r.get('log'))
-        caso('decisiones: dos, las dos nuevas (nunca se curo)', len(r.get('decisiones_nuevas') or []) == 2, r.get('decisiones'))
+        caso('decisiones: tres, todas nuevas (nunca se curo)', len(r.get('decisiones_nuevas') or []) == 3, r.get('decisiones'))
+        caso('titulo de log con un email real: marcador', '<dato-sensible>' in (r.get('log') or []) and
+             not any('juan' in x for x in (r.get('log') or [])), r.get('log'))
+        caso('titulo de decision con una clave: marcador', ['DEC-003', '<dato-sensible>'] in [list(d) for d in (r.get('decisiones') or [])], r.get('decisiones'))
         caso('infraestructura: la ficha con su estado', (r.get('infraestructura') or [{}])[0].get('estado') == 'F-Draft', r.get('infraestructura'))
         g = r.get('git') or {}
         caso('git: rama y ultimo commit', g.get('rama') == 'principal' and (g.get('commit') or {}).get('asunto') == 'feat: primero', g)
@@ -138,21 +154,38 @@ def main():
         caso('la ficha tiene frontmatter, wikilink y la marca de generada',
              texto.startswith('---\nid: reproductor-estado') and '[[portafolio-proyectos]]' in texto and 'no editar' in texto)
         caso('la ficha no copia secretos ni datos de personas',
-             'CLAVE_SECRETA' not in texto and 'Juan Perez' not in texto and '12345678' not in texto)
+             'CLAVE_SECRETA' not in texto and 'Juan Perez' not in texto and '12345678' not in texto
+             and 'juan.perez' not in texto and 'Sup3rS3creto' not in texto)
         caso('la ficha marca PARA CURAR', 'PARA CURAR' in texto)
         idx = os.path.join(fdir, 'portafolio-proyectos.md')
         caso('el indice enlaza las dos fichas', os.path.isfile(idx) and '[[reproductor-estado]]' in open(idx, encoding='utf-8').read()
              and '[[otro-estado]]' in open(idx, encoding='utf-8').read())
+        lg = open(log_orq, encoding='utf-8').read()
+        caso('log.md del orquestador: una entrada firmada por el script', lg.count('Validado por: bin/portafolio.py') == 1, lg)
         with open(fr, 'rb') as h:
             b1 = h.read()
         correr(orq, 'estado', '--alias', 'reproductor')
         with open(fr, 'rb') as h:
             caso('determinista: dos corridas dan la misma ficha', h.read() == b1)
+        caso('sin cambios no se firma otra vez el log', open(log_orq, encoding='utf-8').read() == lg)
         caso('no se escribio nada en el proyecto seguido', foto(repro) == foto_repro)
 
         # --- umbral
+        rc, out = correr(orq, 'estado', '--alias', 'reproductor', '--json', '--sin-fichas')
+        hid = json.loads(out[out.index('['):])[0]['huella_id']
         rc, out = correr(orq, 'curado', '--alias', 'reproductor')
-        caso('curado actualiza la huella', rc == 0, out)
+        caso('curado sin --huella FRENA', rc == 1, out)
+        extra = os.path.join(repro, 'cerebro-digital', 'mod', 'funcional', 'tardia.md')
+        escribir(extra, '# llego despues de mostrar\n')
+        rc, out = correr(orq, 'curado', '--alias', 'reproductor', '--huella', hid)
+        caso('curado con la huella mostrada pero el proyecto cambio: FRENA', rc == 1, out)
+        caso('y no se escribio el archivo de huellas', not os.path.exists(os.path.join(orq, 'cerebro-digital', 'configuracion-ia', 'portafolio-huellas.json')))
+        os.remove(extra)
+        rc, out = correr(orq, 'curado', '--alias', 'reproductor', '--huella', hid)
+        caso('curado con la huella aprobada y sin cambios actualiza', rc == 0, out)
+        caso('las huellas van a portafolio-huellas.json, no al registro',
+             os.path.isfile(os.path.join(orq, 'cerebro-digital', 'configuracion-ia', 'portafolio-huellas.json'))
+             and 'huella' not in open(reg, encoding='utf-8').read())
         rc, out = correr(orq, 'estado', '--alias', 'reproductor', '--json')
         r = json.loads(out[out.index('['):])[0] if rc == 0 else {}
         c = r.get('conocimiento') or {}
@@ -170,10 +203,10 @@ def main():
         rc, out = correr(orq, 'estado', '--alias', 'reproductor', '--json')
         c = json.loads(out[out.index('['):])[0]['conocimiento']
         caso('con una borrada llega al umbral: PARA CURAR', c['pendientes'] == 3 and c['para_curar'], c)
-        escribir(os.path.join(cd, 'arquitectura', 'decisiones.md'), '## DEC-001 — Primera\n## DEC-002 — Segunda\n## DEC-003 — Tercera\n')
+        escribir(os.path.join(cd, 'arquitectura', 'decisiones.md'), '## DEC-001 — Primera\n## DEC-002 — Segunda\n## DEC-003 — x\n## DEC-004 — Cuarta\n')
         rc, out = correr(orq, 'estado', '--alias', 'reproductor', '--json')
         r = json.loads(out[out.index('['):])[0]
-        caso('una decision nueva desde la curacion', [d[0] for d in r['decisiones_nuevas']] == ['DEC-003'], r['decisiones_nuevas'])
+        caso('una decision nueva desde la curacion', [d[0] for d in r['decisiones_nuevas']] == ['DEC-004'], r['decisiones_nuevas'])
 
         # --- ruta rota
         shutil.rmtree(otro)
@@ -182,7 +215,7 @@ def main():
         caso('el otro proyecto igual se informa', 'reproductor:' in out, out)
         fo = os.path.join(fdir, 'otro-estado.md')
         caso('la ficha del roto dice SIN DATOS', os.path.isfile(fo) and 'SIN DATOS' in open(fo, encoding='utf-8').read())
-        rc, out = correr(orq, 'curado', '--alias', 'otro')
+        rc, out = correr(orq, 'curado', '--alias', 'otro', '--huella', 'x')
         caso('curar un roto da SIN DATOS y no toca la huella', rc == 2, out)
 
         # --- quitar
@@ -192,6 +225,68 @@ def main():
         caso('quitar uno que no esta: SIN DATOS', rc == 2, out)
         rc, out = correr(orq, 'estado', '--alias', 'nadie')
         caso('estado de un alias que no esta: SIN DATOS', rc == 2, out)
+
+        # --- asunto de commit sensible
+        sens = proyecto_falso(base, 'sens', asunto='fix: clave de juan.perez@empresa.com.ar')
+        correr(orq, 'agregar', '--alias', 'sens', '--ruta', sens)
+        rc, out = correr(orq, 'estado', '--alias', 'sens', '--json')
+        g = json.loads(out[out.index('['):])[0].get('git') or {}
+        caso('asunto del commit con un email real: marcador', (g.get('commit') or {}).get('asunto') == '<dato-sensible>', g)
+        correr(orq, 'quitar', '--alias', 'sens')
+
+        # --- symlinks
+        enlazado = proyecto_falso(base, 'enlazado', git=False)
+        afuera = os.path.join(base, 'afuera.md')
+        escribir(afuera, '## 2026-12-03 (Titulo de afuera)\n')
+        lg_e = os.path.join(enlazado, 'cerebro-digital', 'log.md')
+        os.remove(lg_e)
+        try:
+            os.symlink(afuera, lg_e)
+            hay_symlink = True
+        except (OSError, NotImplementedError):
+            hay_symlink = False
+        if hay_symlink:
+            correr(orq, 'agregar', '--alias', 'enlazado', '--ruta', enlazado)
+            rc, out = correr(orq, 'estado', '--alias', 'enlazado', '--json')
+            e = json.loads(out[out.index('['):])[0]
+            caso('un log.md que es symlink no se sigue', e.get('log') is None and 'afuera' not in out, e.get('log'))
+            correr(orq, 'quitar', '--alias', 'enlazado')
+        else:
+            print('  SIN DATOS un log.md que es symlink no se sigue: el sistema no deja crear symlinks (caso no corrido)')
+
+        # --- juntura de Windows (no pide permisos): una carpeta arquitectura/ que apunta afuera no se sigue
+        if os.name == 'nt':
+            jun = proyecto_falso(base, 'juntura', git=False)
+            fuera = os.path.join(base, 'fuera-arq')
+            escribir(os.path.join(fuera, 'decisiones.md'), '## DEC-099 — De afuera\n')
+            escribir(os.path.join(fuera, 'infraestructura.md'), '---\nestado: AFUERA\n---\n')
+            destino = os.path.join(jun, 'cerebro-digital', 'mod2', 'arquitectura')
+            os.makedirs(os.path.dirname(destino))
+            r = subprocess.run(['cmd', '/c', 'mklink', '/J', destino, fuera], capture_output=True)
+            if r.returncode == 0:
+                correr(orq, 'agregar', '--alias', 'juntura', '--ruta', jun)
+                rc, out = correr(orq, 'estado', '--alias', 'juntura', '--json')
+                caso('una juntura hacia afuera no se sigue (decisiones, infraestructura ni huella)',
+                     'DEC-099' not in out and 'AFUERA' not in out and 'fuera' not in out, out)
+                correr(orq, 'quitar', '--alias', 'juntura')
+                os.rmdir(destino)
+            else:
+                print('  SIN DATOS juntura: mklink /J no corrio (caso no corrido)')
+
+        # --- registro editado a mano: se revalida al leer
+        bueno = open(reg, encoding='utf-8').read()
+        for nombre, mal in (('alias invalido', {'alias': 'Mal Alias', 'ruta': repro}),
+                            ('ruta dentro del orquestador', {'alias': 'adentro', 'ruta': os.path.join(orq, 'x')}),
+                            ('ruta de red', {'alias': 'red', 'ruta': r'\\srv\x'}),
+                            ('umbral 0', {'alias': 'u0', 'ruta': repro, 'umbral': 0}),
+                            ('umbral no entero', {'alias': 'u1', 'ruta': repro, 'umbral': '10'})):
+            escribir(reg, json.dumps({'umbral_por_defecto': 10, 'proyectos': [mal]}))
+            rc, out = correr(orq, 'estado')
+            caso('registro con %s FRENA al leer' % nombre, rc == 1 and 'Traceback' not in out, out)
+        escribir(reg, json.dumps({'umbral_por_defecto': -1, 'proyectos': []}))
+        rc, out = correr(orq, 'listar')
+        caso('umbral por defecto <= 0 FRENA al leer', rc == 1, out)
+        escribir(reg, bueno)
 
         # --- registro roto
         escribir(reg, '{roto')

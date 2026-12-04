@@ -20,6 +20,7 @@ Reglas y DoD de cada uno: `cerebro-digital/configuracion-ia/agentes/<agente>.md`
 
 - `orquestador-conocimiento`: el conocimiento de negocio de la conversación va a una Consulta Interactiva de Decisión por ítem (Guardar / Ignorar / Editar y Guardar), nunca como texto; en modo lote, al cierre.
 - `cerebro-analyst`: nunca escribe en el Cerebro ni en el código, todo a `borrador/`. `cerebro-curator`: sólo lo que el humano validó, con frontmatter, wikilinks y firma en `log.md`. `cerebro-architect`: ningún control de interfaz sin su regla de negocio.
+- **Excepción acotada (M-106):** `bin/portafolio.py estado` escribe sin curador ni «sí» **sólo** las fichas de estado que genera en `cerebro-digital/<modulo>/proyectos/` (marcadas «generada, no editar», sin conocimiento de negocio: conteos, títulos y fechas de los proyectos seguidos) y firma su línea en `log.md` cuando cambian; el conocimiento de esos proyectos entra al Cerebro sólo por `cerebro-curator` con el «sí».
 - `orquestador-desarrollo`: sólo Tareas «lista para desarrollar»; coordina, no programa; verifica otro agente; cada worktree pasa por el GATE de WORKTREE. Los de función (`-arquitectura`, `-despliegue`, `-operacion`, `-seguridad`, `-gitlab`): coordinan y sólo corren, a la vista, el N1 o N2 ya aprobado.
 
 ## 🎨 Skills que se cargan solas
