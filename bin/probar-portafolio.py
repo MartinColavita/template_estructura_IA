@@ -206,6 +206,8 @@ def main():
         caso('Q4: --modulo-seguido con una seccion de la plantilla en mayusculas FRENA', rc == 1 and 'plantilla' in out, out)
         rc, out = correr(orq, 'agregar', '--alias', 'conseg', '--ruta', sinmod, '--modulo-seguido', 'seguridad')
         caso('M-107: --modulo-seguido con el nombre de una seccion de la plantilla FRENA y lo dice', rc == 1 and 'plantilla' in out, out)
+        rc, out = correr(orq, 'agregar', '--alias', 'conpunto', '--ruta', sinmod, '--modulo-seguido', 'seguridad.')
+        caso('M-107: --modulo-seguido seguridad. (con punto final) FRENA', rc == 1, out)
         rc, out = correr(orq, 'agregar', '--alias', 'conplantilla', '--ruta', sinmod, '--modulo-seguido', 'noexiste')
         caso('M-107: --modulo-seguido que no existe FRENA', rc == 1 and 'no existe' in out, out)
 
@@ -365,6 +367,7 @@ def main():
         caso('M-107: una huella de M-106 es «a recalcular»: no se compara ni cuenta como curada',
              rc == 0 and cv.get('a_recalcular') is True and cv.get('curado') is None and cv.get('curado_anterior') == '2026-12-01'
              and cv.get('pendientes') == 3 and len(ev.get('decisiones_nuevas') or []) == 3, out)
+        caso('M-107: una huella a recalcular no es PARA CURAR (en el JSON)', ev.get('conocimiento', {}).get('para_curar') is False, ev.get('conocimiento'))
         rc, out = correr(orq, 'estado', '--alias', 'vieja')
         caso('M-107: la tabla dice A RECALCULAR y no PARA CURAR por error', 'A RECALCULAR' in out, out)
         rc, out = correr(orq, 'listar')
@@ -416,6 +419,17 @@ def main():
                 os.rmdir(os.path.join(orq4, 'cerebro-digital', 'configuracion-ia'))
             else:
                 no_corrido('Q1: juntura en configuracion-ia')
+
+        # --- S3: listar con un proyecto roto: SIN DATOS y salida 2
+        mv = proyecto_falso(base, 'mv', git=False)
+        correr(orq, 'agregar', '--alias', 'mv', '--ruta', mv)
+        rc, out = correr(orq, 'estado', '--alias', 'mv', '--json', '--sin-fichas')
+        idm = json.loads(out[out.index('['):])[0]['huella_id']
+        correr(orq, 'curado', '--alias', 'mv', '--huella', idm)
+        shutil.rmtree(os.path.join(mv, 'cerebro-digital'))
+        rc, out = correr(orq, 'listar')
+        caso('M-107: listar da SIN DATOS (2) para un proyecto cuyo cerebro se perdio', rc == 2 and 'SIN DATOS' in out, out)
+        correr(orq, 'quitar', '--alias', 'mv')
 
         # --- ruta rota
         shutil.rmtree(otro)
@@ -793,6 +807,14 @@ def main():
 
         # --- Q5: el proyecto lg-simulado no se toco (hash de todo su arbol)
         caso('Q5: el proyecto lg-simulado no cambio (hash de todo el arbol)', foto(pl) == foto_pl_inicial)
+
+        # --- S4: el --json no muestra un nombre de archivo con un email real (sale como marcador)
+        sens2 = proyecto_falso(base, 'sens2', git=False)
+        escribir(os.path.join(sens2, 'cerebro-digital', 'mod', 'funcional', 'juan.perez@empresa.com.ar.md'), '# x\n')
+        correr(orq, 'agregar', '--alias', 'sens2', '--ruta', sens2)
+        rc, out = correr(orq, 'estado', '--alias', 'sens2', '--json', '--sin-fichas')
+        caso('M-107: el --json no muestra un nombre de archivo con un email real', 'juan.perez' not in out and '<dato-sensible>' in out, out)
+        correr(orq, 'quitar', '--alias', 'sens2')
 
         # --- portafolio vacio
         vacio = os.path.join(base, 'vacio')

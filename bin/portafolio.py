@@ -24,8 +24,10 @@ QUE HACE
   portafolio. Al leer el registro se revalidan alias, ruta, umbral, modulos y el modulo del orquestador: uno que no vale
   FRENA. Las huellas (estado local, con hashes) van aparte, en portafolio-huellas.json, que no se versiona (.gitignore).
 - MODULOS DE NEGOCIO (M-107): sólo cuenta el conocimiento del proyecto seguido, no la plantilla. Son los modulos de
-  negocio: las carpetas de cerebro-digital/ con al menos un .md, sin configuracion-ia/ ni modulo-ejemplo/ (que vienen
-  copiadas del template) ni las ocultas. Si el registro los fija (agregar --modulo-seguido, repetible), mandan; si no, se
+  negocio: las carpetas de cerebro-digital/ con al menos un .md, sin las secciones transversales y de ejemplo del template
+  (arquitectura/, configuracion-ia/, conocimiento/, desarrollo/, devops/, diseno/, modernizacion/, modulo-ejemplo/,
+  networking/, qa/, seguridad/, tickets/) ni las ocultas. Los nombres se comparan sin distinguir mayusculas ni espacios o
+  puntos en los extremos. Las secciones que no se cuentan se nombran en la ficha y en el alta. Si el registro los fija (agregar --modulo-seguido, repetible), mandan; si no, se
   detectan en cada corrida. Sin ningun modulo, el proyecto es SIN DATOS (no 0). El tablero, las decisiones, la
   infraestructura y la huella se leen SOLO de esos modulos; el log.md del proyecto se lee entero (se dice en la ficha).
 - estado: lee cada proyecto (SOLO LECTURA): su tablero local (backlog/ de cada modulo, conteo por estado con las
@@ -85,7 +87,7 @@ except Exception:   # sin detectores, falla cerrado: todo titulo se reemplaza po
 REGISTRO = os.path.join('cerebro-digital', 'configuracion-ia', 'portafolio.json')
 HUELLAS = os.path.join('cerebro-digital', 'configuracion-ia', 'portafolio-huellas.json')   # no se versiona
 SENSIBLE = '<dato-sensible>'
-ALIAS = re.compile(r'^[a-z0-9][a-z0-9_-]{0,39}$')
+ALIAS = re.compile(r'^[a-z0-9][a-z0-9_-]{0,39}\Z')
 UMBRAL = 10
 ULTIMAS_LOG = 5
 TOPE_ARCHIVOS = 5000
@@ -165,15 +167,20 @@ def umbral_valido(u):
     return isinstance(u, int) and not isinstance(u, bool) and u >= 1
 
 
+def _nombre_plantilla(m):
+    """El nombre tal como lo resuelve Windows: sin espacios ni puntos en los extremos, en minusculas."""
+    return str(m).strip().rstrip('. ').lower()
+
+
 def modulo_valido(m):
     """Un nombre de carpeta de negocio: alias válido y no de la plantilla (sin distinguir mayusculas)."""
-    return isinstance(m, str) and bool(ALIAS.match(m)) and m.lower() not in PLANTILLA
+    return isinstance(m, str) and bool(ALIAS.match(m)) and _nombre_plantilla(m) not in PLANTILLA
 
 
 def nombre_negocio_valido(m):
-    """Un nombre de carpeta de negocio: no vacio, sin separadores, sin ocultos, y no de la plantilla."""
-    return (isinstance(m, str) and bool(m.strip()) and not m.startswith('.') and len(m) <= 80
-            and not re.search(r'[\\/:*?"<>|]', m) and m.lower() not in PLANTILLA)
+    """Un nombre de carpeta de negocio: no vacio, sin separadores, sin ocultos ni espacios o puntos en los extremos, y no de la plantilla."""
+    return (isinstance(m, str) and bool(m.strip()) and m == m.strip().rstrip('. ') and not m.startswith('.')
+            and len(m) <= 80 and not re.search(r'[\\/:*?"<>|]', m) and _nombre_plantilla(m) not in PLANTILLA)
 
 
 def lista_de_modulos(ms):
@@ -237,7 +244,11 @@ def _guardar_json(p, datos):
     os.makedirs(os.path.dirname(p), exist_ok=True)
     texto = json.dumps(datos, ensure_ascii=False, indent=2, sort_keys=True) + '\n'
     tmp = p + '.tmp-%d' % os.getpid()
-    with open(tmp, 'w', encoding='utf-8', newline='\n') as h:
+    if enlace(tmp):
+        raise ErrorEscritura('%s es un symlink o una juntura: no se escribe a traves de el' % os.path.basename(tmp))
+    if os.path.exists(tmp):
+        os.remove(tmp)
+    with open(tmp, 'x', encoding='utf-8', newline='\n') as h:
         h.write(texto)
     os.replace(tmp, p)
 
@@ -316,8 +327,10 @@ def enlace(p):
         return False
     try:
         st = os.lstat(p)
-    except OSError:
+    except (FileNotFoundError, NotADirectoryError):
         return False
+    except OSError:
+        return True   # no se puede mirar: falla cerrado
     if not getattr(st, 'st_file_attributes', 0) & ATRIBUTO_PUNTO_REANALISIS:
         return False
     etiqueta = (getattr(st, 'st_reparse_tag', 0) or 0) & 0xFFFFFFFF
@@ -357,7 +370,7 @@ def modulos_de(ruta, registrados=None):
     out = []
     for n in sorted(os.listdir(base)):
         p = os.path.join(base, n)
-        if n.lower() in PLANTILLA or n.startswith('.') or not os.path.isdir(p):
+        if _nombre_plantilla(n) in PLANTILLA or n.startswith('.') or not os.path.isdir(p):
             continue
         if enlace(p) or _es_modulo(p):
             out.append(n)
@@ -371,7 +384,7 @@ def secciones_excluidas(ruta):
         nombres = sorted(os.listdir(base))
     except OSError:
         return []
-    return [n for n in nombres if n.lower() in PLANTILLA and os.path.isdir(os.path.join(base, n)) and _es_modulo(os.path.join(base, n))]
+    return [n for n in nombres if _nombre_plantilla(n) in PLANTILLA and os.path.isdir(os.path.join(base, n)) and _es_modulo(os.path.join(base, n))]
 
 
 def alcance(ruta, registrados=None):
@@ -621,7 +634,7 @@ def estado_de(p, umbral_def, tl, hu=None, de_la_plantilla=frozenset()):
                          'curado_anterior': hu.get('curado') if a_recalcular else None,
                          'ilegibles': sorted(ilegibles), 'nuevas': nuevas, 'cambiadas': cambiadas,
                          'borradas': borradas, 'pendientes': pendientes, 'umbral': umbral,
-                         'para_curar': pendientes >= umbral},
+                         'para_curar': (not a_recalcular) and pendientes >= umbral},
     })
     return e
 
@@ -640,6 +653,26 @@ def modulo_destino(raiz, reg, pedido):
     if not os.path.isdir(d) or enlace(d):
         return None, 'FRENA: el módulo %s no existe en el orquestador o es un symlink o una juntura.' % m
     return d, None
+
+
+def para_mostrar(e):
+    """La copia de un estado que se imprime con --json: nombres de archivo, de columna y de carpeta pasan por los detectores."""
+    if 'sin_datos' in e:
+        return e
+    out = dict(e)
+    c = dict(e['conocimiento'])
+    for k in ('nuevas', 'cambiadas', 'borradas', 'ilegibles'):
+        c[k] = [titulo_seguro(x, 400) for x in c[k]]
+    out['conocimiento'] = c
+    if e.get('tablero') and 'sin_datos' not in e['tablero']:
+        tb = dict(e['tablero'])
+        tb['por_estado'] = {titulo_seguro(k, 60): v for k, v in tb['por_estado'].items()}
+        tb['por_grupo'] = {titulo_seguro(k, 60): v for k, v in tb['por_grupo'].items()}
+        tb['backlogs'] = [titulo_seguro(x, 200) for x in tb['backlogs']]
+        out['tablero'] = tb
+    out['infraestructura'] = [dict(x, ficha=titulo_seguro(x['ficha'], 200)) if 'ficha' in x else x for x in e['infraestructura']]
+    out['modulos'] = [titulo_seguro(m, 80) for m in e.get('modulos', [])]
+    return out
 
 
 def ficha(e):
@@ -858,14 +891,20 @@ def accion(a):
             hu = hs.get(x['alias']) or {}
             vigente = not motivo and hu.get('version') == HUELLA_VERSION and hu.get('modulos') == mods
             filas.append({'alias': x['alias'], 'ruta': ruta, 'curado': hu.get('curado') if vigente else None,
-                          'a_recalcular': 'huella' in hu and not vigente,
+                          'a_recalcular': 'huella' in hu and not vigente, 'sin_datos': motivo,
                           'umbral': int(x.get('umbral') or reg['umbral_por_defecto'])})
         if a.json:
             print(json.dumps(filas, ensure_ascii=False, indent=2))
         else:
-            print('\n'.join('%s\t%s\tcurado: %s\tumbral: %d' % (f['alias'], f['ruta'],
-                  f['curado'] or ('a recalcular' if f['a_recalcular'] else 'nunca'), f['umbral']) for f in filas) or 'Portafolio vacío.')
-        return OK
+            for f in filas:
+                if f['sin_datos']:
+                    estado_txt = 'SIN DATOS (%s)' % f['sin_datos']
+                else:
+                    estado_txt = f['curado'] or ('a recalcular' if f['a_recalcular'] else 'nunca')
+                print('%s\t%s\tcurado: %s\tumbral: %d' % (f['alias'], f['ruta'], estado_txt, f['umbral']))
+            if not filas:
+                print('Portafolio vacío.')
+        return SIN_DATOS if any(f['sin_datos'] for f in filas) else OK
 
     if a.accion == 'curado':
         x = buscar(reg, a.alias)
@@ -949,7 +988,7 @@ def accion(a):
             print('FRENA: no se escribieron las fichas (%s).' % ex)
             return FRENA
     if a.json:
-        print(json.dumps(estados, ensure_ascii=False, indent=2))
+        print(json.dumps([para_mostrar(e) for e in estados], ensure_ascii=False, indent=2))
     else:
         for e in estados:
             if 'sin_datos' in e:
