@@ -4,6 +4,7 @@ Se corre:  py -3.11 -B bin/probar-portafolio.py   y   py -3.13 -B bin/probar-por
 En Windows, un caso de junturas que no puede montar su mklink /J es FALLA (no se salta en silencio)."""
 
 import hashlib
+import io
 import importlib.util
 import json
 import os
@@ -201,6 +202,8 @@ def main():
         sinmod = proyecto_falso(base, 'sinmod', git=False)
         rc, out = correr(orq, 'agregar', '--alias', 'conplantilla', '--ruta', sinmod, '--modulo-seguido', 'modulo-ejemplo')
         caso('M-107: --modulo-seguido modulo-ejemplo FRENA (es de la plantilla)', rc == 1 and 'plantilla' in out, out)
+        rc, out = correr(orq, 'agregar', '--alias', 'conseg', '--ruta', sinmod, '--modulo-seguido', 'Seguridad')
+        caso('Q4: --modulo-seguido con una seccion de la plantilla en mayusculas FRENA', rc == 1 and 'plantilla' in out, out)
         rc, out = correr(orq, 'agregar', '--alias', 'conseg', '--ruta', sinmod, '--modulo-seguido', 'seguridad')
         caso('M-107: --modulo-seguido con el nombre de una seccion de la plantilla FRENA y lo dice', rc == 1 and 'plantilla' in out, out)
         rc, out = correr(orq, 'agregar', '--alias', 'conplantilla', '--ruta', sinmod, '--modulo-seguido', 'noexiste')
@@ -224,6 +227,9 @@ def main():
         caso('M-107: --modulo modulo-ejemplo FRENA y no crea nada en la plantilla',
              rc == 1 and not os.path.exists(os.path.join(orq, 'cerebro-digital', 'modulo-ejemplo', 'proyectos')), out)
         rc, out = correr(orq, 'estado', '--modulo', 'configuracion-ia')
+        rc_q4, out_q4 = correr(orq, 'estado', '--alias', 'reproductor', '--json', '--sin-fichas')
+        caso('Q4: el estado nombra las secciones de la plantilla que no se cuentan',
+             'seguridad' in json.loads(out_q4[out_q4.index('['):])[0].get('excluidas', []), out_q4)
         caso('M-107: --modulo configuracion-ia FRENA', rc == 1 and not os.path.exists(os.path.join(orq, 'cerebro-digital', 'configuracion-ia', 'proyectos')), out)
         rc, out = correr(orq, 'estado', '--modulo', 'nadie')
         caso('M-107: --modulo que no existe FRENA', rc == 1, out)
@@ -282,6 +288,11 @@ def main():
             caso('determinista: dos corridas dan la misma ficha', h.read() == b1)
         caso('sin cambios no se firma otra vez el log', open(log_orq, encoding='utf-8').read() == lg)
         caso('no se escribio nada en el proyecto seguido', foto(repro) == foto_repro)
+
+        # --- Q2: --sin-fichas no escribe nada en el orquestador (hash de todo el arbol)
+        antes_sf = foto(orq)
+        correr(orq, 'estado', '--sin-fichas', '--json')
+        caso('Q2: estado --sin-fichas no cambia ni un archivo del orquestador', foto(orq) == antes_sf)
 
         # --- umbral
         rc, out = correr(orq, 'estado', '--alias', 'reproductor', '--json', '--sin-fichas')
@@ -391,6 +402,21 @@ def main():
         caso('M-107: un modulo con mayusculas y espacios se puede fijar y se cuenta', rc == 0 and en.get('modulos') == ['Mi Modulo'], out + out2)
         correr(orq, 'quitar', '--alias', 'nombres')
 
+        # --- Q1: una juntura en configuracion-ia (directorio del camino del registro): FRENA, nada se escribe afuera
+        if os.name == 'nt':
+            orq4 = os.path.join(base, 'orq4')
+            os.makedirs(os.path.join(orq4, 'cerebro-digital', 'sintel', 'arquitectura'))
+            externo = os.path.join(base, 'externo-cfg')
+            os.makedirs(externo)
+            if juntura(os.path.join(orq4, 'cerebro-digital', 'configuracion-ia'), externo):
+                antes_x = foto(externo)
+                rc, out = correr(orq4, 'agregar', '--alias', 'reproductor', '--ruta', repro)
+                caso('Q1: un registro cuyo camino pasa por una juntura FRENA y no se escribe afuera',
+                     rc == 1 and 'juntura' in out and foto(externo) == antes_x and not os.path.exists(os.path.join(externo, 'portafolio.json')), out)
+                os.rmdir(os.path.join(orq4, 'cerebro-digital', 'configuracion-ia'))
+            else:
+                no_corrido('Q1: juntura en configuracion-ia')
+
         # --- ruta rota
         shutil.rmtree(otro)
         rc, out = correr(orq, 'estado')
@@ -440,6 +466,7 @@ def main():
 
         # --- symlinks simulados (no piden permiso): log, tablero y escritura de fichas
         pl = proyecto_falso(base, 'lg-simulado', git=False)
+        foto_pl_inicial = foto(pl)
         pfl = cargar_pf()
         with con_enlace_simulado(os.path.join(pl, 'cerebro-digital', 'log.md')):
             lg_s = pfl.leer_log(pl)
@@ -625,6 +652,17 @@ def main():
             else:
                 no_corrido('M-107: juntura dentro de un modulo')
 
+        # --- Q3: si este Python no puede detectar enlaces, main() FRENA antes de leer (de punta a punta, en proceso)
+        import contextlib
+        pfm = cargar_pf()
+        salida = io.StringIO()
+        with unittest.mock.patch.object(pfm, 'capacidad_enlaces', lambda: 'motivo de prueba'), \
+                unittest.mock.patch.object(sys, 'argv', ['portafolio.py', 'estado', '--raiz', orq]), \
+                contextlib.redirect_stdout(salida):
+            rc_m = pfm.main()
+        caso('Q3: sin capacidad de detectar enlaces, main() FRENA (1) antes de leer proyectos',
+             rc_m == 1 and 'no se pueden detectar' in salida.getvalue(), salida.getvalue())
+
         # --- B: anidados y realpath al leer el registro
         p1 = proyecto_falso(base, 'p1', git=False)
         os.makedirs(os.path.join(p1, 'sub', 'cerebro-digital'))
@@ -752,6 +790,9 @@ def main():
         caso('M-107: una entrada del log idéntica a una del orquestador (plantilla) no cuenta como del proyecto',
              '2026-12-02 (Segunda)' not in (el.get('log') or []) and '2026-12-01 (Arranque)' in (el.get('log') or []), el.get('log'))
         correr(orq, 'quitar', '--alias', 'logt')
+
+        # --- Q5: el proyecto lg-simulado no se toco (hash de todo su arbol)
+        caso('Q5: el proyecto lg-simulado no cambio (hash de todo el arbol)', foto(pl) == foto_pl_inicial)
 
         # --- portafolio vacio
         vacio = os.path.join(base, 'vacio')

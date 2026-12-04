@@ -166,14 +166,14 @@ def umbral_valido(u):
 
 
 def modulo_valido(m):
-    """Un nombre de carpeta de negocio: alias válido y no de la plantilla."""
-    return isinstance(m, str) and bool(ALIAS.match(m)) and m not in PLANTILLA
+    """Un nombre de carpeta de negocio: alias válido y no de la plantilla (sin distinguir mayusculas)."""
+    return isinstance(m, str) and bool(ALIAS.match(m)) and m.lower() not in PLANTILLA
 
 
 def nombre_negocio_valido(m):
     """Un nombre de carpeta de negocio: no vacio, sin separadores, sin ocultos, y no de la plantilla."""
     return (isinstance(m, str) and bool(m.strip()) and not m.startswith('.') and len(m) <= 80
-            and not re.search(r'[\\/:*?"<>|]', m) and m not in PLANTILLA)
+            and not re.search(r'[\\/:*?"<>|]', m) and m.lower() not in PLANTILLA)
 
 
 def lista_de_modulos(ms):
@@ -223,9 +223,17 @@ def cargar_registro(raiz):
     return r
 
 
+class ErrorEscritura(OSError):
+    """Un destino del orquestador que es un enlace, o pasa por uno: no se escribe, y se frena con el motivo."""
+
+
+def _destino_seguro(p, raiz):
+    if con_symlink(p, raiz):
+        raise ErrorEscritura('%s (o una carpeta de su camino) es un symlink o una juntura: no se escribe a traves de ella'
+                             % os.path.relpath(p, raiz))
+
+
 def _guardar_json(p, datos):
-    if enlace(p):
-        raise OSError('%s es un symlink o una juntura: no se escribe a traves de el' % os.path.basename(p))
     os.makedirs(os.path.dirname(p), exist_ok=True)
     texto = json.dumps(datos, ensure_ascii=False, indent=2, sort_keys=True) + '\n'
     tmp = p + '.tmp-%d' % os.getpid()
@@ -235,6 +243,7 @@ def _guardar_json(p, datos):
 
 
 def guardar_registro(raiz, reg):
+    _destino_seguro(ruta_registro(raiz), raiz)
     out = {'umbral_por_defecto': reg['umbral_por_defecto'],
            'proyectos': [dict((k, x[k]) for k in ('alias', 'ruta', 'umbral', 'agregado', 'modulos') if k in x) for x in reg['proyectos']]}
     if reg.get('modulo_orquestador'):
@@ -266,6 +275,7 @@ def huellas_motivo(raiz):
 
 
 def guardar_huellas(raiz, d):
+    _destino_seguro(os.path.join(raiz, HUELLAS), raiz)
     _guardar_json(os.path.join(raiz, HUELLAS), d)
 
 
@@ -347,11 +357,21 @@ def modulos_de(ruta, registrados=None):
     out = []
     for n in sorted(os.listdir(base)):
         p = os.path.join(base, n)
-        if n in PLANTILLA or n.startswith('.') or not os.path.isdir(p):
+        if n.lower() in PLANTILLA or n.startswith('.') or not os.path.isdir(p):
             continue
         if enlace(p) or _es_modulo(p):
             out.append(n)
     return out
+
+
+def secciones_excluidas(ruta):
+    """Las secciones de la plantilla que el proyecto tiene con algun .md: no se cuentan (su nombre esta reservado)."""
+    base = os.path.join(ruta, 'cerebro-digital')
+    try:
+        nombres = sorted(os.listdir(base))
+    except OSError:
+        return []
+    return [n for n in nombres if n.lower() in PLANTILLA and os.path.isdir(os.path.join(base, n)) and _es_modulo(os.path.join(base, n))]
 
 
 def alcance(ruta, registrados=None):
@@ -361,8 +381,9 @@ def alcance(ruta, registrados=None):
     except OSError as ex:
         return [], 'no se pudo listar cerebro-digital/ (%s)' % type(ex).__name__
     if not mods:
-        return [], ('no tiene módulo de negocio en cerebro-digital/ (sólo hay secciones de la plantilla); '
-                    'se fija con agregar --modulo-seguido')
+        excl = secciones_excluidas(ruta)
+        return [], ('no tiene módulo de negocio en cerebro-digital/: sólo hay secciones de la plantilla (%s). Si una es tu módulo, '
+                    'su nombre está reservado (decisión abierta)' % (', '.join(excl) or 'ninguna'))
     for m in mods:
         d = os.path.join(ruta, 'cerebro-digital', m)
         if not os.path.isdir(d):
@@ -571,6 +592,7 @@ def estado_de(p, umbral_def, tl, hu=None, de_la_plantilla=frozenset()):
         return e
     e['modulos'] = mods
     e['modulos_fijados'] = bool(p.get('modulos'))
+    e['excluidas'] = secciones_excluidas(ruta)
     ilegibles = []
     ahora = huella(ruta, mods, ilegibles)
     hu = hu or {}
@@ -634,6 +656,7 @@ def ficha(e):
     origen = 'fijados en el registro' if e.get('modulos_fijados') else 'detectados: carpetas de cerebro-digital/ con .md, sin la plantilla'
     L += ['## Conocimiento (umbral de curación)', '',
           '- Módulos de negocio seguidos: %s (%s)' % (', '.join('`%s`' % titulo_seguro(m, 60) for m in e['modulos']), origen),
+          '- Secciones de la plantilla que NO se cuentan (nombre reservado): %s' % (', '.join('`%s`' % x for x in e.get('excluidas', [])) or 'ninguna'),
           '- Última curación: %s' % (c['curado'] or 'nunca')]
     if c['a_recalcular']:
         L.append('- **Huella a recalcular**: es de otra versión o de otro alcance (la de M-106 contaba todo el cerebro); no se compara. '
@@ -714,7 +737,7 @@ def _sin_fecha(t):
 def escribir(p, texto):
     """Escribe la ficha generada solo si cambio (sin contar la fecha). True si la escribio. Un enlace no se escribe."""
     if enlace(p):   # sin lexists: un enlace se detecta aunque el destino no exista
-        raise OSError('%s es un symlink o una juntura: no se escribe a traves de el' % os.path.basename(p))
+        raise ErrorEscritura('%s es un symlink o una juntura: no se escribe a traves de el' % os.path.basename(p))
     try:
         with open(p, encoding='utf-8') as h:
             if _sin_fecha(h.read()) == _sin_fecha(texto):
@@ -732,8 +755,7 @@ def firmar_log(raiz, cambiadas):
     p = os.path.join(raiz, 'cerebro-digital', 'log.md')
     if not cambiadas or not os.path.isfile(p):
         return
-    if enlace(p):
-        raise OSError('log.md del orquestador es un symlink o una juntura: no se firma')
+    _destino_seguro(p, raiz)
     with open(p, 'rb') as h:
         fin = h.read()[-1:]
     with open(p, 'a', encoding='utf-8', newline='\n') as h:
@@ -808,8 +830,10 @@ def accion(a):
         if a.modulo:
             reg['modulo_orquestador'] = a.modulo
         guardar_registro(raiz, reg)
-        print('OK: %s agregado al portafolio (%s). Módulos de negocio: %s (%s). Nunca se curó: el primer `estado` cuenta todo ese conocimiento como nuevo.'
-              % (a.alias, ruta, ', '.join(titulo_seguro(m, 60) for m in mods), 'fijados' if pedidos else 'detectados'))
+        print('OK: %s agregado al portafolio (%s). Módulos de negocio: %s (%s). Secciones de la plantilla que NO se cuentan: %s. '
+              'Nunca se curó: el primer `estado` cuenta todo ese conocimiento como nuevo.'
+              % (a.alias, ruta, ', '.join(titulo_seguro(m, 60) for m in mods), 'fijados' if pedidos else 'detectados',
+                 ', '.join(secciones_excluidas(ruta)) or 'ninguna'))
         return OK
 
     if a.accion == 'quitar':
@@ -974,6 +998,9 @@ def main():
         return FRENA
     try:
         return accion(a)
+    except ErrorEscritura as e:   # un destino del orquestador es un enlace: FRENA con el motivo, nada se escribe
+        print('FRENA: %s' % e)
+        return FRENA
     except Exception as e:   # nunca una traza: SIN DATOS con el motivo
         print('SIN DATOS: error inesperado (%s: %s).' % (type(e).__name__, e))
         return SIN_DATOS
