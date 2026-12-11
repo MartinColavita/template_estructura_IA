@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Prueba SIN RED de bin/medir-arranque.py (M-111): el lector del usage de claude -p, la mediana, la resta contra la
+carpeta vacia, el techo, SIN DATOS ante una corrida ilegible y el registro. Nunca lanza claude: el ejecutor es de
+mentira (salidas grabadas con la forma observada el 2026-12-11 en claude -p --output-format json), salvo un caso que
+corre el script como proceso real sin claude en el PATH.
+Se corre:  python -B bin/probar-medir-arranque.py   -> OK o FALLA, con el detalle de cada caso."""
+
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+SCRIPT = os.path.join(AQUI, 'medir-arranque.py')
+CASOS = []
+
+
+def caso(nombre, ok, detalle=''):
+    CASOS.append(ok)
+    print('  %s %s%s' % ('ok  ' if ok else 'FALLA', nombre, ('  -- ' + detalle) if (detalle and not ok) else ''))
+
+
+def cargar():
+    spec = importlib.util.spec_from_file_location('medir_arranque', SCRIPT)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def salida(creacion, lectura=0, entrada=2, error=False):
+    return json.dumps({'type': 'result', 'subtype': 'success', 'is_error': error, 'result': 'ok',
+                       'usage': {'input_tokens': entrada, 'cache_creation_input_tokens': creacion,
+                                 'cache_read_input_tokens': lectura, 'output_tokens': 5}})
+
+
+def ejecutor(raiz, proyecto, vacia):
+    """Devuelve las salidas en orden segun el lado (cwd == raiz es el proyecto)."""
+    colas = {'p': list(proyecto), 'v': list(vacia)}
+    vistos = []
+
+    def correr(cwd):
+        vistos.append(cwd)
+        lado = 'p' if os.path.abspath(cwd) == os.path.abspath(raiz) else 'v'
+        return colas[lado].pop(0) if colas[lado] else ''
+    correr.vistos = vistos
+    return correr
+
+
+def main():
+    m = cargar()
+    print('== medir-arranque')
+    caso('lee el usage: total = input + cache_creation + cache_read (sin la salida)',
+         m.leer_uso(salida(1000, 50, 2))['total'] == 1052)
+    caso('acepta texto antes del JSON (un aviso en la misma salida)',
+         (m.leer_uso('aviso\n' + salida(10)) or {}).get('total') == 12)
+    caso('respuesta con error (is_error): ilegible, nunca un numero', m.leer_uso(salida(10, error=True)) is None)
+    caso('sin usage, vacia o no JSON: ilegible',
+         m.leer_uso('{"type":"result"}') is None and m.leer_uso('') is None and m.leer_uso('no es json') is None)
+    caso('un campo que no es entero (o es negativo, o booleano): ilegible',
+         m.leer_uso('{"usage":{"input_tokens":"2"}}') is None
+         and m.leer_uso('{"usage":{"input_tokens":-1}}') is None
+         and m.leer_uso('{"usage":{"input_tokens":true}}') is None)
+    caso('total cero: ilegible (un arranque sin tokens no existe)', m.leer_uso(salida(0, 0, 0)) is None)
+
+    raiz = tempfile.mkdtemp(prefix='probar-arranque-')
+    try:
+        ej = ejecutor(raiz, [salida(80000), salida(80010), salida(79990)], [salida(58000), salida(58020), salida(57980)])
+        rep = m.medir(raiz, ej, 3)
+        caso('tres corridas: mediana de cada lado y la resta',
+             rep['veredicto'] == m.OK and rep['mediana_proyecto'] == 80002 and rep['mediana_vacia'] == 58002
+             and rep['del_proyecto'] == 22000, str({k: rep.get(k) for k in ('mediana_proyecto', 'mediana_vacia')}))
+        vacias = [c for c in ej.vistos if os.path.abspath(c) != os.path.abspath(raiz)]
+        caso('la carpeta vacia es otra, temporal, y se borra al terminar',
+             len(vacias) == 3 and len(set(vacias)) == 1 and not os.path.exists(vacias[0]))
+
+        ej = ejecutor(raiz, [salida(80000), ''], [salida(58000), salida(58000)])
+        rep = m.medir(raiz, ej, 2)
+        caso('una corrida ilegible: SIN DATOS, nunca se informa con las que si', rep['veredicto'] == m.SIN_DATOS
+             and rep['ilegibles'] == ['proyecto #2'] and 'del_proyecto' not in rep)
+
+        ej = ejecutor(raiz, [salida(90000)], [salida(58000)])
+        rc = m.main(['--raiz', raiz, '--techo', '40000'], ejecutar=ej)
+        caso('lo del proyecto bajo el techo: OK (0)', rc == m.OK)
+        ej = ejecutor(raiz, [salida(90000)], [salida(58000)])
+        rc = m.main(['--raiz', raiz, '--techo', '20000'], ejecutar=ej)
+        caso('lo del proyecto sobre el techo: HALLAZGO (1)', rc == m.HALLAZGO)
+        caso('argumentos invalidos: SIN DATOS (2)',
+             m.main(['--raiz', raiz, '--repetir', '0'], ejecutar=ej) == m.SIN_DATOS
+             and m.main(['--raiz', raiz, '--techo', 'mucho'], ejecutar=ej) == m.SIN_DATOS
+             and m.main(['--raiz', raiz, '--modelo'], ejecutar=ej) == m.SIN_DATOS)
+
+        reg = os.path.join(raiz, m.REGISTRO)
+        os.makedirs(os.path.dirname(reg))
+        with open(reg, 'wb') as h:
+            h.write(('# Arranque\r\n\r\n' + m.ENCABEZADO).replace('\n', '\r\n').encode('utf-8'))
+        ej = ejecutor(raiz, [salida(80000)], [salida(58000)])
+        rc = m.main(['--raiz', raiz, '--registrar', '--nota', 'antes | del cambio', '--modelo', 'modelo-x'], ejecutar=ej)
+        texto = open(reg, 'rb').read().decode('utf-8')
+        ultima = texto.rstrip('\r\n').split('\r\n')[-1]
+        caso('--registrar agrega una fila con el salto de linea del archivo y la nota sin romper la tabla',
+             rc == m.OK and '| modelo-x | normal | 1 | 80002 | 58002 | 22000 | antes / del cambio |' in ultima
+             and '\n' not in texto.replace('\r\n', ''), ultima)
+        ej = ejecutor(raiz, [''], [salida(58000)])
+        antes = open(reg, 'rb').read()
+        rc = m.main(['--raiz', raiz, '--registrar'], ejecutar=ej)
+        caso('SIN DATOS no se registra', rc == m.SIN_DATOS and open(reg, 'rb').read() == antes)
+
+        vacio = tempfile.mkdtemp(prefix='probar-arranque-path-')
+        env = dict(os.environ, PATH=vacio)
+        r = subprocess.run([sys.executable, '-I', SCRIPT, '--raiz', raiz], capture_output=True, text=True,
+                           encoding='utf-8', errors='replace', env=env, timeout=120)
+        caso('proceso real sin claude en el PATH: SIN DATOS (2)', r.returncode == 2 and 'SIN DATOS' in r.stdout,
+             r.stdout + r.stderr)
+        shutil.rmtree(vacio, ignore_errors=True)
+    finally:
+        shutil.rmtree(raiz, ignore_errors=True)
+
+    fallas = CASOS.count(False)
+    print()
+    print('%s -- %d de %d casos dieron lo esperado.' % ('OK' if not fallas else 'FALLA', len(CASOS) - fallas, len(CASOS)))
+    return 1 if fallas else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
