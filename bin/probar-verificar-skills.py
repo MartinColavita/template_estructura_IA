@@ -92,6 +92,25 @@ def main():
     rc, out = correr(solo_bien)
     caso('AGENTS.md sobre su techo: HALLAZGO (1) del nucleo (M-111)', rc == 1 and 'HALLAZGO nucleo nucleo-grande' in out, out[:400])
     os.remove(os.path.join(solo_bien, 'AGENTS.md'))
+    # M-114: ningun modelo fijo en una skill ni en un agente
+    fijo = tempfile.mkdtemp(prefix='probar-skills-modelo-')
+    skill(fijo, 'bien', '---\nname: bien\ndescription: "Hace algo."\n---\n\nSe lanza con `gemini -p "x" -m gemini-2.5-pro`.\n'
+                        'Con --modelo <id> se elige otro (texto, no un modelo fijo).\n')
+    rc, out = correr(fijo)
+    caso('una skill con -m gemini-2.5-pro: HALLAZGO modelo, con el archivo y la linea',
+         rc == 1 and 'HALLAZGO modelo' in out and 'bien/SKILL.md:6' in out and 'gemini-2.5-pro' in out, out[:500])
+    skill(fijo, 'bien', '---\nname: bien\ndescription: "Hace algo."\n---\n\nCon --modelo <id> o -m <el que elija la persona>.\n')
+    os.makedirs(os.path.join(fijo, 'cerebro-digital', 'configuracion-ia', 'agentes'))
+    with open(os.path.join(fijo, 'cerebro-digital', 'configuracion-ia', 'agentes', 'a.md'), 'w', encoding='utf-8') as h:
+        h.write('---\nname: a\nmodel: opus\n---\nAgente.\n')
+    rc, out = correr(fijo)
+    caso('un agente con model: opus (no inherit): HALLAZGO; "--modelo <id>" no es un modelo fijo',
+         rc == 1 and 'model: opus' in out and 'SKILL.md' not in out.split('HALLAZGO modelo')[-1].split('\n')[0], out[:500])
+    with open(os.path.join(fijo, 'cerebro-digital', 'configuracion-ia', 'agentes', 'a.md'), 'w', encoding='utf-8') as h:
+        h.write('---\nname: a\nmodel: inherit\n---\nAgente.\n')
+    rc, out = correr(fijo)
+    caso('agente con model: inherit y skill sin modelo: modelos ninguno fijo', 'modelos: ninguno fijo' in out, out[:300])
+    shutil.rmtree(fijo, ignore_errors=True)
 
     vacio = tempfile.mkdtemp(prefix='probar-skills-vacio-')
     rc, out = correr(vacio)

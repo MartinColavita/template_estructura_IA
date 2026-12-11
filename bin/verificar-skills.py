@@ -44,7 +44,10 @@ cada archivo este en el indice del nucleo, cada barrera con su renglon y cada sk
 son HALLAZGO; si el modulo no se puede cargar, esa parte es SIN DATOS (2), nunca OK. Sin AGENTS.md (una carpeta de
 skills suelta) dice "no se verifico", como los conteos sin documentos que los anuncien: no lo da por al dia.
 
-QUE NO HACE. No lee el cuerpo ni juzga si la skill esta bien escrita. No modifica nada. Solo biblioteca
+Y los MODELOS FIJOS (M-114): ninguna skill de la fuente ni ningun agente escribe un modelo (-m <id>, --model <alias>) y
+cada agente va con model: inherit: el modelo lo elige cada persona. Un modelo fijo es HALLAZGO.
+
+QUE NO HACE. No juzga si la skill esta bien escrita (del cuerpo solo busca modelos fijos). No modifica nada. Solo biblioteca
 estandar. ASCII puro.
 """
 
@@ -159,6 +162,42 @@ def es_template(raiz):
         return False
     with open(ruta, encoding='utf-8', errors='replace') as h:
         return ('{{' + 'PROYECTO}}') in h.read()
+
+
+# M-114: el modelo lo elige cada persona (/model, .claude/settings.local.json, CLAUDE_CODE_SUBAGENT_MODEL; los agentes van
+# con model: inherit). Una skill o un agente que escribe un modelo fijo (-m gemini-x, --model opus) lo pisa para todos y,
+# copiado en dos lugares, se desfasa: lo frena este chequeo.
+MODELO_FIJO = re.compile(r'(?:^|[^A-Za-z0-9_-])(?:-m|--model)(?:=|[ \t]+)[\'"]?((?:claude|gemini)-[a-z0-9.-]+|opus|sonnet|haiku|fable)\b')
+AGENTES_FUENTE = 'cerebro-digital/configuracion-ia/agentes'
+
+
+def modelos_fijos(raiz):
+    """[texto] de cada modelo fijo: un -m/--model con un id o un alias en una skill de la fuente o en un agente, y un
+    agente con model: distinto de inherit."""
+    out = []
+    for base in (RAICES[0], AGENTES_FUENTE):
+        carpeta = os.path.join(raiz, base)
+        if not os.path.isdir(carpeta):
+            continue
+        for d, dirs, files in os.walk(carpeta):
+            dirs[:] = [x for x in dirs if x != '__pycache__']
+            for f in sorted(files):
+                if not f.endswith('.md'):
+                    continue
+                ruta = os.path.join(d, f)
+                rel = os.path.relpath(ruta, raiz).replace(os.sep, '/')
+                with open(ruta, 'r', encoding='utf-8', errors='replace') as h:
+                    texto = h.read()
+                for n, linea in enumerate(texto.split('\n'), 1):
+                    m = MODELO_FIJO.search(linea)
+                    if m:
+                        out.append('%s:%d fija el modelo %s' % (rel, n, m.group(1)))
+                if base == AGENTES_FUENTE:
+                    fm = re.match(r'---\n(.*?)\n---', texto.replace('\r\n', '\n'), re.S)
+                    m = re.search(r'^model:\s*(\S+)', fm.group(1), re.M) if fm else None
+                    if m and m.group(1).strip('\'"') != 'inherit':
+                        out.append('%s: model: %s (va inherit: el modelo lo elige cada persona)' % (rel, m.group(1)))
+    return out
 
 
 def mapa(raiz):
@@ -351,16 +390,18 @@ def main():
     rg = reglas(raiz)
     probs_reglas = rg.get('problemas') or []
     mp = mapa(raiz)
-    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or probs_reglas or (mp['template'] and mp['faltan']))
+    fijos = modelos_fijos(raiz)
+    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or probs_reglas or fijos
+                        or (mp['template'] and mp['faltan']))
     rc = HALLAZGO if hay_hallazgo else (SIN_DATOS if ('error' in pu or 'error' in rg) else OK)
     veredicto = ['OK', 'HALLAZGO', 'SIN DATOS'][rc]
     if a.json:
         print(json.dumps({'veredicto': veredicto, 'skills': len(resultados), 'resultados': resultados, 'conteo': conteos,
-                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}, 'reglas': rg,
+                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}, 'reglas': rg, 'modelos_fijos': fijos,
                           'mapa': mp},
                          ensure_ascii=True, indent=1))
     else:
-        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s; nucleo: %s; mapa: %s' % (
+        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s; nucleo: %s; modelos: %s; mapa: %s' % (
             veredicto, len(resultados), len(con_hallazgo), len(con_aviso),
             '%d problema(s)' % len(conteos) if conteos else
             ('al dia' if documentos_de_conteo(raiz) else 'no se verificaron (no hay documentos que los anuncien)'),
@@ -373,6 +414,7 @@ def main():
             ('%d problema(s)' % len(probs_reglas) if probs_reglas else
              ('no se verifico (no hay AGENTS.md)' if not rg.get('verificado') else
               'al dia (%s de %s bytes)' % (rg.get('tamano'), rg.get('techo')))),
+            ('%d fijo(s)' % len(fijos)) if fijos else 'ninguno fijo',
             ('no se verifico (%s)' % mp.get('motivo', '') if not mp['verificado'] else
              ('%d sin fila en el README' % len(mp['faltan']) if mp['faltan'] else 'al dia'))))
         if mp['faltan']:
@@ -389,6 +431,8 @@ def main():
                   'metadata.seccion).' % (' '.join(sin_ruteo), ORQUESTADOR))
         for codigo, texto in probs_puerta:
             print('  HALLAZGO puerta %s: %s' % (codigo, texto))
+        for x in fijos:
+            print('  HALLAZGO modelo: %s. El modelo lo elige cada persona; una skill no lo fija (M-114).' % x)
         for codigo, texto in probs_reglas:
             print('  HALLAZGO nucleo %s: %s' % (codigo, texto))
         for n in pu.get('notas') or []:
