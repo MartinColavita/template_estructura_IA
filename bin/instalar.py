@@ -20,6 +20,9 @@ QUE HACE, en orden:
   6. Avisos: placeholders sin instanciar, .gemini/.env ausente, MCP sin configurar.
   7. Lo que sigue.
 
+El npx de --con-archify y --con-modern-web baja y corre codigo de terceros: corre con un entorno minimo, sin los tokens
+de quien instala (M-114).
+
 QUE NO HACE. No instala nada en la maquina, no toca el Cerebro ni el codigo, no configura MCP (eso
 lleva tokens y es por persona). Solo biblioteca estandar. ASCII puro.
 """
@@ -76,11 +79,19 @@ def comando_modern_web():
     return ['npx', '-y', SKILLS_CLI, 'add', MWG_FUENTE, '-g', '-a', 'claude-code', '-y', '--copy']
 
 
-def sh(*args):
+def entorno_de_terceros():
+    """El entorno del npx que baja e instala codigo de terceros (M-114): sistema, red, Node y npm, sin ningun token de
+    quien lo corre (bin/auditoria/secretos.py, entorno_minimo), y con la telemetria apagada."""
+    sys.path.insert(0, os.path.join(RAIZ, 'bin'))
+    from auditoria import secretos
+    return dict(secretos.entorno_minimo(['node']), DISABLE_TELEMETRY='1', DO_NOT_TRACK='1')
+
+
+def sh(*args, terceros=False):
     # En Windows npx es npx.cmd: sin shell, subprocess no lo encuentra por nombre (FileNotFoundError).
     args = list(args)
     args[0] = shutil.which(args[0]) or args[0]
-    env = dict(os.environ, DISABLE_TELEMETRY='1', DO_NOT_TRACK='1')
+    env = entorno_de_terceros() if terceros else dict(os.environ, DISABLE_TELEMETRY='1', DO_NOT_TRACK='1')
     try:
         r = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace', cwd=RAIZ, env=env)
     except OSError:
@@ -255,7 +266,7 @@ def main():
         elif a.dry_run:
             print('  (dry-run) ' + ' '.join(comando_archify()))
         else:
-            rc, salida = sh(*comando_archify())
+            rc, salida = sh(*comando_archify(), terceros=True)
             if rc == 0 and 'archify' in salida.lower():
                 print('  Archify instalado en la carpeta global de skills de Claude Code de esta maquina (ver DEPENDENCIAS-EXTERNAS.md)')
                 aviso('Archify se instala en su ultima version, sin fijar: verificar la deriva contra la 3.2 de referencia '
@@ -273,7 +284,7 @@ def main():
         elif a.dry_run:
             print('  (dry-run) ' + ' '.join(comando))
         else:
-            rc, salida = sh(*comando)
+            rc, salida = sh(*comando, terceros=True)
             if rc == 0 and 'modern-web-guidance' in salida.lower():
                 print('  Modern Web Guidance %s instalada en la carpeta global de skills de Claude Code de esta maquina (ver DEPENDENCIAS-EXTERNAS.md)' % MWG_VERSION)
                 aviso('su SKILL.md llama a `npx -y modern-web-guidance@latest`: el proyecto usa @%s (skill desarrollo); '
