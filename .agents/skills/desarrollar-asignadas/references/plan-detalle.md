@@ -11,6 +11,11 @@ Parte de la skill `desarrollar-asignadas`: se lee en el paso 4, al armar el plan
   Tareas que van a superar los 20 archivos ([[orquestador-desarrollo]]
   §«Convenciones del Cerebro: reglas que se chequean»).
 
+**Modelo de respaldo del verificador (opcional, M-114).** Si verifica Gemini, la persona puede declarar en el
+plan uno o dos modelos de Gemini de respaldo, en orden, para cuando el del verificador se quede sin cuota
+(`references/verificacion.md`). Lo elige la persona: ninguna skill fija un modelo (lo controla
+`bin/verificar-skills.py`). Sin respaldo declarado, una verificación sin cuota es SIN DATOS.
+
 **Motor único (`DEC-005`, modo solo).** Si el proyecto desarrolla con un solo motor, verifica **otro agente del
 mismo motor, con contexto limpio y sólo lectura**, y el veredicto lo declara («Verificado por: Claude Code ·
 sólo lectura, contexto limpio»). Si hay otro motor instalado, se prefiere.

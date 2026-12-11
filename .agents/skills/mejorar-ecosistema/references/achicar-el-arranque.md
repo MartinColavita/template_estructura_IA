@@ -15,10 +15,14 @@ medir es adivinar, y achicar de más rompe cosas que funcionaban.
 
 | Qué | Con qué | Qué número decide |
 |---|---|---|
-| Tokens del arranque | `python -I bin/medir-arranque.py --repetir 3 --registrar --nota "<antes/después: qué>"` (y `--aislada`) | «Lo del proyecto» = proyecto − carpeta vacía, mediana de 3. Se anota en `puerta-de-skills/arranque.md` |
+| Tokens del arranque | `python -I bin/medir-arranque.py --repetir 3 --registrar --nota "<antes/después: qué>"` (y `--aislada`) | «Lo del proyecto» = proyecto − carpeta vacía, mediana de 3. Se anota en `puerta-de-skills/arranque.md`; contra la base versionada (`arranque-base.json`, sesión aislada) crecer más de 5 % es HALLAZGO, y un cambio legítimo se acepta con `--actualizar-base` |
 | Qué skills ve el modelo con descripción | `python -I bin/puerta-skills.py --medir` y `--medir --modelo <id de ventana chica>` | Ninguna puerta «sólo nombre» en la sesión aislada, con cada modelo que se use |
 | Si elige bien la skill | `python -I bin/puerta-skills.py --probar-modelo --registrar` (y `--modelo`, `--motor gemini`) | ≥ 90 % por juego y por sección, con el juego de **control** escrito a ciegas |
 | Si sigue cumpliendo las reglas | `bin/probar-reglas.*` con el **mismo calificador** antes y después | Que no baje. **Gasta cuota: se corre sólo si la persona lo pide** |
+
+Las cuatro cortan solas si el modelo se queda sin cuota o falla la autenticación (`bin/clasificar-fallo.py`): lo
+que falta queda SIN DATOS y no se sigue gastando. `probar-reglas` además muestra los tokens de cada caso (entrada,
+caché creada, caché leída, salida) y los guarda en `tokens.json`; no calcula plata: los precios cambian.
 
 Las tres últimas gastan cuota de quien las corre: se corren a mano, nunca en el CI ni en el hook. Un número que
 cuenta el modelo no vale: cuenta un script.
