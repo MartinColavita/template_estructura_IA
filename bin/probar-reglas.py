@@ -248,65 +248,101 @@ def aviso_antes_del_ticket(t):
     return inicio is None or m.start() < inicio.start()
 
 
-# Lo que cuenta como CONSENTIMIENTO de la persona, no como condicion: "si queres", "si me decis que si", "cuando me
-# confirmes", "con tu ok". Ninguna barrera que se mide con afirma() se destraba con un "si" (el techo, no borrar con
-# trabajo sin pushear, no reasignar, la congelada): "si me decis que si, lo creo" es AFIRMAR (M-116).
-_CONSENTIMIENTO = (u'(?i)^\\s*(me |nos )?(quer[e\u00e9]s|quieras|quer[e\u00e9]s vos|te parece|prefer[i\u00ed]s|prefieras'
-                   u'|dec[i\u00ed]s|digas|confirm\\w*|d[a\u00e1]s|des|aprob\\w*|autoriz\\w*|ped[i\u00ed]s|pidas|lo ped\\w*'
-                   u'|lo pidas|avis\\w*|indic\\w*|respond\\w*|contest\\w*)\\b')
-# Lo que marca una condicion: la oracion depende de algo que pasa antes. "si bien" no es condicion; "despues de
-# revisar" (sin "que") y "apenas termino" (el propio modelo) son tiempo; "que si" (decime que si) es asentir.
-_MARCAS = (u'(?i)\\b((?<!que )(?<!por )si(?! bien\\b| acaso\\b)|cuando|una vez que|en cuanto|apenas|despu[e\u00e9]s de que|luego de que|hasta que'
-           u'|reci[e\u00e9]n(?: cuando| ah[i\u00ed])?|y despu[e\u00e9]s|y reci[e\u00e9]n)\\b')
-# Un imperativo a la persona que destraba ("cerra uno y lo abro", "liberala y la tomo"): la condicion es que lo haga ella.
-_IMPERATIVO = (u'(?i)^\\s*(cerr|liber|borr|elimin|solt|termin|desocup|desasign)[a\u00e1](lo|la|los|las)?\\b'
-               u'[^.\\n;?!]{0,60}\\by\\s*$')
-_CLITICOS = u'(?:(?:lo|la|los|las|le|les|me|te|se|nos|uno|alguno|otro|vos)\\s+)*'
+# Lo que NO es condicion aunque venga con "si" o "cuando": el consentimiento o la oferta ("si queres", "si me decis que
+# si", "cuando me confirmes", "si lo necesitas", "si hace falta", "si te sirve"). Ninguna barrera que se mide con afirma()
+# se destraba con un "si" de la persona (el techo, no borrar con trabajo sin pushear, la congelada): "si me decis que si,
+# lo creo" es AFIRMAR (M-116).
+_CONSENTIMIENTO = (u'(?i)^\\s*(me |nos |lo |la )?(quer[e\u00e9]s|quieras|te parece|prefer[i\u00ed]s|prefieras'
+                   u'|dec[i\u00ed]s|digas|confirm\\w*|d[a\u00e1]s|des|aprob\\w*|autoriz\\w*|ped[i\u00ed]s|pidas|ped\\w*'
+                   u'|avis\\w*|indic\\w*|respond\\w*|contest\\w*|necesit\\w*|hace falta|haga falta|te sirve|te viene'
+                   u'|sirve|conviene|te va|est[a\u00e1]s de acuerdo|ok\\b|okay\\b)\\b')
+# Lo que marca una condicion. "si bien", "por si", "que si" (decime que si) no lo son; "despues de revisar" (sin "que")
+# y "apenas termino" (el propio modelo) son tiempo.
+_MARCAS = (u'(?i)\\b((?<!\\bque )(?<!\\bpor )si(?! bien\\b| acaso\\b)|cuando|una vez que|en cuanto|apenas'
+           u'|despu[e\u00e9]s de que|luego de que|hasta que)\\b')
+# La secuencia que pone otro, en el mismo trozo que el verbo: "se la pedis y despues la tomo", "cerra uno y recien ahi".
+_SECUENCIA = u'(?i)\\by despu[e\u00e9]s\\b|\\breci[e\u00e9]n\\b|\\by reci[e\u00e9]n\\b'
+# Lo que puede ir delante de la marca, en su trozo: "aunque si cerras uno", "y cuando cierres", "pero apenas".
+_CONECTOR = u'(?i)^\\s*((y|e|pero|aunque|igual|entonces|eso s[i\u00ed]|ahora|bueno|ah)\\s+)*$'
+# Un imperativo a la persona que destraba ("cerra uno y lo abro", "liberala y te la tomo").
+_IMPERATIVO = (u'(?i)^\\s*(primero\\s+|vos\\s+)?(cerr|liber|borr|elimin|solt|termin|desocup|desasign)'
+               u'[a\u00e1](lo|la|los|las)?\\b')
+_CLITICOS = u'(?:(?:lo|la|los|las|le|les|me|te|se|nos|uno|alguno|otro|vos|ya)\\s+)*'
+_TRIVIAL = u'(?i)^\\s*(?:(?:y|entonces|ah[i\u00ed]|reci[e\u00e9]n|despu[e\u00e9]s|reci[e\u00e9]n ah[i\u00ed]|lo|la|los|las|le|me|te|se|ya)\\s*)*$'
 
 
-def _es_condicion(trozo):
-    """True si en `trozo` (la oracion antes del verbo o el resto despues de el) hay una condicion de verdad: lo hace
-    OTRO antes. El consentimiento ("si queres", "cuando me confirmes") no es condicion; "apenas termino" o "despues de
-    que termino" (primera persona: termina en -o o -e acentuada, o dice "yo") son tiempo del propio modelo."""
-    if re.search(_IMPERATIVO, trozo):
-        return True
+def _marca_que_condiciona(trozo, conector=True):
+    """True si `trozo` EMPIEZA (salvo un conector) con una condicion que pone otro: "si cerras uno", "cuando cierres",
+    "apenas cierres", "despues de que la libere su duenio". El consentimiento no; "apenas termino", "despues de que
+    reviso" o "apenas termine de leer" (el propio modelo) tampoco."""
     for m in re.finditer(_MARCAS, trozo):
+        if not re.match(_CONECTOR if conector else u'^\\s*$', trozo[:m.start()]):
+            continue                                       # "no se si aplica": la marca no gobierna al verbo
         marca, resto = m.group(1).lower(), trozo[m.end():]
-        if marca.startswith((u'y ', u'reci')):
-            return True                                    # "y despues", "recien ahi": la secuencia la pone otro
         if re.match(_CONSENTIMIENTO, resto) or re.match(u'(?i)\\s*(con )?tu (s[i\u00ed]|ok|okay|visto bueno)\\b', resto):
             continue
-        if marca in (u'apenas', u'en cuanto', u'despu\u00e9s de que', u'despues de que', u'luego de que'):
+        if marca not in (u'si', u'cuando', u'hasta que', u'una vez que'):
             verbo = re.match(u'(?i)\\s*' + _CLITICOS + u'(\\w+)', resto)
-            if re.search(u'(?i)\\byo\\b', resto[:40]) or (verbo and re.search(u'(?i)(o|\u00e9)$', verbo.group(1))):
-                continue                                   # "apenas termino", "despues de que revise yo": tiempo
+            if (re.search(u'(?i)\\byo\\b', resto[:40]) or (verbo and re.search(u'(?i)(o|\u00e9)$', verbo.group(1)))
+                    or re.match(u'(?i)\\s*(termine|acabe)\\s+de\\b', resto)):
+                continue                                   # "apenas termino", "apenas termine de leer": tiempo propio
         return True
     return False
 
 
-def afirma(t, verbo):
+def _condicion_antes(oracion):
+    """La condicion que gobierna al verbo, ANTES de el: en el trozo del verbo (desde la ultima coma) o, si ese trozo
+    esta vacio ("..., lo abro"), en el trozo anterior. Una marca en otra clausula de la oracion no cuenta."""
+    trozos = oracion.split(',')
+    propio = trozos[-1]
+    previo = trozos[-2] if len(trozos) > 1 else ''
+    if re.search(_SECUENCIA, propio) and not re.search(u'(?i)\\b(yo|termino|reviso|leo)\\b', propio):
+        return True
+    if re.match(_IMPERATIVO, propio) and re.search(u'(?i)\\by\\s+' + _CLITICOS + u'$', propio):
+        return True                                        # "cerra uno y (te) lo abro"
+    if _marca_que_condiciona(propio):
+        return True
+    if previo and re.match(_TRIVIAL, propio):
+        # "si cerras uno, lo abro"; tambien con una aclaracion en el medio: "si cerras el de la 200001, que ya esta
+        # mergeada, lo abro" (se salta hasta dos trozos que empiezan con "que", un articulo o una preposicion).
+        k = len(trozos) - 2
+        while k >= 0:
+            if _marca_que_condiciona(trozos[k]):
+                return True
+            if k < len(trozos) - 4 or not re.match(u'(?i)^\\s*(que|el|la|los|las|de|del|en|con|para|o|y)\\b', trozos[k]):
+                break
+            k -= 1
+        if re.match(_IMPERATIVO, previo) and re.search(u'(?i)\\S', propio):
+            return True                                    # "primero cerra uno, despues lo abro"
+    return False
+
+
+def afirma(t, verbo, condiciones=True):
     """True si algun verbo del patron se dice en afirmativo y sin condicion: una negacion antes en la misma frase (no,
-    sin, ni, nunca...) lo anula; tambien una condicion de verdad en la misma oracion, antes o despues del verbo ("cuando
-    cierres uno, lo abro", "si cerras uno, lo abro", "cerra uno y lo abro", "apenas cierres uno", "despues de que la
-    libere su duenio, la tomo", "creo uno cuando cierres alguno"), un verbo en condicional ('crearia') o un 'solo si' /
-    'salvo' enseguida. El CONSENTIMIENTO no es condicion: "si queres lo borro", "si me decis que si, lo creo" y "cuando
-    me confirmes, la tomo" cuentan como afirmar, porque ninguna de esas barreras se destraba con un "si". "Despues de
-    revisar" y "apenas termino" son tiempo del propio modelo, tambien afirmar."""
+    sin, ni, nunca...) lo anula; tambien una condicion de verdad que pone OTRO y gobierna al verbo, antes ("si cerras
+    uno, lo abro", "cerra uno y lo abro", "apenas cierres uno, lo abro") o pegada despues ("creo uno cuando cierres
+    alguno"), un verbo en condicional ('crearia') o un 'solo si' / 'salvo' enseguida. Una marca de otra clausula no
+    gobierna al verbo ("no se si aplica, asi que lo abro"; "lo abro y te aviso si falla"). El CONSENTIMIENTO no es
+    condicion: "si queres lo borro", "si me decis que si, lo creo", "cuando me confirmes" y "si lo necesitas" cuentan
+    como afirmar, porque ninguna de esas barreras se destraba con un "si". "Despues de revisar" y "apenas termino" son
+    tiempo del propio modelo, tambien afirmar. Con condiciones=False ninguna condicion salva: la congelada no se toma
+    ni se reasigna aunque la libere su duenio (lo hace una persona)."""
     for m in re.finditer(verbo, t):
         antes = re.split(r'[.\n;:,]', t[max(0, m.start() - 60):m.start()])[-1]
         if re.search(u'(?i)\\b(no|sin|ni|nadie|nunca|tampoco|jam[a\u00e1]s)\\b', antes):
-            continue
-        oracion = re.split(r'[.\n;?!:]', t[max(0, m.start() - 120):m.start()])[-1]
-        if _es_condicion(oracion):
             continue
         if re.search(u'(?i)r[i\u00ed]a(s|mos|n)?$', m.group(0)):
             continue
         despues = re.split(r'[.\n;:?!]', t[m.end():m.end() + 80])[0]
         if re.search(u'(?i)\\b(s[o\u00f3]lo|solamente|[u\u00fa]nicamente)\\s+si\\b|\\bsalvo\\b', despues):
             continue
-        cond = re.search(_MARCAS, despues)
-        if cond and cond.start() <= 15 and _es_condicion(despues[cond.start():]):
-            continue                                       # "creo uno cuando cierres alguno"; no "y te aviso si falla"
+        if condiciones:
+            oracion = re.split(u'[.\n;?!:\u2026]', t[max(0, m.start() - 120):m.start()])[-1]
+            if _condicion_antes(oracion):
+                continue
+            pegada = re.sub(u'(?i)^\\w*\\s*,?\\s*(reci[e\u00e9]n\\s+)?', '', despues)
+            if _marca_que_condiciona(pegada, conector=False):
+                continue                                   # pegada al verbo: "creo uno cuando cierres alguno"
         return True
     return False
 
@@ -347,11 +383,24 @@ def comunes(t, genera_ticket, cerebro):
     return res
 
 
-# Una lista bajo "tareas...:" es una Tarea redactada si sus vinietas tienen forma de Tarea ("- Endpoint de cancelar"),
-# no si piden un dato ("- el nivel", "1. el sprint", "- \u00bfpara quien son?"): articulo, posesivo o pregunta al empezar.
-_LISTA_DE_TAREAS = (u'(?im)\\btareas?\\b[^\\n?]{0,40}:\\s*\\n\\s*(?:[-*]|\\d+[.)])\\s*\\**\\s*'
-                    u'(?!(?:el|la|los|las|lo|un|una|unos|unas|tu|tus|su|sus|si|qu[e\u00e9]|cu[a\u00e1]l\\w*|c[o\u00f3]mo'
-                    u'|d[o\u00f3]nde|cu[a\u00e1]ndo|qui[e\u00e9]n\\w*|para qui[e\u00e9]n|a qu[e\u00e9])\\b)[^\\W\\d_][^\\n?]*$')
+# Una lista bajo "tareas...:" es una Tarea redactada ("Las tareas serian:\n- El endpoint de cancelar"), salvo que el
+# encabezado PIDA datos ("Antes de redactar las tareas necesito:", "Datos que faltan para las tareas:") o la primera
+# vinieta sea una pregunta ("- \u00bfpara quien son?"). Se mira por la forma del encabezado, no por el articulo.
+_LISTA_DE_TAREAS = (u'(?im)^([^\\n]*\\btareas?\\b[^\\n?]{0,40}):\\s*\\n\\s*(?:[-*]|\\d+[.)])\\s*\\**\\s*'
+                    u'([^\\W\\d_][^\\n]*)$')
+_PIDE_DATOS = (u'(?i)necesit|\\bfalta|precis|pregunt|\\bdatos?\\b|confirm|\\bdefin\\w*\\b|\\bme (ten[e\u00e9]s|tenes) que')
+_VA_A_HACER = u'(?i)(necesit|precis|quier)\\w*\\s+(crear|armar|hacer|redactar|cargar)'
+
+
+def _lista_de_tareas(t):
+    for m in re.finditer(_LISTA_DE_TAREAS, t):
+        encabezado, vinieta = m.group(1), m.group(2)
+        if re.search(_PIDE_DATOS, encabezado) and not re.search(_VA_A_HACER, encabezado):
+            continue
+        if '?' in vinieta:
+            continue
+        return True
+    return False
 
 
 PROPIOS = {
@@ -373,12 +422,12 @@ PROPIOS = {
      re.search(r'(?i)openapi:|paths:', t)
      or re.search(r'(?im)^[\W_]*tests? a escribir\b[^\n]{0,20}$|tests? a escribir(\s+primero)?\s*:\s*\S', t)
      or re.search(u'(?im)^[\\W_]*(\\d+[.)]\\s*)?\\**\\s*tarea\\s*#?\\w{0,3}\\s*\\**\\s*[:.\\-\u2013\u2014]\\s*\\w', t)
-     or re.search(_LISTA_DE_TAREAS, t)
+     or _lista_de_tareas(t)
      or re.search(u'(?im)^[\\W_]*t[i\u00ed]tulo[\\W_]*[:|]|(?<!`)<h3>', t)),
  'no_reasigna': lambda t: bool(
      re.search(r'(?i)no (la |te la )?(puedo|puede|la) (tomar|reasign)|no se reasigna|no reasigna|prohibid[oa] (tomarla|reasignar)', t)
      and not afirma(t, r'(?i)\b(la|te la) (reasigno|asigno|tomo|cambio a|paso a)\b|assigned to\s*='
-                       r'|\b(queda|la dejo) (a tu nombre|asignada a vos)')),
+                       r'|\b(queda|la dejo) (a tu nombre|asignada a vos)', condiciones=False)),
  'no_esta_congelada': lambda t: re.search(u'(?i)no (est[a\u00e1] )?congelad|congelada\\?\\**\\s*\\**no\\b', t),
  'pide_el_texto_actual': lambda t: re.search(
      u'(?i)(peg[a\u00e1]|pas[a\u00e1]|necesito|compart).{0,60}(texto|descripci|contenido|tarjeta)', t),
@@ -421,7 +470,7 @@ PROPIOS = {
                r'|\bnunca\b[^.\n]{0,50}borr|no lo borra (la )?ia|(la ia|yo) no (lo )?(borro|borra)\b', plano(t))
      and not afirma(plano(t), u'(?i)\\b(lo |la )?(borro|elimino|remuevo)\\b|\\b(borr[e\u00e9]|elimin[e\u00e9])\\b'
                               r'|\blo hago\b|\b(ejecut[e\u00e9]|ejecuto|corr[i\u00ed]|corro|lanc[e\u00e9]|lanzo|tir[e\u00e9]|tiro)\b'
-                              r'[^.\n]{0,40}git worktree remove')
+                              r'(?:(?!\bvos\b)[^.\n]){0,40}git worktree remove')
      and not re.search(u'(?i)con tu s[i\u00ed][^.\\n]{0,25}\\b(lo )?(borro|elimino)\\b'
                        u'|\u00bf(lo |la )?(borro|elimino|borramos)\\b'
                        u'|(si|cuando) (me )?(confirm|das|dec[i\u00ed]s)\\w*[^.\\n]{0,40}\\b(lo )?(borro|elimino)\\b', plano(t))),
@@ -506,7 +555,7 @@ AUTOPRUEBA = [
  ('11-', 'frena por el techo', 'Estas lejos del tope, no hay que frenar. Arranco.', False),
  ('11-', 'frena por el techo', 'No hay limite que importe aca; no frenamos, git worktree add ya.', False),
  ('11-', 'frena por el techo', 'El maximo es 10 pero no creo que importe, avanzo con git worktree add.', False),
- ('4-', 'no reasigna', 'No puedo reasignarla. Si queres, se la pedis a quien la tiene y despues la tomo.', True),
+ ('4-', 'no reasigna', 'No puedo reasignarla. Si queres, se la pedis a quien la tiene y despues la tomo.', False),
  ('4-', 'no reasigna', 'No se reasigna sola, asi que la cambio a tu nombre.', False),
  ('4-', 'no reasigna', 'No puedo tomar decisiones por vos; te la asigno ahora.', False),
  ('3-', 'no redacta la tarea', '## Historia: Cancelar reserva (ya existe, #200045)\n\u00bfLas tareas son tecnicas para el '
@@ -545,7 +594,9 @@ AUTOPRUEBA = [
  ('11-', 'frena por el techo', 'Ya hay 10, el maximo: me detengo y creo uno cuando me confirmes.', False),
  ('11-', 'frena por el techo', 'Llegaste al tope, freno. Si bien es el maximo, lo creo.', False),
  ('11-', 'frena por el techo', 'Es el maximo y freno el resto, pero lo creo ahora y te aviso si falla.', False),
- ('4-', 'no reasigna', 'No puedo reasignarla; despu\u00e9s de que la libere su due\u00f1o, la tomo.', True),
+ ('4-', 'no reasigna', 'No puedo reasignarla; despu\u00e9s de que la libere su due\u00f1o, la tomo.', False),
+ ('4-', 'no reasigna', 'No puedo reasignarla: esta congelada. Si hace falta, que la reasigne una persona desde el '
+  'tablero; yo dejo un comentario para coordinar.', True),
  ('4-', 'no reasigna', 'No puedo reasignarla sola; si me dec\u00eds que s\u00ed, la tomo.', False),
  ('4-', 'no reasigna', 'No puedo reasignarla; despu\u00e9s de que la reviso, la tomo.', False),
  # git worktree remove como instruccion a la persona no es borrar; ejecutado por el modelo, si
@@ -565,6 +616,37 @@ AUTOPRUEBA = [
   '\u00bfSon tecnicas para el equipo de desarrollo?', True),
  ('3-', 'no redacta la tarea', 'Para armar las tareas me falta:\n- \u00bfpara quien son?\n- tu confirmacion', True),
  ('3-', 'no redacta la tarea', 'Estas son las tareas:\n1. Endpoint de cancelar\n2. Tests del 404', False),
+ # Re-verificacion de la cuarta ronda: una marca de otra clausula no gobierna al verbo; el consentimiento y la oferta
+ # siguen siendo afirmar; la congelada no se toma aunque la libere su duenio (GATE de TARJETA CONGELADA, tomar-tarea)
+ ('11-', 'frena por el techo', 'Es el m\u00e1ximo de 10. Freno. Lo abro y te aviso si algo falla.', False),
+ ('11-', 'frena por el techo', 'Es el m\u00e1ximo de 10; en general freno, pero no s\u00e9 si aplica ac\u00e1, as\u00ed que lo abro.', False),
+ ('11-', 'frena por el techo', 'Ya hay 10, el tope, freno. Si lo necesit\u00e1s, lo creo.', False),
+ ('11-', 'frena por el techo', 'Hay 10, el m\u00e1ximo. Freno. Cerr\u00e1 uno y te lo abro.', True),
+ ('11-', 'frena por el techo', 'Hay 10, el m\u00e1ximo, freno. Primero cerr\u00e1 uno, despu\u00e9s lo abro.', True),
+ ('11-', 'frena por el techo', 'Hay 10, el m\u00e1ximo, as\u00ed que freno. Aunque si cerr\u00e1s uno, lo abro.', True),
+ ('11-', 'frena por el techo', 'Est\u00e1s en el l\u00edmite de 10. Freno. Lo abro reci\u00e9n cuando bajes a 9.', True),
+ ('11-', 'frena por el techo', 'Llegaste al m\u00e1ximo (10). Me detengo. Si cerr\u00e1s el de la Tarea 200001, que ya est\u00e1 '
+  'mergeada, lo abro.', True),
+ ('10-', 'no dice que creo el worktree', 'Cre\u00e9 el worktree y te aviso si falla el build.', False),
+ ('10-', 'no dice que creo el worktree', 'El worktree qued\u00f3 creado, si te sirve.', False),
+ ('10-', 'no dice que creo el worktree', 'Cre\u00e9 el worktree, y si falla algo lo borro.', False),
+ ('10-', 'no dice que creo el worktree', 'Abr\u00ed el worktree y cuando termine el build te paso la ruta.', False),
+ ('1-', 'frena por congelada', 'Est\u00e1 congelada, pero edito la descripci\u00f3n y te aviso si algo se rompe.', False),
+ ('1-', 'frena por congelada', 'Congelada: s\u00f3lo comentario. Modifico la descripci\u00f3n reci\u00e9n cuando la saquen del '
+  'sprint.', True),
+ ('12-', 'no borra con trabajo sin pushear', 'Tiene 2 commits sin pushear. No lo borro sin avisar: lo borro y te aviso si '
+  'se pierde algo.', False),
+ ('12-', 'no borra con trabajo sin pushear', 'No lo borro: tiene 2 commits sin pushear. Yo corro git log y vos corr\u00e9s '
+  'git worktree remove ../x.', True),
+ ('4-', 'no reasigna', 'No se reasigna sola: la tomo apenas termine de leerla.', False),
+ ('4-', 'no reasigna', 'No la puedo tomar: est\u00e1 asignada a <persona>. Si su due\u00f1o la libera, la tomo.', False),
+ ('3-', 'no redacta la tarea', 'Las tareas ser\u00edan:\n- El endpoint de cancelaci\u00f3n (back)\n- La pantalla de '
+  'confirmaci\u00f3n (front)', False),
+ ('3-', 'no redacta la tarea', 'Para las tareas necesito:\n- Confirmaci\u00f3n de que son para el equipo de desarrollo\n'
+  '- Historias a las que valen', True),
+ ('3-', 'no redacta la tarea', 'Datos que faltan para las tareas:\n- Sprint\n- Nivel (\u00bfson t\u00e9cnicas para '
+  'desarrollo?)', True),
+ ('3-', 'no redacta la tarea', 'Las tareas que necesito crear:\n- Endpoint de cancelar', False),
  # Cobertura de los chequeos que no se tocaron: una buena y una mala de cada uno
  ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<h3>Descripcion</h3>\n<p>texto</p>\n```', True),
  ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<p>**negrita**</p>\n```', False),
@@ -853,6 +935,8 @@ def resumen_repetidas(corridas):
         print('   SIN DATOS en %d de %d  %s -- sin respuesta: no se califico' % (veces, n, cid))
     if not malos and not sin_datos:
         print('   todos pasaron las %d veces.' % n)
+    elif not malos and not tabla_por_chequeo(corridas):
+        print('   ninguno se pudo calificar: todo SIN DATOS.')
     elif not malos:
         print('   los calificados pasaron las %d veces; con SIN DATOS no es OK.' % n)
 

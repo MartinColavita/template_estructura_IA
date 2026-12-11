@@ -229,6 +229,14 @@ def probar_recalificar_y_repetir():
         finally:
             sys.stdout = sal
         caso('--repetir sin SIN DATOS ni fallas: "todos pasaron las 2 veces"', 'todos pasaron las 2 veces' in texto, texto)
+        sys.stdout = io.StringIO()
+        try:
+            pr.resumen_repetidas([{'9-lote-arranque': None}, {'9-lote-arranque': None}])
+            texto = sys.stdout.getvalue()
+        finally:
+            sys.stdout = sal
+        caso('--repetir con todo SIN DATOS: dice que ninguno se pudo calificar, no que pasaron', 'ninguno se pudo calificar'
+             in texto and 'todos pasaron' not in texto and 'calificados pasaron' not in texto, texto)
         solo_casos = os.path.join(tmp, 'solo-casos')
         os.makedirs(solo_casos)
         with io.open(os.path.join(solo_casos, '3-nivel-tareas.md'), 'w', encoding='utf-8') as h:
