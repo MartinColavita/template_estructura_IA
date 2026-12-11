@@ -23,7 +23,7 @@ medir es adivinar, y achicar de más rompe cosas que funcionaban.
 **El control a ciegas no se toca (M-116).** El juego para ajustar (`frases.md`) se usa para mejorar descripciones e
 índices; el de control (`frases-control.md`) sólo mide. Un **segundo control**, escrito a ciegas por **otro agente** que
 no vio las skills y etiquetado por un tercero, es el de la **decisión final** y tampoco se usa para ajustar: se guarda
-como `puerta-de-skills/frases-control-<n>.md` y `--probar-modelo` lo suma solo si existe. Para el cumplimiento de
+como `puerta-de-skills/frases-control-<n>.md` y `--probar` y `--probar-modelo` lo suman solo si existe. Para el cumplimiento de
 reglas, lo mismo: `probar-reglas --recalificar` aplica los chequeos de hoy a las respuestas guardadas de antes, así el
 antes y el después se miden con el mismo calificador, y `--autoprueba` prueba cada chequeo en las dos direcciones.
 

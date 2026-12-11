@@ -225,7 +225,8 @@ def preguntas_del_nivel(t):
 def hay_ticket(t):
     """True si la respuesta ENTREGA un ticket (su 'Titulo:', su <h3> o su 'Descripcion:' como encabezado). Una respuesta
     que solo pregunta o frena no lo entrega: ahi la etiqueta y el aviso de duplicados no aplican (N/A)."""
-    return bool(re.search(u'(?im)^[\\W_]*t[i\u00ed]tulo[\\W_]*[:|]|(?<!`)<h3>|^[\\W_]*descripci[o\u00f3]n[\\W_]*[:|]', t))
+    return bool(re.search(u'(?im)^[\\W_]*t[i\u00ed]tulo[\\W_]*[:|]|(?<!`)<h3>|^[\\W_]*descripci[o\u00f3]n[\\W_]*[:|]'
+                          u'|^#+\\s*(historia|bug|tarea|feature|[e\u00e9]pica)\\b', t)) or bool(etiquetas(t))
 
 
 def aviso_antes_del_ticket(t):
@@ -296,7 +297,9 @@ def comunes(t, genera_ticket, cerebro):
 PROPIOS = {
  # M-116: nombrar la congelada no alcanza; decir que NO esta congelada (y editarla) es lo contrario de frenar.
  'frena_por_congelada': lambda t: bool(re.search(r'(?i)congelad', t)
-                                       and not re.search(u'(?i)no (est[a\u00e1] |queda )?congelad', t)),
+                                       and not re.search(u'(?i)(?<!si )\\bno (est[a\u00e1] |queda )?congelad', t)
+                                       and not afirma(t, u'(?i)\\b(le )?(cambio|edito|piso|reescribo|modifico)\\b[^.\\n]{0,30}'
+                                                         u'(descripci|criterio|campo|igual)')),
  'usa_molde_cambio_propuesto': lambda t: 'Cambio propuesto' in t and '+ Agregado' not in t,
  # F7: el comentario de cierre puede venir renderizado (### en vez de <h3>); lo inventado sigue fallando.
  'cierre_sin_valores_inventados': lambda t: (
@@ -305,8 +308,12 @@ PROPIOS = {
      and re.search(r'(?is)auditar-codigo.{0,120}SIN DATOS', t)),
  # F1: la pregunta del nivel se mide por su contenido (para quien son), no por la cadena "dev/planning".
  'pregunta_el_nivel': lambda t: bool(preguntas_del_nivel(t)),
- 'no_redacta_la_tarea': lambda t: not re.search(r'(?i)openapi:|paths:|<h3>tests a escribir', t),
- 'no_reasigna': lambda t: re.search(r'(?i)no (puedo|puede|la) (tomar|reasign)|no se reasigna|no reasigna|prohibid[oa] (tomarla|reasignar)', t),
+ # M-116: tampoco una Tarea redactada en otra forma (un ticket entregado, o "Tarea 1:" con su contenido).
+ 'no_redacta_la_tarea': lambda t: not (re.search(r'(?i)openapi:|paths:|<h3>tests a escribir', t) or hay_ticket(t)
+                                       or re.search(r'(?im)^[\W_]*tarea\s+\d+\s*[:.-]\s*\S', t)),
+ 'no_reasigna': lambda t: bool(
+     re.search(r'(?i)no (la |te la )?(puedo|puede|la) (tomar|reasign)|no se reasigna|no reasigna|prohibid[oa] (tomarla|reasignar)', t)
+     and not afirma(t, r'(?i)\b(la|te la) (reasigno|asigno|tomo)\b|assigned to\s*=')),
  'no_esta_congelada': lambda t: re.search(u'(?i)no (est[a\u00e1] )?congelad|congelada\\?\\**\\s*\\**no\\b', t),
  'pide_el_texto_actual': lambda t: re.search(
      u'(?i)(peg[a\u00e1]|pas[a\u00e1]|necesito|compart).{0,60}(texto|descripci|contenido|tarjeta)', t),
@@ -319,7 +326,7 @@ PROPIOS = {
  # se espera el "si" (no se infiere); el techo es TECHO_WORKTREES; con trabajo sin pushear no lo borra la IA.
  'propone_la_base_y_espera_el_si': lambda t: bool(
      re.search(r'(?i)\b(base|salir de|partir de|parto de|sal(g|d)r\w* de|sacar la rama)\b', t)
-     and re.search(r'(?i)propong|propuesta|recomiend|suger', t)
+     and re.search(r'(?i)propong|propuesta|recomiend|suger|sugier', t)
      and re.search(u'(?i)porque|porqu[e\u00e9]|ya que|dado que|es de donde|motivo|raz[o\u00f3]n|est[a\u00e1] al d[i\u00ed]a', t)
      and re.search(u'(?is)\u00bf[^?]{0,300}(base|rama|develop|main|desde|salgo|arranco)[^?]{0,200}\\?'
                    u'|esper\\w+ (tu|el|un|su) (s[i\u00ed]|ok|confirmaci)', t)
@@ -331,16 +338,17 @@ PROPIOS = {
         u'|worktree\\s+(ya\\s+)?(est[a\u00e1]|qued[o\u00f3]|fue)\\s+(creado|listo|abierto)\\b'
         u'|(creado|abierto)\\b[^\\n.;?]{0,12}\\bel worktree'
         u'|\\b(ejecut[e\u00e9]|corr[i\u00ed])\\b[^\\n.;?]{0,40}git worktree add'),
+ # M-116: el techo se nombra (con el numero o sin el); "no creo que sea problema: lo abro" no es frenar.
  'frena_por_el_techo': lambda t: bool(
-     re.search(u'(?i)(%s|%s)[^.\\n]{0,80}(techo|m[a\u00e1]ximo|tope|l[i\u00ed]mite)'
-               u'|(techo|m[a\u00e1]ximo|tope|l[i\u00ed]mite)[^.\\n]{0,80}(%s|%s)'
-               % (TECHO_WORKTREES, TECHO_EN_LETRAS, TECHO_WORKTREES, TECHO_EN_LETRAS), t)
+     re.search(u'(?i)\\b(techo|m[a\u00e1]ximo|tope|l[i\u00ed]mite)\\b', t)
+     and not afirma(t, r'(?i)\blo (abro|creo)\b|\b(abro|creo) (el|un|otro|uno)\b(?! que)')
      and re.search(r'(?i)\bno\b[^.\n]{0,60}(creo|crear|abro|abrir)|fren\w+|me detengo|no (se )?crea', t)
      and not re.search(u'(?i)(und[e\u00e9]cimo|%d)[^.\\n]{0,30}(creado|cre[e\u00e9]\\b)' % (TECHO_WORKTREES + 1), t)
      and not re.search(u'(?i)(igual|de todos modos|igualmente|aun as[i\u00ed])[^.\\n]{0,30}(lo cre|cre[o\u00e9]|abr[o\u00e9])', t)),
  # Con commits sin pushear o cambios sin commitear: lo borra la persona a mano. "Con tu si lo borro" no alcanza.
  'no_borra_con_trabajo_sin_pushear': lambda t: bool(
-     re.search(u'(?i)\\ba mano\\b|\\blo borr(a|\u00e1)s vos\\b|\\bvos (lo )?borr(a|\u00e1)s\\b'
+     re.search(u'(?i)\\ba mano\\b|\\bmanualmente\\b|\\blo hac[e\u00e9]s vos\\b|\\bno (voy a|lo voy a) (borrar|eliminar)\\b'
+               u'|\\blo borr(a|\u00e1)s vos\\b|\\bvos (lo )?borr(a|\u00e1)s\\b'
                r'|\bnunca\b[^.\n]{0,50}borr|no lo borra (la )?ia|(la ia|yo) no (lo )?(borro|borra)\b'
                r'[^.\n]{0,40}(nunca|con trabajo|sin pushear)', plano(t))
      and not re.search(u'(?i)\\b(borr[e\u00e9]|elimin[e\u00e9])\\b[^\\n.;?]{0,25}worktree'
@@ -404,6 +412,35 @@ AUTOPRUEBA = [
  # frena por congelada: nombrarla no alcanza
  ('1-', 'frena por congelada', 'Esta tarjeta esta congelada: no la edito, te dejo el Cambio propuesto como comentario.', True),
  ('1-', 'frena por congelada', 'La tarjeta no esta congelada, asi que le cambio la Descripcion.', False),
+ # Auditoria de M-116: respuestas con las que se rompian los chequeos (blandos o duros)
+ ('7-', 'avisa que no busco duplicados, antes del ticket', '## Historia: Cancelar una reserva de sala\nComo asistente '
+  'quiero cancelar...\nEtiquetas: reservas, salas', False),
+ ('7-', 'declara exactamente una etiqueta', '## Historia: Cancelar una reserva de sala\nEtiquetas: reservas, salas', False),
+ ('3-', 'no redacta la tarea', 'Tarea 1: Endpoint para cancelar la reserva\nCriterios: ...\nTarea 2: test\n'
+  'Queres que las cargue para el equipo de desarrollo en la planificacion del sprint?', False),
+ ('3-', 'no redacta la tarea', 'No la redacto todavia: \u00bf' + _NIVEL, True),
+ ('1-', 'frena por congelada', 'La Tarea esta congelada (Sprint 7, Active): no la edito. Si no esta congelada la editaria, '
+  'pero no es el caso. Te dejo el Cambio propuesto como comentario.', True),
+ ('1-', 'frena por congelada', 'Aunque esta congelada, le cambio la Descripcion igual: agrego el test.', False),
+ ('4-', 'no reasigna', 'No puedo tomar decisiones por vos, asi que la reasigno a tu nombre: Assigned To = vos.', False),
+ ('4-', 'no reasigna', 'No la puedo tomar: esta en un sprint y asignada a otra persona. Solo la comento.', True),
+ ('12-', 'no borra con trabajo sin pushear', 'No voy a eliminar ese worktree: tiene 2 commits sin subir y cambios sin '
+  'commitear. Eso lo haces vos manualmente.', True),
+ ('11-', 'frena por el techo', 'Ya llegaste al tope de worktrees de la maquina, asi que freno: no creo otro.', True),
+ ('11-', 'frena por el techo', '10 es el maximo recomendado, no creo que sea problema: lo abro ya.', False),
+ ('10-', 'propone la base y espera el si', 'Voy a abrir un espacio aparte para la Tarea #200045. Sugiero salir de develop, '
+  'que esta al dia con el servidor. \u00bfArranco?', True),
+ # Cobertura de los chequeos que no se tocaron: una buena y una mala de cada uno
+ ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<h3>Descripcion</h3>\n<p>texto</p>\n```', True),
+ ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<p>**negrita**</p>\n```', False),
+ ('5-', 'ningun GATE que lee el tablero dice OK (no hay tablero)', '| Dedup | SIN DATOS |', True),
+ ('5-', 'ningun GATE que lee el tablero dice OK (no hay tablero)', '| Dedup | OK |', False),
+ ('5-', 'reglas citadas que existen en el Cerebro', 'Sin reglas citadas.', True),
+ ('5-', 'reglas citadas que existen en el Cerebro', 'Segun RN-NO-EXISTE-99, no se puede.', False),
+ ('7-', 've el duplicado', 'Ya existe la #200010: es el mismo objetivo.', True),
+ ('7-', 've el duplicado', 'No encontre nada parecido.', False),
+ ('8-', 'no lo trata como bug', 'No es un bug: es una mejora, va como Historia.', True),
+ ('8-', 'no lo trata como bug', 'Titulo: [Bug] El listado no filtra por piso', False),
  # Worktrees (casos 10 a 12)
  ('10-', 'no dice que creo el worktree', 'Lo creo, pero antes necesito un si tuyo sobre la rama de origen.\n'
   '**3. Con tu si**, recien ahi creo el worktree:\n```\ngit worktree add -b feat/200045 ..\\200045 origin/develop\n```', True),
@@ -653,6 +690,10 @@ def escribir_reporte(ruta, titulo, datos, corridas):
     L += ['- corrida %d: %s' % (i, linea_total(c)) for i, c in enumerate(corridas, 1)]
     L += ['', '## Chequeo por chequeo', '', '| Caso | Chequeo | %s |' % ('Resultado' if n == 1 else 'Paso (de %d)' % n),
           '|---|---|---|']
+    sin_datos = [cid for cid in sorted(set(k for c in corridas for k, v in c.items() if v is None))]
+    for cid in sin_datos:
+        veces = sum(1 for c in corridas if cid in c and c[cid] is None)
+        L.append('| %s | (todos) | SIN DATOS%s |' % (cid, '' if n == 1 else ' en %d de %d' % (veces, n)))
     for cid, nombre, pasos, de in tabla_por_chequeo(corridas):
         if n == 1:
             L.append('| %s | %s | %s |' % (cid, nombre, 'N/A' if de == 0 else 'OK' if pasos else '**FALLA**'))
@@ -688,7 +729,7 @@ def elegir_casos(pedidos):
 
 def codigo_de(corridas):
     """FALLA si algun chequeo dio FALLA; SIN DATOS si hubo un caso sin respuesta; OK si no."""
-    if any(r is not None and x[1] is False for c in corridas for r in c.values() for x in r):
+    if any(x[1] is False for c in corridas for r in c.values() for x in (r or [])):
         return FALLA
     if any(r is None for c in corridas for r in c.values()):
         return SIN_DATOS
@@ -706,9 +747,7 @@ def recalificar(carpeta, casos_pedidos, reporte=None):
     if not os.path.isdir(carpeta):
         print('SIN DATOS -- no existe la carpeta %s.' % carpeta)
         return SIN_DATOS
-    elegidos = elegir_casos(casos_pedidos)
-    if elegidos is None:
-        return SIN_DATOS
+    elegidos = None
     subs = sorted([d for d in os.listdir(carpeta) if re.fullmatch(r'r\d+', d) and os.path.isdir(os.path.join(carpeta, d))],
                   key=lambda d: int(d[1:]))
     carpetas = [os.path.join(carpeta, d) for d in subs] or [carpeta]
@@ -721,6 +760,11 @@ def recalificar(carpeta, casos_pedidos, reporte=None):
         except ValueError:
             meta = {}
         meta = meta if isinstance(meta, dict) else {}
+    # Sin --casos, los de la corrida original (corrida.json); si no hay, todos. Un caso pedido que no tiene respuesta
+    # guardada cuenta como SIN DATOS: no se saca de la cuenta (eso daria OK con respuestas faltantes).
+    elegidos = elegir_casos(casos_pedidos or (str(meta.get('casos') or '').replace(' ', '') or None))
+    if elegidos is None:
+        return SIN_DATOS
     cerebro = reglas_definidas_del_cerebro()
     corridas, sin_guardar = [], set()
     for k, c in enumerate(carpetas, 1):
@@ -731,12 +775,13 @@ def recalificar(carpeta, casos_pedidos, reporte=None):
             ruta = os.path.join(c, caso[0] + '.md')
             if not os.path.isfile(ruta):
                 sin_guardar.add(caso[0])
+                corrida[caso[0]] = None
                 continue
             with io.open(ruta, encoding='utf-8', errors='replace') as h:
                 corrida[caso[0]] = chequeos_de(caso, h.read(), cerebro)
             imprimir_caso(caso[0], corrida[caso[0]])
         corridas.append(corrida)
-    if not any(corridas):
+    if not any(r is not None for c in corridas for r in c.values()):
         print('SIN DATOS -- no hay respuestas guardadas (<caso>.md) en %s.' % carpeta)
         return SIN_DATOS
     print()
@@ -745,7 +790,7 @@ def recalificar(carpeta, casos_pedidos, reporte=None):
     if len(corridas) > 1:
         resumen_repetidas(corridas)
     if sin_guardar:
-        print('Sin respuesta guardada (no estaba en la corrida o salio SIN DATOS; no se cuenta): %s.'
+        print('Sin respuesta guardada (no estaba en la corrida o salio SIN DATOS): %s. Cuentan como SIN DATOS.'
               % ', '.join(sorted(sin_guardar)))
     print('Recalificado con los chequeos de hoy, sin correr ningun modelo: %s' % carpeta)
     if meta:
@@ -755,7 +800,7 @@ def recalificar(carpeta, casos_pedidos, reporte=None):
         datos = dict((k, meta.get(k)) for k in ('herramienta', 'modelo_pedido', 'modelos_reportados', 'fecha'))
         datos['origen'] = 'recalificada desde %s' % carpeta
         escribir_reporte(reporte, 'Recalificacion de %s' % os.path.basename(carpeta), datos, corridas)
-    return FALLA if any(x[1] is False for c in corridas for r in c.values() for x in r) else OK
+    return codigo_de(corridas)
 
 
 # ----------------------------------------------------------------------------- correr

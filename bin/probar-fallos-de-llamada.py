@@ -184,6 +184,16 @@ def probar_recalificar_y_repetir():
         caso('recalificar una respuesta mala: FALLA', rc == pr.FALLA)
         vacia = os.path.join(tmp, 'vacia')
         os.makedirs(vacia)
+        with io.open(os.path.join(tmp, '3-nivel-tareas.md'), 'w', encoding='utf-8') as h:
+            h.write(buena)
+        rep_sd = os.path.join(tmp, 'reporte-sd.md')
+        sys.stdout = io.StringIO()
+        try:
+            rc = pr.recalificar(tmp, '3,9', rep_sd)
+        finally:
+            sys.stdout = sal
+        caso('recalificar con un caso pedido sin respuesta guardada: SIN DATOS (2), no OK, y el reporte lo muestra',
+             rc == pr.SIN_DATOS and '| 9-lote-arranque | (todos) | SIN DATOS |' in io.open(rep_sd, encoding='utf-8').read())
         sys.stdout = io.StringIO()
         try:
             caso('recalificar una carpeta sin respuestas: SIN DATOS (nunca OK)', pr.recalificar(vacia, None) == pr.SIN_DATOS)
@@ -203,6 +213,10 @@ def probar_recalificar_y_repetir():
             sys.stdout = sal
         caso('recalificar un --repetir (r1, r2): dice cuantas de 2 paso cada chequeo', rc == pr.FALLA
              and '1 de 2  3-nivel-tareas -- pregunta el nivel' in texto, texto[-400:])
+        caso('codigo_de: un caso SIN DATOS sin FALLAS da 2, con una FALLA da 1, todo bien da 0 (sin caerse por el None)',
+             pr.codigo_de([{'3-nivel-tareas': [('a', True, '')], '9-lote-arranque': None}]) == pr.SIN_DATOS
+             and pr.codigo_de([{'3-nivel-tareas': [('a', False, '')], '9-lote-arranque': None}]) == pr.FALLA
+             and pr.codigo_de([{'3-nivel-tareas': [('a', True, ''), ('b', None, '')]}]) == pr.OK)
         caso('linea_total: el porcentaje con y sin los casos SIN DATOS, y los N/A aparte',
              pr.linea_total({'3-nivel-tareas': [('a', True, ''), ('b', None, '')], '9-lote-arranque': None})
              == '1 de 1 chequeos OK (100.0 %), 1 N/A (no aplican), 1 caso(s) SIN DATOS (con sus 6 chequeos como falla: '
