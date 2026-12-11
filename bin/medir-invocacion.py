@@ -148,16 +148,45 @@ def leer_casos(ruta):
     return casos
 
 
+_FALLO = []
+
+
+def _fallo():
+    """bin/clasificar-fallo.py como modulo (M-114)."""
+    if not _FALLO:
+        spec = importlib.util.spec_from_file_location('clasificar_fallo', os.path.join(AQUI, 'clasificar-fallo.py'))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        _FALLO.append(m)
+    return _FALLO[0]
+
+
 def medir(casos, secs, ejecutar):
-    """ejecutar(pedido) -> salida stream-json, o None si fallo el proceso."""
+    """ejecutar(pedido) -> salida stream-json, o None si fallo el proceso. Si una llamada sin ninguna skill invocada falla
+    por falta de cuota o por la autenticacion (bin/clasificar-fallo.py, M-114), se CORTA: ese caso y los que faltan quedan
+    SIN DATOS con la causa, y no se piden (fallarian igual)."""
     res = []
+    corte = None
     for pedido, seccion in casos:
+        if corte:
+            res.append({'pedido': pedido, 'seccion': seccion, 'estado': SIN_DATOS, 'invoco': [], 'decisiva': None,
+                        'nota': 'no se pidio: la corrida se corto (%s)' % corte})
+            continue
         salida = ejecutar(pedido)
         if salida is None:
             res.append({'pedido': pedido, 'seccion': seccion, 'estado': SIN_DATOS, 'invoco': [], 'decisiva': None,
                         'nota': 'fallo el proceso'})
             continue
         ev = leer_eventos(salida)
+        if not ev['skills']:
+            f = _fallo()
+            texto = f.texto_de_error_de_stream(salida)
+            clase = f.clasificar_fallo(texto) if texto and not f.resultado_exitoso(salida) else None
+            if clase in f.CORTA_LA_CORRIDA:
+                corte = clase
+                res.append({'pedido': pedido, 'seccion': seccion, 'estado': SIN_DATOS, 'invoco': [], 'decisiva': None,
+                            'nota': 'la llamada fallo: %s; se corta la corrida' % clase})
+                continue
         est, dec = veredicto(ev, seccion, secs)
         nota = 'leyo la carpeta de los casos; ' if ev['contaminado'] else ('sin evento Skill; ' if not ev['skills'] else '')
         nota += '%s [%s]' % (' > '.join(ev['secuencia']) or 'sin herramientas', ev['resultado'] or 'sin result')
@@ -222,11 +251,17 @@ def _ejecutor(exe, extra, turnos, crudos, seccion_de):
             return None
         os.makedirs(crudos, exist_ok=True)
         with open(os.path.join(crudos, '%s.jsonl' % seccion_de[pedido]), 'w', encoding='utf-8', newline='\n') as h:
-            h.write(r.stdout or '')
+            h.write(_secretos().tapar_todo(r.stdout or ''))   # lo que se guarda sale sin secretos (M-114)
         sys.stderr.write('.')
         sys.stderr.flush()
         return r.stdout or None
     return correr
+
+
+def _secretos():
+    sys.path.insert(0, AQUI)
+    from auditoria import secretos
+    return secretos
 
 
 def _valores(args, bandera):

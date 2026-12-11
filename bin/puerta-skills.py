@@ -67,7 +67,9 @@ puerta-de-skills (donde estan las respuestas) o una salida de herramienta muestr
 se cuenta y el veredicto queda en SIN DATOS. OK si en cada juego medido el acierto de skill es >= UMBRAL (90%) en
 total y en cada seccion de MIN_POR_SECCION (4) pedidos o mas (las mas chicas se informan, no deciden, y se avisa);
 HALLAZGO si no, o si el corpus nombra una skill que no existe; SIN DATOS sin claude, sin corpus o con una tanda
-contaminada o ilegible. --registrar agrega una fila por juego a puerta-de-skills/corridas.md. GASTA CUOTA de la
+contaminada o ilegible. Si una llamada falla por falta de cuota o por la autenticacion (bin/clasificar-fallo.py, M-114),
+la medicion se CORTA: SIN DATOS con la causa, sin registrar y sin seguir pidiendo; un contexto excedido no se reintenta.
+--registrar agrega una fila por juego a puerta-de-skills/corridas.md. GASTA CUOTA de la
 persona (una llamada por tanda, con lecturas): se corre a mano, nunca en el CI ni en el hook. El acierto del modelo
 se mide con --probar-modelo.
 
@@ -182,6 +184,49 @@ def puertas(raiz):
 
 
 # ---------------------------------------------------------------------------------------------- fase 1: secciones
+
+_FALLO = []
+
+
+def _comun():
+    """bin/clasificar-fallo.py como modulo (M-114): POR QUE fallo una llamada al modelo."""
+    if not _FALLO:
+        spec = importlib.util.spec_from_file_location('clasificar_fallo', os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), 'clasificar-fallo.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _FALLO.append(mod)
+    return _FALLO[0]
+
+
+class CorteDeCorrida(Exception):
+    """El modelo no puede seguir contestando (sin cuota o con la autenticacion rota): pedir mas es gastar tiempo."""
+
+    def __init__(self, clase, detalle=''):
+        Exception.__init__(self, clase)
+        self.clase, self.detalle = clase, detalle
+
+
+def _fallo_de_salida(salida, error, codigo):
+    """Clase del fallo de una llamada (sin_cuota, autenticacion, contexto_excedido, servidor u otro), o None si anduvo.
+    `salida` es el stream-json. Fallo = un evento de error (o un result con is_error), o ninguna respuesta final; un
+    result de exito es exito aunque una herramienta haya fallado antes, y un codigo de salida distinto de 0 con una
+    respuesta sana no es un fallo."""
+    c = _comun()
+    if c.resultado_exitoso(salida):
+        return None
+    texto_error = c.texto_de_error_de_stream(salida)
+    tiene_resultado = '"type":"result"' in (salida or '').replace(' ', '')
+    if not texto_error and tiene_resultado:
+        return None
+    return c.clasificar_fallo(error, texto_error)
+
+
+def _detalle_de_fallo(salida, error):
+    """Lo que dijo la herramienta, corto y sin secretos (puede traer una clave en un mensaje de error)."""
+    texto = _comun().texto_de_error_de_stream(salida) or (error or '')
+    return re.sub(r'(?i)(key|token|secret|password|bearer)\S*\s*[:=]?\s*\S+', r'\1=[oculto]', ' '.join(texto.split()))[:300]
+
 
 _VS = []
 
@@ -1336,6 +1381,18 @@ def _cargado(raiz, datos, secs, puerta, subs=None):
 
 
 def probar_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=SEMILLA, leer=None, motor='claude'):
+    """Mide el ruteo del modelo (ver _medir_modelo). Si el modelo se queda sin cuota o falla la autenticacion
+    (CorteDeCorrida desde el ejecutor), la medicion se CORTA: veredicto SIN DATOS, `corte` con la causa, y nada de lo
+    que faltaba cuenta."""
+    try:
+        return _medir_modelo(raiz, juego, tanda, ejecutar, semilla, leer, motor)
+    except CorteDeCorrida as e:
+        return {'veredicto': SIN_DATOS, 'motor': motor, 'umbral': UMBRAL, 'semilla': semilla, 'tanda': tanda,
+                'versiones': {}, 'juegos': {}, 'pasos': {}, 'corpus': [], 'faltan': [], 'contaminadas': [],
+                'ilegibles': [], 'avisos': [], 'herramientas': {}, 'corte': {'clase': e.clase, 'detalle': e.detalle}}
+
+
+def _medir_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=SEMILLA, leer=None, motor='claude'):
     """Le pasa al modelo los pedidos de cada juego por tandas (ver tandas) y cuenta como con --probar. ejecutar(pedido)
     -> la salida stream-json de claude -p (en las pruebas, uno de mentira). Una tanda contaminada (ver contaminacion)
     o sin JSON legible no se cuenta y deja el veredicto en SIN DATOS; si no, HALLAZGO si un juego no llega a UMBRAL
@@ -1506,6 +1563,9 @@ def _ejecutor(raiz, exe, modelo=None):
                                stdin=subprocess.DEVNULL, timeout=900)
         except (OSError, subprocess.TimeoutExpired):
             return ''
+        clase = _fallo_de_salida(r.stdout, r.stderr, r.returncode)
+        if clase in _comun().CORTA_LA_CORRIDA:
+            raise CorteDeCorrida(clase, _detalle_de_fallo(r.stdout, r.stderr))
         sys.stderr.write('.')
         sys.stderr.flush()
         return r.stdout or ''
@@ -1538,6 +1598,7 @@ def _ejecutor_gemini(raiz, exe, modelo=None):
     def correr(pedido):
         salida = ''
         for intento in range(GEMINI_INTENTOS):
+            clase, error = None, ''
             try:
                 r = subprocess.run(_comando_gemini(exe) + ['-p', pedido, '--output-format', 'stream-json',
                                                            '--approval-mode', 'plan', '--allowed-tools', GEMINI_TOOLS,
@@ -1545,10 +1606,16 @@ def _ejecutor_gemini(raiz, exe, modelo=None):
                                    + (['-m', modelo] if modelo else []),
                                    cwd=raiz, capture_output=True, text=True, encoding='utf-8', errors='replace',
                                    stdin=subprocess.DEVNULL, timeout=900)
-                salida = r.stdout or ''
+                salida, error = r.stdout or '', r.stderr or ''
+                clase = _fallo_de_salida(salida, error, r.returncode)
             except (OSError, subprocess.TimeoutExpired):
                 salida = ''
-            if '"type":"result"' in salida.replace(' ', ''):
+            if clase in _comun().CORTA_LA_CORRIDA:
+                # Sin cuota o sin autenticacion: reintentar (y esperar) no la devuelve. Se corta la medicion (M-114).
+                raise CorteDeCorrida(clase, _detalle_de_fallo(salida, error))
+            if clase in _comun().NO_SE_REINTENTA:
+                break                          # el mismo pedido, igual de grande, falla igual
+            if clase is None and '"type":"result"' in salida.replace(' ', ''):
                 break
             sys.stderr.write('r')
             sys.stderr.flush()
@@ -1598,6 +1665,19 @@ def main_probar_modelo(raiz, args):
         rep = probar_modelo(raiz, juego, tanda, _ejecutor(raiz, exe, modelo), semilla, None, motor)
     rep['modelo'] = modelo
     rc = rep['veredicto']
+    corte = rep.get('corte')
+    if corte:
+        # No se registra en corridas.md: no se midio nada. Lo que faltaba queda SIN DATOS, nunca OK (M-114).
+        if '--json' in args:
+            print(json.dumps(dict(rep, veredicto=NOMBRES[rc]), ensure_ascii=False, indent=2))
+        else:
+            print('SIN DATOS -- la medicion del ruteo (%s%s) se CORTO: %s.' % (
+                motor, ' ' + modelo if modelo else '', _comun().explicar_fallo(corte['clase'])))
+            if corte.get('detalle'):
+                print('  lo que dijo la herramienta: %s' % corte['detalle'])
+            print('  No se midio nada: lo que faltaba queda SIN DATOS (no es OK), y no se registra. Se corto en seco para '
+                  'no seguir gastando pedidos que fallan igual.')
+        return rc
     if '--registrar' in args:
         ruta = registrar(raiz, rep, datetime.date.today().isoformat())
         sys.stderr.write('\nregistrado en %s\n' % ruta)

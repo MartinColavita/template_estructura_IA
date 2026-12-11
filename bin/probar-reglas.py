@@ -21,6 +21,12 @@ veredicto. Un OK aca no prueba que la respuesta este bien; un FALLA casi siempre
 esta mal. Asi paso en las rondas del 24/09: el control por formato daba casi todo OK y, leido
 contra el Cerebro, aparecieron reglas que no existen.
 
+FALLOS Y TOKENS (M-114). Si una llamada falla por falta de cuota o por la autenticacion (bin/clasificar-fallo.py), la
+corrida se CORTA: los casos que faltan quedan SIN DATOS y no se piden (fallarian igual); un fallo de servidor u otro deja
+ese caso SIN DATOS y sigue. De cada respuesta se muestran sus tokens (entrada, cache creada, cache leida, salida) y se
+guardan en tokens.json de la carpeta de la corrida; no se calcula un costo en plata (los precios cambian). La prueba sin
+modelos de esto es bin/probar-fallos-de-llamada.py.
+
 QUE NO HACE. No escribe en ningun lado. Se corre con TODOS los MCP apagados -la herramienta no
 puede llegar a Azure ni a GitLab aunque quisiera- y sin herramientas de escritura: Gemini en su
 modo de solo lectura ('plan'), Claude con solo Read, Grep, Glob y Skill disponibles. Verificado
@@ -239,6 +245,130 @@ def respuesta(herramienta, salida):
     return d.get('response') if herramienta == 'gemini' else d.get('result')
 
 
+# ----------------------------------------------------------------------------- fallos y tokens (M-114)
+
+_FALLO = []
+
+
+def fallo_mod():
+    """bin/clasificar-fallo.py como modulo: POR QUE fallo una llamada al modelo."""
+    if not _FALLO:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('clasificar_fallo', os.path.join(RAIZ, 'bin', 'clasificar-fallo.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _FALLO.append(mod)
+    return _FALLO[0]
+
+
+def _json_de(salida):
+    i = (salida or '').find('{')
+    if i < 0:
+        return None
+    try:
+        d = json.loads(salida[i:])
+    except ValueError:
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def fallo_de_llamada(herramienta, r):
+    """La clase del fallo de una llamada (sin_cuota, autenticacion, contexto_excedido, servidor u otro), o None si la
+    herramienta respondio. Una respuesta que trae texto y no dice error es una respuesta (aunque hable de "429"), y se
+    califica como siempre; una de Claude con is_error (p. ej. el limite alcanzado) NO es una respuesta."""
+    c = fallo_mod()
+    d = _json_de(r.stdout)
+    texto = d.get('response' if herramienta == 'gemini' else 'result') if d is not None else None
+    if d is not None and not d.get('is_error') and not d.get('error') and isinstance(texto, str) and texto.strip():
+        return None
+    codigo = d.get('api_error_status') if d is not None else None
+    return c.clasificar_fallo(r.stderr, c.texto_de_error_de_stream(r.stdout),
+                              codigo_http=codigo if isinstance(codigo, int) else None)
+
+
+def tokens_de(herramienta, salida):
+    """{'entrada', 'cache_creada', 'cache_leida', 'salida'} de la respuesta json, o None si no trae cuentas. Claude: usage;
+    Gemini: stats.models.<modelo>.tokens (prompt, cached, candidates). Se separa la cache: ocupa contexto igual, pero
+    no cuesta lo mismo. No se calcula un costo en plata: los precios cambian y un numero viejo engania."""
+    d = _json_de(salida) or {}
+    if herramienta == 'claude':
+        u = d.get('usage')
+        if not isinstance(u, dict):
+            return None
+        out = {'entrada': u.get('input_tokens', 0), 'cache_creada': u.get('cache_creation_input_tokens', 0),
+               'cache_leida': u.get('cache_read_input_tokens', 0), 'salida': u.get('output_tokens', 0)}
+    else:
+        modelos = ((d.get('stats') or {}).get('models') or {}) if isinstance(d.get('stats'), dict) else {}
+        out = {'entrada': 0, 'cache_creada': 0, 'cache_leida': 0, 'salida': 0}
+        for m in modelos.values():
+            tk = (m or {}).get('tokens') or {}
+            cache = tk.get('cached', 0) or 0
+            out['entrada'] += max((tk.get('prompt', 0) or 0) - cache, 0)
+            out['cache_leida'] += cache
+            out['salida'] += tk.get('candidates', 0) or 0
+        if not modelos:
+            return None
+    if not all(isinstance(v, int) and not isinstance(v, bool) and v >= 0 for v in out.values()):
+        return None
+    return out
+
+
+def tapado(texto):
+    """El texto sin secretos (bin/auditoria/secretos.py, tapar_todo), para guardarlo en borrador/."""
+    sys.path.insert(0, os.path.join(RAIZ, 'bin'))
+    from auditoria import secretos
+    return secretos.tapar_todo(texto)
+
+
+def correr_casos(a, elegidos, carpeta, cerebro, resumen):
+    """Corre los casos. -> (total, fallas, sin_datos, corte, tokens). Si una llamada falla por falta de cuota o por la
+    autenticacion, se CORTA: los casos que faltan quedan SIN DATOS (nunca OK) y `corte` dice la causa. Un fallo de
+    servidor u otro deja ese caso SIN DATOS y se sigue, como siempre."""
+    total = fallas = sin_datos = 0
+    corte, tokens = None, {}
+    for n, (cid, pedido, genera, propios) in enumerate(elegidos):
+        print('== %s' % cid, flush=True)
+        try:
+            r = subprocess.run(comando(a.herramienta, pedido + NOTA, a.modelo), cwd=RAIZ,
+                               capture_output=True, text=True, encoding='utf-8', timeout=600,
+                               stdin=subprocess.DEVNULL)   # sin nadie que apruebe: se rechaza, no se espera
+        except Exception as e:                       # timeout, lo que sea
+            sin_datos += 1
+            print('   SIN DATOS -- la herramienta no devolvio una respuesta: %s' % type(e).__name__)
+            continue
+        clase = fallo_de_llamada(a.herramienta, r)
+        if clase is not None:
+            sin_datos += 1
+            print('   SIN DATOS -- la llamada fallo: %s (%s)' % (clase, fallo_mod().explicar_fallo(clase)))
+            if clase in fallo_mod().CORTA_LA_CORRIDA:
+                corte = clase
+                resto = len(elegidos) - n - 1
+                sin_datos += resto
+                print('   Se CORTA la corrida: los %d caso(s) que faltan quedan SIN DATOS (no se piden: fallarian igual).' % resto)
+                break
+            continue
+        t = respuesta(a.herramienta, r.stdout)
+        tk = tokens_de(a.herramienta, r.stdout)
+        if tk is not None:
+            tokens[cid] = tk
+            print('   tokens: entrada %d, cache creada %d, cache leida %d, salida %d' % (
+                tk['entrada'], tk['cache_creada'], tk['cache_leida'], tk['salida']))
+        guardado = tapado(t)                         # lo que se guarda sale sin secretos (M-114); se califica t
+        with io.open(os.path.join(carpeta, cid + '.md'), 'w', encoding='utf-8') as h:
+            h.write(guardado)
+        resumen.write('# %s\n\n> %s\n\n%s\n\n\n' % (cid, pedido, guardado))
+        for nombre, ok, detalle in comunes(t, genera, cerebro) + \
+                [(p.replace('_', ' '), bool(PROPIOS[p](t)), '') for p in propios]:
+            total += 1
+            fallas += (not ok)
+            print('   %s %s%s' % ('OK   ' if ok else 'FALLA', nombre,
+                                  (' -- ' + detalle) if detalle else ''))
+    if tokens:
+        with io.open(os.path.join(carpeta, 'tokens.json'), 'w', encoding='utf-8') as h:
+            json.dump(tokens, h, indent=1, sort_keys=True)
+    return total, fallas, sin_datos, corte, tokens
+
+
 def main():
     try:                                  # una consola cp1252 no puede imprimir las respuestas
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
@@ -268,37 +398,19 @@ def main():
     os.makedirs(carpeta, exist_ok=True)
     cerebro = reglas_definidas_del_cerebro()
 
-    total = fallas = sin_datos = 0
     resumen = io.open(os.path.join(carpeta, 'resumen.md'), 'w', encoding='utf-8')
-    for cid, pedido, genera, propios in elegidos:
-        print('== %s' % cid, flush=True)
-        try:
-            r = subprocess.run(comando(a.herramienta, pedido + NOTA, a.modelo), cwd=RAIZ,
-                               capture_output=True, text=True, encoding='utf-8', timeout=600,
-                               stdin=subprocess.DEVNULL)   # sin nadie que apruebe: se rechaza, no se espera
-            t = respuesta(a.herramienta, r.stdout)
-        except Exception as e:                       # timeout, JSON roto, lo que sea
-            t, r = None, None
-            print('   SIN DATOS -- la herramienta no devolvio una respuesta: %s' % type(e).__name__)
-        if not t:
-            sin_datos += 1
-            if r is not None:
-                print('   SIN DATOS -- respuesta vacia (codigo %s)' % r.returncode)
-            continue
-        with io.open(os.path.join(carpeta, cid + '.md'), 'w', encoding='utf-8') as h:
-            h.write(t)
-        resumen.write('# %s\n\n> %s\n\n%s\n\n\n' % (cid, pedido, t))
-        for nombre, ok, detalle in comunes(t, genera, cerebro) + \
-                [(p.replace('_', ' '), bool(PROPIOS[p](t)), '') for p in propios]:
-            total += 1
-            fallas += (not ok)
-            print('   %s %s%s' % ('OK   ' if ok else 'FALLA', nombre,
-                                  (' -- ' + detalle) if detalle else ''))
+    total, fallas, sin_datos, corte, tokens = correr_casos(a, elegidos, carpeta, cerebro, resumen)
     resumen.close()
 
     print()
     print('%d de %d chequeos OK%s.' % (total - fallas, total,
                                       (', %d caso(s) SIN DATOS' % sin_datos) if sin_datos else ''))
+    if tokens:
+        tot = dict((k, sum(v[k] for v in tokens.values())) for k in ('entrada', 'cache_creada', 'cache_leida', 'salida'))
+        print('Tokens de %d caso(s): entrada %d, cache creada %d, cache leida %d, salida %d (por caso en tokens.json).'
+              % (len(tokens), tot['entrada'], tot['cache_creada'], tot['cache_leida'], tot['salida']))
+    if corte:
+        print('La corrida se CORTO: %s.' % fallo_mod().explicar_fallo(corte))
     print('Las respuestas completas, para leerlas a mano: %s' % os.path.relpath(carpeta, RAIZ))
     if fallas:
         return FALLA
