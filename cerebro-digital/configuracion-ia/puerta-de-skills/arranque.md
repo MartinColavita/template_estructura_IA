@@ -33,3 +33,4 @@ Las agrega `--registrar`; no se editan a mano.
 | 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 56405 | 41885 | 14520 | antes (M-111): cupo 0.02, sin las variables de privacidad |
 | 2026-12-11 | claude-haiku-5-5 | normal | 3 | 70162 | 57832 | 12330 | despues (M-111): cupo 0.01 y DISABLE_FEEDBACK_COMMAND + DISABLE_ERROR_REPORTING |
 | 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 56515 | 41883 | 14632 | despues (M-111): cupo 0.01 y DISABLE_FEEDBACK_COMMAND + DISABLE_ERROR_REPORTING |
+| 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 56933 | 41883 | 15050 | base (M-114): sesion aislada, despues de M-111 |

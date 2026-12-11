@@ -112,6 +112,7 @@ def main():
 
         class R(object):
             stdout = salida(1000)
+            stderr = ''
 
         def falso(cmd, **kw):
             vistos.append((cmd, kw))
@@ -132,6 +133,59 @@ def main():
         caso('--aislada agrega la linea de la sesion aislada (sin configuracion de usuario ni MCP de la maquina)',
              '--strict-mcp-config' not in normal[0] and '--strict-mcp-config' in aislada[0]
              and aislada[0][aislada[0].index('--setting-sources') + 1] == 'project,local', str(aislada[0]))
+
+        print('== medir-arranque: fallos de la llamada (M-114)')
+        limite = json.dumps({'type': 'result', 'subtype': 'success', 'is_error': True,
+                             'result': 'Claude AI usage limit reached|1760000000', 'api_error_status': 429})
+        ej = ejecutor(raiz, [salida(80000), limite, salida(80000)], [salida(58000), salida(58000), salida(58000)])
+        rep = m.medir(raiz, ej, 3)
+        caso('sin cuota en la 2da corrida: corta (no pide las que faltan), SIN DATOS y la causa',
+             rep['veredicto'] == m.SIN_DATOS and rep['corte'] == 'sin_cuota' and len(ej.vistos) == 3
+             and rep['causas'] == {'proyecto #2': 'sin_cuota'}, str((rep.get('causas'), len(ej.vistos))))
+        ej = ejecutor(raiz, [('', 'Invalid API key \u00b7 Please run /login')], [salida(58000)])
+        rep = m.medir(raiz, ej, 2)
+        caso('autenticacion por stderr (el ejecutor devuelve stdout y stderr): corta en la primera',
+             rep['corte'] == 'autenticacion' and len(ej.vistos) == 1, str(rep.get('causas')))
+        ej = ejecutor(raiz, [salida(80000, error=True), salida(80000)], [salida(58000), salida(58000)])
+        rep = m.medir(raiz, ej, 2)
+        caso('un error sin causa conocida no corta: sigue y queda SIN DATOS',
+             rep['veredicto'] == m.SIN_DATOS and rep['corte'] is None and len(ej.vistos) == 4, str(rep.get('causas')))
+
+        print('== medir-arranque: la base versionada (M-114)')
+        rb = tempfile.mkdtemp(prefix='probar-arranque-base-')
+        os.makedirs(os.path.dirname(os.path.join(rb, m.BASE)))
+
+        def con_base(base, proyecto, args=()):
+            if base is not None:
+                with open(os.path.join(rb, m.BASE), 'w', encoding='utf-8') as h:
+                    h.write(base if isinstance(base, str) else json.dumps(base))
+            elif os.path.isfile(os.path.join(rb, m.BASE)):
+                os.remove(os.path.join(rb, m.BASE))
+            e = ejecutor(rb, [salida(proyecto)], [salida(58000)])
+            return m.main(['--raiz', rb, '--json'] + list(args), ejecutar=e)
+
+        b = {'modelo': m.MODELO, 'sesion': 'normal', 'del_proyecto': 20000, 'fecha': '2026-12-11'}
+        caso('crece 5 % justo: OK', con_base(b, 58000 + 21000 - 2) == m.OK)
+        caso('crece mas de 5 %: HALLAZGO', con_base(b, 58000 + 21200 - 2) == m.HALLAZGO)
+        caso('baja: OK', con_base(b, 58000 + 15000) == m.OK)
+        otra = dict(b, sesion='aislada')
+        caso('base de otra sesion: no se compara (OK), y con --contra-base es SIN DATOS',
+             con_base(otra, 58000 + 40000) == m.OK and con_base(otra, 58000 + 40000, ['--contra-base']) == m.SIN_DATOS)
+        caso('sin base: OK; con --contra-base, SIN DATOS',
+             con_base(None, 80000) == m.OK and con_base(None, 80000, ['--contra-base']) == m.SIN_DATOS)
+        caso('base rota (no es JSON, o sin del_proyecto, o en cero): SIN DATOS antes de medir',
+             con_base('{roto', 80000) == m.SIN_DATOS and con_base({'modelo': 'x', 'sesion': 'normal'}, 80000) == m.SIN_DATOS
+             and con_base(dict(b, del_proyecto=0), 80000) == m.SIN_DATOS)
+        rc = con_base(dict(b, del_proyecto=1000), 58000 + 30002, ['--actualizar-base', '--nota', 'cambio aceptado'])
+        nueva = json.load(open(os.path.join(rb, m.BASE), encoding='utf-8'))
+        caso('--actualizar-base escribe la medicion como base nueva (sin compararla contra la vieja)',
+             rc == m.OK and nueva['del_proyecto'] == 30002 and nueva['nota'] == 'cambio aceptado' and nueva['modelo'] == m.MODELO,
+             str(nueva))
+        e = ejecutor(rb, [salida(0, 0, 0)], [salida(58000)])
+        antes = open(os.path.join(rb, m.BASE), 'rb').read()
+        rc = m.main(['--raiz', rb, '--actualizar-base'], ejecutar=e)
+        caso('usage en cero: SIN DATOS y la base no se toca', rc == m.SIN_DATOS and open(os.path.join(rb, m.BASE), 'rb').read() == antes)
+        shutil.rmtree(rb, ignore_errors=True)
 
         vacio = tempfile.mkdtemp(prefix='probar-arranque-path-')
         env = dict(os.environ, PATH=vacio)

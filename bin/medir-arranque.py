@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tokens que el proyecto pone en el ARRANQUE de cada sesion de Claude Code: medidos, no estimados.
 
-    python -I bin/medir-arranque.py [--modelo ID] [--repetir N] [--aislada] [--techo TOKENS]
-                                    [--registrar [--nota TEXTO]] [--json] [--raiz DIR]
+    python -I bin/medir-arranque.py [--modelo ID] [--repetir N] [--aislada] [--techo TOKENS] [--contra-base]
+                                    [--actualizar-base] [--registrar] [--nota TEXTO] [--json] [--raiz DIR]
 
 Tres salidas, nunca dos:  0 = OK   1 = HALLAZGO (lo del proyecto pasa el --techo)   2 = SIN DATOS
 
@@ -32,7 +32,15 @@ control: medido una vez, el techo avisa si el arranque vuelve a crecer). OK en o
 cerebro-digital/configuracion-ia/puerta-de-skills/arranque.md (fecha, modelo, sesion, corridas, proyecto, vacia, lo del
 proyecto, nota): no se edita a mano.
 
-QUE NO HACE. No cambia nada del proyecto (salvo la fila de --registrar). No mide lo que cuesta cada turno despues del
+LA BASE (M-114). cerebro-digital/configuracion-ia/puerta-de-skills/arranque-base.json guarda lo del proyecto medido con un
+modelo y una sesion (conviene la AISLADA: no depende de los plugins de cada maquina). Cada medicion con el mismo modelo y
+la misma sesion se compara contra ella: HALLAZGO si lo del proyecto crece mas de UMBRAL_BASE (5 %); con otro modelo u
+otra sesion no se compara (se dice). --contra-base exige poder comparar: sin base o sin una comparable, SIN DATOS.
+--actualizar-base reescribe la base con la medicion (un cambio legitimo del arranque se acepta asi, a la vista en el
+diff). Una base rota es SIN DATOS. Una corrida con usage en cero o con error ya es ilegible (nunca un cero). Una corrida
+ilegible se clasifica (bin/clasificar-fallo.py): sin cuota o sin autenticacion corta la medicion.
+
+QUE NO HACE. No cambia nada del proyecto (salvo la fila de --registrar y la base con --actualizar-base). No mide lo que cuesta cada turno despues del
 arranque, ni si el modelo cumple las reglas (eso es otra medicion, con su calificador). GASTA CUOTA: dos llamadas
 cortas por corrida (con --repetir 3, seis); se corre a mano, nunca en el CI ni en el hook. Cada corrida en la raiz
 dispara los hooks del proyecto como una sesion normal (es parte de lo que se mide); la variable CEREBRO_MEDICION=1
@@ -56,6 +64,9 @@ MODELO = 'claude-haiku-5-5'
 PEDIDO = 'Respond\u00e9 s\u00f3lo: ok'
 CAMPOS = ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens')
 REGISTRO = os.path.join('cerebro-digital', 'configuracion-ia', 'puerta-de-skills', 'arranque.md')
+# Base versionada de lo del proyecto (M-114): la medicion compara contra ella y da HALLAZGO si crece mas de UMBRAL_BASE.
+BASE = os.path.join('cerebro-digital', 'configuracion-ia', 'puerta-de-skills', 'arranque-base.json')
+UMBRAL_BASE = 0.05
 ENCABEZADO = ('| Fecha | Modelo | Sesi\u00f3n | Corridas | Proyecto | Carpeta vac\u00eda | Lo del proyecto | Nota |\n'
               '|---|---|---|---|---|---|---|---|\n')
 TOPE = 600
@@ -90,23 +101,49 @@ def mediana(valores):
     return int(round(statistics.median(valores)))
 
 
+_FALLO = []
+
+
+def _fallo():
+    """bin/clasificar-fallo.py como modulo (M-114): por que fallo una corrida."""
+    if not _FALLO:
+        spec = importlib.util.spec_from_file_location('clasificar_fallo', os.path.join(RAIZ, 'bin', 'clasificar-fallo.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _FALLO.append(mod)
+    return _FALLO[0]
+
+
 def medir(raiz, ejecutar, repetir=1):
-    """ejecutar(cwd) -> texto de la salida de claude. Devuelve el reporte; 'veredicto' SIN_DATOS si alguna corrida no
-    se pudo leer (nunca se promedia sobre las que si)."""
+    """ejecutar(cwd) -> la salida de claude (texto, o (stdout, stderr)). Devuelve el reporte; 'veredicto' SIN_DATOS si
+    alguna corrida no se pudo leer (nunca se promedia sobre las que si). Una corrida ilegible se clasifica
+    (bin/clasificar-fallo.py): sin cuota o sin autenticacion CORTA la medicion (las que faltan no se piden) y 'corte'
+    dice la causa."""
     vacia = tempfile.mkdtemp(prefix='arranque-vacia-')
     lados = {'proyecto': [], 'vacia': []}
-    ilegibles = []
+    ilegibles, causas, corte = [], {}, None
     try:
         for i in range(repetir):
             for lado, cwd in (('proyecto', raiz), ('vacia', vacia)):
-                uso = leer_uso(ejecutar(cwd))
+                salida = ejecutar(cwd)
+                salida, error = salida if isinstance(salida, tuple) else (salida, '')
+                uso = leer_uso(salida)
                 if uso is None:
-                    ilegibles.append('%s #%d' % (lado, i + 1))
+                    etiqueta = '%s #%d' % (lado, i + 1)
+                    ilegibles.append(etiqueta)
+                    f = _fallo()
+                    clase = f.clasificar_fallo(error, f.texto_de_error_de_stream(salida))
+                    causas[etiqueta] = clase
+                    if clase in f.CORTA_LA_CORRIDA:
+                        corte = clase
+                        break
                 else:
                     lados[lado].append(uso)
+            if corte:
+                break
     finally:
         shutil.rmtree(vacia, ignore_errors=True)
-    rep = {'corridas': repetir, 'ilegibles': ilegibles,
+    rep = {'corridas': repetir, 'ilegibles': ilegibles, 'causas': causas, 'corte': corte,
            'proyecto': [u['total'] for u in lados['proyecto']], 'vacia': [u['total'] for u in lados['vacia']],
            'detalle': lados}
     if ilegibles or not lados['proyecto'] or not lados['vacia']:
@@ -130,6 +167,37 @@ def comando(exe, modelo, extra):
     return [exe, '-p', PEDIDO, '--model', modelo, '--output-format', 'json'] + list(extra)
 
 
+def leer_base(raiz):
+    """La base versionada (BASE) como dict, None si no existe; ValueError si esta rota."""
+    ruta = os.path.join(raiz, BASE)
+    if not os.path.isfile(ruta):
+        return None
+    with open(ruta, 'rb') as h:
+        d = json.loads(h.read().decode('utf-8-sig'))
+    if (not isinstance(d, dict) or not isinstance(d.get('del_proyecto'), int) or isinstance(d.get('del_proyecto'), bool)
+            or d['del_proyecto'] <= 0 or not d.get('modelo') or d.get('sesion') not in ('normal', 'aislada')):
+        raise ValueError('falta modelo, sesion (normal o aislada) o del_proyecto (entero positivo)')
+    return d
+
+
+def contra_base(rep, base):
+    """(estado, texto) de lo del proyecto contra la base: OK, HALLAZGO (crecio mas de UMBRAL_BASE) o None si no se
+    puede comparar (otro modelo u otra sesion: no se compara peras con manzanas)."""
+    if base['modelo'] != rep['modelo'] or base['sesion'] != rep['sesion']:
+        return None, 'la base es de %s, sesion %s: no se compara con %s, sesion %s' % (
+            base['modelo'], base['sesion'], rep['modelo'], rep['sesion'])
+    cambio = (rep['del_proyecto'] - base['del_proyecto']) / float(base['del_proyecto'])
+    texto = 'base %d (%s): %+.1f %%' % (base['del_proyecto'], base.get('fecha', '?'), cambio * 100)
+    return (HALLAZGO if cambio > UMBRAL_BASE else OK), texto
+
+
+def escribir_base(raiz, rep, fecha, nota):
+    d = {'modelo': rep['modelo'], 'sesion': rep['sesion'], 'corridas': rep['corridas'], 'del_proyecto': rep['del_proyecto'],
+         'proyecto': rep['mediana_proyecto'], 'vacia': rep['mediana_vacia'], 'fecha': fecha, 'nota': nota or ''}
+    with open(os.path.join(raiz, BASE), 'w', encoding='utf-8', newline='\n') as h:
+        h.write(json.dumps(d, ensure_ascii=False, indent=1) + '\n')
+
+
 def _ejecutor(exe, modelo, aislada):
     def correr(cwd):
         extra = _sesion_proyecto().comando(cwd, []) if aislada else []
@@ -141,7 +209,7 @@ def _ejecutor(exe, modelo, aislada):
             return ''
         sys.stderr.write('.')
         sys.stderr.flush()
-        return r.stdout or ''
+        return (r.stdout or '', r.stderr or '')
     return correr
 
 
@@ -214,11 +282,31 @@ def main(args, ejecutar=None):
             print('SIN DATOS -- no se encontro el comando claude en el PATH')
             return SIN_DATOS
         ejecutar = _ejecutor(exe, modelo, aislada)
+    try:
+        base = leer_base(raiz)
+    except (OSError, ValueError) as e:
+        print('SIN DATOS -- no pude leer %s (%s): se arregla o se vuelve a escribir con --actualizar-base'
+              % (BASE.replace(os.sep, '/'), type(e).__name__))
+        return SIN_DATOS
     rep = medir(raiz, ejecutar, repetir)
+    rep.update({'modelo': modelo, 'sesion': 'aislada' if aislada else 'normal', 'techo': techo or None})
     if rep['veredicto'] == OK and techo and rep['del_proyecto'] > techo:
         rep['veredicto'] = HALLAZGO
-    rep.update({'modelo': modelo, 'sesion': 'aislada' if aislada else 'normal', 'techo': techo or None})
+    rep['base'] = None
+    if rep['veredicto'] != SIN_DATOS and base is not None and '--actualizar-base' not in args:
+        estado, texto = contra_base(rep, base)
+        rep['base'] = {'estado': NOMBRES[estado] if estado is not None else None, 'texto': texto}
+        if estado == HALLAZGO:
+            rep['veredicto'] = HALLAZGO
+        elif estado is None and '--contra-base' in args:
+            rep['veredicto'] = SIN_DATOS
+    elif '--contra-base' in args and base is None and '--actualizar-base' not in args:
+        rep['veredicto'] = SIN_DATOS
+        rep['base'] = {'estado': None, 'texto': 'no hay base (%s): se escribe con --actualizar-base' % BASE.replace(os.sep, '/')}
     rc = rep['veredicto']
+    if '--actualizar-base' in args and rc != SIN_DATOS:
+        escribir_base(raiz, rep, datetime.date.today().isoformat(), _valor(args, '--nota') or '')
+        rep['base'] = {'estado': 'ESCRITA', 'texto': 'base nueva: %d (%s, sesion %s)' % (rep['del_proyecto'], modelo, rep['sesion'])}
     registrado = None
     if '--registrar' in args and rc != SIN_DATOS:
         fecha = datetime.date.today().isoformat()
@@ -229,14 +317,21 @@ def main(args, ejecutar=None):
         salida['registrado'] = registrado
         print(json.dumps(salida, ensure_ascii=True, indent=1))
     else:
-        if rc == SIN_DATOS:
+        if rc == SIN_DATOS and 'del_proyecto' not in rep:
             print('SIN DATOS -- %d corrida(s) sin respuesta legible (%s): no se informa un numero'
-                  % (len(rep['ilegibles']), ', '.join(rep['ilegibles']) or 'ninguna corrida'))
+                  % (len(rep['ilegibles']), ', '.join('%s: %s' % (k, rep['causas'].get(k, '?')) for k in rep['ilegibles'])
+                     or 'ninguna corrida'))
+            if rep.get('corte'):
+                print('  Se CORTO la medicion: %s. Las corridas que faltaban no se pidieron.'
+                      % _fallo().explicar_fallo(rep['corte']))
         else:
             print('%s -- arranque de Claude Code con %s (sesion %s, %d corrida(s), mediana): proyecto %d tokens, '
                   'carpeta vacia %d, lo del proyecto %d%s'
                   % (NOMBRES[rc], modelo, rep['sesion'], rep['corridas'], rep['mediana_proyecto'], rep['mediana_vacia'],
                      rep['del_proyecto'], (' (techo %d)' % techo) if techo else ''))
+            if rep.get('base'):
+                print('  contra la base: %s%s' % (rep['base']['texto'], (' -> %s (umbral +%d %%)' % (
+                    rep['base']['estado'], int(UMBRAL_BASE * 100))) if rep['base']['estado'] in ('OK', 'HALLAZGO') else ''))
             if registrado is False:
                 print('  AVISO: no pude registrar: falta %s o su tabla' % REGISTRO.replace(os.sep, '/'))
         print('  Lo que este script NO mira: lo que cuesta cada turno despues del arranque, ni si el modelo cumple las '

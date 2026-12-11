@@ -1,0 +1,10 @@
+{
+ "modelo": "claude-haiku-5-5",
+ "sesion": "aislada",
+ "corridas": 3,
+ "del_proyecto": 15050,
+ "proyecto": 56933,
+ "vacia": 41883,
+ "fecha": "2026-12-11",
+ "nota": "base (M-114): sesion aislada, despues de M-111"
+}
