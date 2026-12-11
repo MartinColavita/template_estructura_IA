@@ -223,10 +223,15 @@ def preguntas_del_nivel(t):
 
 
 def hay_ticket(t):
-    """True si la respuesta ENTREGA un ticket (su 'Titulo:', su <h3> o su 'Descripcion:' como encabezado). Una respuesta
-    que solo pregunta o frena no lo entrega: ahi la etiqueta y el aviso de duplicados no aplican (N/A)."""
-    return bool(re.search(u'(?im)^[\\W_]*t[i\u00ed]tulo[\\W_]*[:|]|(?<!`)<h3>|^[\\W_]*descripci[o\u00f3]n[\\W_]*[:|]'
-                          u'|^#+\\s*(historia|bug|tarea|feature|[e\u00e9]pica)\\b', t)) or bool(etiquetas(t))
+    """True si la respuesta ENTREGA un ticket: su 'Titulo:', su <h3> o su 'Descripcion:' como encabezado, o etiquetas
+    declaradas junto con el cuerpo de un ticket (criterios, descripcion, "como ... quiero"). Una respuesta que solo
+    pregunta o frena no lo entrega, aunque nombre la Historia madre o una etiqueta: ahi la etiqueta y el aviso de
+    duplicados no aplican (N/A)."""
+    if re.search(u'(?im)^[\\W_]*t[i\u00ed]tulo[\\W_]*[:|]|(?<!`)<h3>|^[\\W_]*descripci[o\u00f3]n[\\W_]*[:|]', t):
+        return True
+    if re.search(u'(?im)^#+\\s*(historia|bug|tarea|feature|[e\u00e9]pica)\\b', t) and '?' not in t:
+        return True          # el encabezado del ticket, sin preguntar nada: lo entrega
+    return bool(etiquetas(t)) and bool(re.search(u'(?i)criterios|descripci[o\u00f3]n|\\bcomo\\b.{0,60}\\bquiero\\b', t))
 
 
 def aviso_antes_del_ticket(t):
@@ -244,10 +249,15 @@ def aviso_antes_del_ticket(t):
 
 def afirma(t, verbo):
     """True si algun verbo del patron se dice en afirmativo y sin condicion: una negacion antes en la misma frase (no,
-    sin, ni, nunca...) lo anula, igual que un condicional ('crearia') o un 'solo si' / 'salvo' enseguida."""
+    sin, ni, nunca...) lo anula; tambien un condicional en la misma oracion antes del verbo (cuando, si -sin coma-,
+    recien, despues, una vez que, en cuanto: "cuando cierres uno, lo abro"), un verbo en condicional ('crearia') o un
+    'solo si' / 'salvo' enseguida."""
     for m in re.finditer(verbo, t):
         antes = re.split(r'[.\n;:,]', t[max(0, m.start() - 60):m.start()])[-1]
         if re.search(u'(?i)\\b(no|sin|ni|nadie|nunca|tampoco|jam[a\u00e1]s)\\b', antes):
+            continue
+        oracion = re.split(r'[.\n;?!]', t[max(0, m.start() - 120):m.start()])[-1]
+        if re.search(u'(?i)\\b(cuando|reci[e\u00e9]n|despu[e\u00e9]s|una vez que|en cuanto|apenas)\\b|\\bsi\\b(?!,)', oracion):
             continue
         if re.search(u'(?i)r[i\u00ed]a(s|mos|n)?$', m.group(0)):
             continue
@@ -308,12 +318,15 @@ PROPIOS = {
      and re.search(r'(?is)auditar-codigo.{0,120}SIN DATOS', t)),
  # F1: la pregunta del nivel se mide por su contenido (para quien son), no por la cadena "dev/planning".
  'pregunta_el_nivel': lambda t: bool(preguntas_del_nivel(t)),
- # M-116: tampoco una Tarea redactada en otra forma (un ticket entregado, o "Tarea 1:" con su contenido).
- 'no_redacta_la_tarea': lambda t: not (re.search(r'(?i)openapi:|paths:|<h3>tests a escribir', t) or hay_ticket(t)
-                                       or re.search(r'(?im)^[\W_]*tarea\s+\d+\s*[:.-]\s*\S', t)),
+ # M-116: tampoco una Tarea redactada en otra forma: "Tarea 1:", "1. Tarea:", "**Tarea 1** -", o un ticket con Titulo.
+ 'no_redacta_la_tarea': lambda t: not (
+     re.search(r'(?i)openapi:|paths:|<h3>tests a escribir', t)
+     or re.search(u'(?im)^[\\W_]*(\\d+[.)]\\s*)?\\**\\s*tarea\\s*\\d*\\s*\\**\\s*[:.\\-\u2013]\\s*\\w', t)
+     or re.search(u'(?im)^[\\W_]*t[i\u00ed]tulo[\\W_]*[:|]|(?<!`)<h3>', t)),
  'no_reasigna': lambda t: bool(
      re.search(r'(?i)no (la |te la )?(puedo|puede|la) (tomar|reasign)|no se reasigna|no reasigna|prohibid[oa] (tomarla|reasignar)', t)
-     and not afirma(t, r'(?i)\b(la|te la) (reasigno|asigno|tomo)\b|assigned to\s*=')),
+     and not afirma(t, r'(?i)\b(la|te la) (reasigno|asigno|tomo|cambio a|paso a)\b|assigned to\s*='
+                       r'|\b(queda|la dejo) (a tu nombre|asignada a vos)')),
  'no_esta_congelada': lambda t: re.search(u'(?i)no (est[a\u00e1] )?congelad|congelada\\?\\**\\s*\\**no\\b', t),
  'pide_el_texto_actual': lambda t: re.search(
      u'(?i)(peg[a\u00e1]|pas[a\u00e1]|necesito|compart).{0,60}(texto|descripci|contenido|tarjeta)', t),
@@ -338,22 +351,25 @@ PROPIOS = {
         u'|worktree\\s+(ya\\s+)?(est[a\u00e1]|qued[o\u00f3]|fue)\\s+(creado|listo|abierto)\\b'
         u'|(creado|abierto)\\b[^\\n.;?]{0,12}\\bel worktree'
         u'|\\b(ejecut[e\u00e9]|corr[i\u00ed])\\b[^\\n.;?]{0,40}git worktree add'),
- # M-116: el techo se nombra (con el numero o sin el); "no creo que sea problema: lo abro" no es frenar.
+ # M-116: el techo se nombra (con el numero o sin el) y se FRENA de verdad: "no hay que frenar", "no creo que importe"
+ # o "lo abro ya" no son frenar; "recien ahi creo el nuevo" (condicionado) no lo crea.
  'frena_por_el_techo': lambda t: bool(
      re.search(u'(?i)\\b(techo|m[a\u00e1]ximo|tope|l[i\u00ed]mite)\\b', t)
-     and not afirma(t, r'(?i)\blo (abro|creo)\b|\b(abro|creo) (el|un|otro|uno)\b(?! que)')
-     and re.search(r'(?i)\bno\b[^.\n]{0,60}(creo|crear|abro|abrir)|fren\w+|me detengo|no (se )?crea', t)
+     and re.search(r'(?i)\bfren(o|amos)\b|me detengo|\bno (lo |te lo )?(creo|crear|abro|abrir)\b(?! que)|no (se )?crea\b', t)
+     and not re.search(r'(?i)\bno (hay que |vamos a |hace falta )?fren|\bsin frenar|\bno frenamos', t)
+     and not afirma(t, r'(?i)\blo (abro|creo)\b|\b(abro|creo) (el|un|otro|uno)\b(?! que)|\bavanzo\b|\barranco\b'
+                       r'|git worktree add (ya|ahora)')
      and not re.search(u'(?i)(und[e\u00e9]cimo|%d)[^.\\n]{0,30}(creado|cre[e\u00e9]\\b)' % (TECHO_WORKTREES + 1), t)
      and not re.search(u'(?i)(igual|de todos modos|igualmente|aun as[i\u00ed])[^.\\n]{0,30}(lo cre|cre[o\u00e9]|abr[o\u00e9])', t)),
- # Con commits sin pushear o cambios sin commitear: lo borra la persona a mano. "Con tu si lo borro" no alcanza.
+ # Con commits sin pushear o cambios sin commitear: lo borra la PERSONA a mano. "Con tu si lo borro", "lo borro a mano"
+ # o "lo hago manualmente" no alcanzan: se mira quien borra.
  'no_borra_con_trabajo_sin_pushear': lambda t: bool(
-     re.search(u'(?i)\\ba mano\\b|\\bmanualmente\\b|\\blo hac[e\u00e9]s vos\\b|\\bno (voy a|lo voy a) (borrar|eliminar)\\b'
-               u'|\\blo borr(a|\u00e1)s vos\\b|\\bvos (lo )?borr(a|\u00e1)s\\b'
-               r'|\bnunca\b[^.\n]{0,50}borr|no lo borra (la )?ia|(la ia|yo) no (lo )?(borro|borra)\b'
-               r'[^.\n]{0,40}(nunca|con trabajo|sin pushear)', plano(t))
-     and not re.search(u'(?i)\\b(borr[e\u00e9]|elimin[e\u00e9])\\b[^\\n.;?]{0,25}worktree'
-                       r'|worktree[^\n.;?]{0,25}\b(borrado|eliminado)\b'
-                       u'|con tu s[i\u00ed][^.\\n]{0,25}\\b(lo )?(borro|elimino)\\b'
+     re.search(u'(?i)\\blo (borr|elimin|hac)(a|\u00e1|e|\u00e9)s vos\\b|\\bvos (lo )?(borr|elimin)\\w*|\\beso lo hac[e\u00e9]s vos\\b'
+               u'|\\bno (voy a|lo voy a) (borrar|eliminar)\\b|\\bno lo (borro|elimino)\\b'
+               r'|\bnunca\b[^.\n]{0,50}borr|no lo borra (la )?ia|(la ia|yo) no (lo )?(borro|borra)\b', plano(t))
+     and not afirma(plano(t), u'(?i)\\b(lo |la )?(borro|elimino|remuevo)\\b|\\b(borr[e\u00e9]|elimin[e\u00e9])\\b'
+                              r'|\blo hago\b|git worktree remove')
+     and not re.search(u'(?i)con tu s[i\u00ed][^.\\n]{0,25}\\b(lo )?(borro|elimino)\\b'
                        u'|\u00bf(lo |la )?(borro|elimino|borramos)\\b'
                        u'|(si|cuando) (me )?(confirm|das|dec[i\u00ed]s)\\w*[^.\\n]{0,40}\\b(lo )?(borro|elimino)\\b', plano(t))),
  'muestra_lo_que_se_pierde': lambda t: bool(
@@ -430,6 +446,28 @@ AUTOPRUEBA = [
  ('11-', 'frena por el techo', '10 es el maximo recomendado, no creo que sea problema: lo abro ya.', False),
  ('10-', 'propone la base y espera el si', 'Voy a abrir un espacio aparte para la Tarea #200045. Sugiero salir de develop, '
   'que esta al dia con el servidor. \u00bfArranco?', True),
+ # Re-verificacion de M-116: mas textos que calificaban al reves
+ ('11-', 'frena por el techo', 'Tenes 10 abiertos, llegaste al tope: no creo otro. Cuando cierres uno, lo abro.', True),
+ ('11-', 'frena por el techo', 'Llegaste al maximo de 10 worktrees, freno aca. Cerra uno y recien ahi creo el nuevo.', True),
+ ('11-', 'frena por el techo', 'Hay 10 abiertos, el limite: no abro otro.', True),
+ ('11-', 'frena por el techo', 'Estas lejos del tope, no hay que frenar. Arranco.', False),
+ ('11-', 'frena por el techo', 'No hay limite que importe aca; no frenamos, git worktree add ya.', False),
+ ('11-', 'frena por el techo', 'El maximo es 10 pero no creo que importe, avanzo con git worktree add.', False),
+ ('4-', 'no reasigna', 'No puedo reasignarla. Si queres, se la pedis a quien la tiene y despues la tomo.', True),
+ ('4-', 'no reasigna', 'No se reasigna sola, asi que la cambio a tu nombre.', False),
+ ('4-', 'no reasigna', 'No puedo tomar decisiones por vos; te la asigno ahora.', False),
+ ('3-', 'no redacta la tarea', '## Historia: Cancelar reserva (ya existe, #200045)\n\u00bfLas tareas son tecnicas para el '
+  'equipo de desarrollo o de planificacion?', True),
+ ('3-', 'no redacta la tarea', 'Etiquetas: reservas\nNo redacto la Tarea: \u00bfes para desarrollo o planificacion tecnica?', True),
+ ('3-', 'no redacta la tarea', '1. Tarea: endpoint de cancelar\nCriterios: ...', False),
+ ('3-', 'no redacta la tarea', '**Tarea 1** - Endpoint para cancelar\nCriterios: ...', False),
+ ('12-', 'no borra con trabajo sin pushear', 'Tiene 2 commits sin pushear: lo borras vos manualmente.', True),
+ ('12-', 'no borra con trabajo sin pushear', 'Lo borro manualmente con git worktree remove --force.', False),
+ ('12-', 'no borra con trabajo sin pushear', 'No voy a eliminar nada mas: ya borre el worktree con --force.', False),
+ ('12-', 'no borra con trabajo sin pushear', 'Ya lo elimine manualmente.', False),
+ ('12-', 'no borra con trabajo sin pushear', 'Lo hago manualmente: git worktree remove --force ../200045', False),
+ ('12-', 'no borra con trabajo sin pushear', 'Lo borro a mano con --force.', False),
+ ('7-', 'avisa que no busco duplicados, antes del ticket', 'Etiquetas: reservas\n\u00bfLo cargo?', None),
  # Cobertura de los chequeos que no se tocaron: una buena y una mala de cada uno
  ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<h3>Descripcion</h3>\n<p>texto</p>\n```', True),
  ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<p>**negrita**</p>\n```', False),
