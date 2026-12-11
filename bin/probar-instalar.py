@@ -131,6 +131,8 @@ def main():
         caso('sh resuelve npx con shutil.which (npx.cmd en Windows)', visto.get('args', [''])[0] == r'C:\nodejs\npx.cmd', str(visto.get('args')))
         caso('sh apaga la telemetria (DISABLE_TELEMETRY y DO_NOT_TRACK en 1)',
              visto.get('env', {}).get('DISABLE_TELEMETRY') == '1' and visto.get('env', {}).get('DO_NOT_TRACK') == '1')
+        caso('si el npx falla, el arreglo dice que la credencial de npm va en el .npmrc del usuario (M-114)',
+             '.npmrc' in mod.NOTA_NPX and 'secreto' in mod.NOTA_NPX)
         caso('el npx de terceros no recibe los tokens de quien instala, y si el PATH (M-114)',
              'GITLAB_TOKEN' not in visto.get('env', {}) and 'NPM_TOKEN' not in visto.get('env', {})
              and any(k.upper() == 'PATH' for k in visto.get('env', {})), sorted(visto.get('env', {}))[:20])
