@@ -716,6 +716,20 @@ PUERTA_DIR = os.path.join('cerebro-digital', 'configuracion-ia', 'puerta-de-skil
 SINONIMOS = os.path.join(PUERTA_DIR, 'sinonimos.md')
 JUEGOS = (('frases', os.path.join(PUERTA_DIR, 'frases.md')),
           ('frases-control', os.path.join(PUERTA_DIR, 'frases-control.md')))
+
+
+def juegos_de(raiz):
+    """JUEGOS y, ademas, cada juego de control extra que exista: frases-control-<n>.md (M-116). Un segundo control a
+    ciegas, escrito por OTRO agente que no vio las skills, es el de la decision final: no se usa para ajustar nada. Si
+    no existe, no se pide (los dos de JUEGOS si: sin ellos es SIN DATOS)."""
+    extra = []
+    carpeta = os.path.join(raiz, PUERTA_DIR)
+    if os.path.isdir(carpeta):
+        for f in sorted(os.listdir(carpeta), key=lambda x: (len(x), x)):
+            m = re.fullmatch(r'(frases-control-\d+)\.md', f)
+            if m:
+                extra.append((m.group(1), os.path.join(PUERTA_DIR, f)))
+    return tuple(JUEGOS) + tuple(extra)
 # BM25F: cada campo suma su frecuencia con su peso, normalizada por el largo del campo, y se satura una sola vez.
 K1, B = 1.2, 0.75
 # Lo que mas dice cuando usar una skill son sus frases de disparo (las que la descripcion pone entre comillas), despues
@@ -1017,7 +1031,7 @@ def probar(raiz, juego=None):
     DATOS si falta un juego; si no, OK. Con juego, solo ese (el otro ni se lee)."""
     ix = indice_busqueda(raiz)
     juegos, corpus, faltan, avisos = {}, [], [], []
-    for nombre, rel in JUEGOS:
+    for nombre, rel in juegos_de(raiz):
         if juego and nombre != juego:
             continue
         juego_actual = nombre
@@ -1101,15 +1115,16 @@ NO_MIRA_PROBAR = ('  --probar es ORIENTATIVO (un buscador por palabras, con su p
                   'sobre frases escritas por quien conoce las skills no garantiza el uso real.')
 
 
-def _juego_arg(args):
+def _juego_arg(args, raiz=RAIZ):
     """(juego o None, error o None) de --juego: sin valor, o con uno que no es un juego, es un error."""
     if '--juego' not in args:
         return None, None
+    nombres = [n for n, _r in juegos_de(raiz)]
     juego = _valor(args, '--juego')
     if not juego or juego.startswith('--'):
-        return None, '--juego sin valor (hay: %s)' % ', '.join(n for n, _r in JUEGOS)
-    if juego not in [n for n, _r in JUEGOS]:
-        return None, 'el juego "%s" no existe (hay: %s)' % (juego, ', '.join(n for n, _r in JUEGOS))
+        return None, '--juego sin valor (hay: %s)' % ', '.join(nombres)
+    if juego not in nombres:
+        return None, 'el juego "%s" no existe (hay: %s)' % (juego, ', '.join(nombres))
     return juego, None
 
 
@@ -1129,7 +1144,7 @@ def main_probar(raiz, args):
     if not os.path.isdir(os.path.join(raiz, SKILLS)):
         print('SIN DATOS -- no hay fuente de skills (%s) en %s' % (_rel(SKILLS), raiz))
         return SIN_DATOS
-    juego, error = _juego_arg(args)
+    juego, error = _juego_arg(args, raiz)
     if error:
         print('SIN DATOS -- %s' % error)
         return SIN_DATOS
@@ -1411,7 +1426,7 @@ def _medir_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=S
     seccion_de[ESPERADA_NINGUNA] = ESPERADA_NINGUNA
     juegos, corpus, faltan, contaminadas, ilegibles, avisos, pasos, versiones = {}, [], [], [], [], [], {}, {}
     herramientas = collections.Counter()
-    for nombre, rel in JUEGOS:
+    for nombre, rel in juegos_de(raiz):
         if juego and nombre != juego:
             continue
         ruta = os.path.join(raiz, rel)
@@ -1631,7 +1646,7 @@ def main_probar_modelo(raiz, args):
     if not os.path.isdir(os.path.join(raiz, SKILLS)):
         print('SIN DATOS -- no hay fuente de skills (%s) en %s' % (_rel(SKILLS), raiz))
         return SIN_DATOS
-    juego, error = _juego_arg(args)
+    juego, error = _juego_arg(args, raiz)
     if error:
         print('SIN DATOS -- %s' % error)
         return SIN_DATOS

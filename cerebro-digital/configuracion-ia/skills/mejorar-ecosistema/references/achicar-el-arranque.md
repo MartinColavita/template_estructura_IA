@@ -20,6 +20,13 @@ medir es adivinar, y achicar de más rompe cosas que funcionaban.
 | Si elige bien la skill | `python -I bin/puerta-skills.py --probar-modelo --registrar` (y `--modelo`, `--motor gemini`) | ≥ 90 % por juego y por sección, con el juego de **control** escrito a ciegas |
 | Si sigue cumpliendo las reglas | `bin/probar-reglas.*` con el **mismo calificador** antes y después | Que no baje. **Gasta cuota: se corre sólo si la persona lo pide** |
 
+**El control a ciegas no se toca (M-116).** El juego para ajustar (`frases.md`) se usa para mejorar descripciones e
+índices; el de control (`frases-control.md`) sólo mide. Un **segundo control**, escrito a ciegas por **otro agente** que
+no vio las skills y etiquetado por un tercero, es el de la **decisión final** y tampoco se usa para ajustar: se guarda
+como `puerta-de-skills/frases-control-<n>.md` y `--probar-modelo` lo suma solo si existe. Para el cumplimiento de
+reglas, lo mismo: `probar-reglas --recalificar` aplica los chequeos de hoy a las respuestas guardadas de antes, así el
+antes y el después se miden con el mismo calificador, y `--autoprueba` prueba cada chequeo en las dos direcciones.
+
 Las cuatro cortan solas si el modelo se queda sin cuota o falla la autenticación (`bin/clasificar-fallo.py`): lo
 que falta queda SIN DATOS y no se sigue gastando. `probar-reglas` además muestra los tokens de cada caso (entrada,
 caché creada, caché leída, salida) y los guarda en `tokens.json`; no calcula plata: los precios cambian.

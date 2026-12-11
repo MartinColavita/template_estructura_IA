@@ -284,6 +284,18 @@ def fase_niveles(ps, tmp):
          cortada == 'sin_cuota' and len(llamadas) == 1 and esperas == [], str((cortada, len(llamadas), esperas)))
     caso('los juegos son frases y frases-control (el control, escrito a ciegas por otro agente)',
          [n for n, _r in ps.JUEGOS] == ['frases', 'frases-control'], str(ps.JUEGOS))
+    extra = os.path.join(tmp, 'juegos-extra')
+    os.makedirs(os.path.join(extra, ps.PUERTA_DIR))
+    for f in ('frases-control-2.md', 'frases-control-10.md', 'frases-control-x.md', 'frases-control-3.txt'):
+        open(os.path.join(extra, ps.PUERTA_DIR, f), 'w').close()
+    caso('M-116: un juego de control extra (frases-control-<n>.md) se suma si existe, en orden; otros nombres no',
+         [n for n, _r in ps.juegos_de(extra)] == ['frases', 'frases-control', 'frases-control-2', 'frases-control-10'],
+         str(ps.juegos_de(extra)))
+    caso('M-116: --juego acepta el control extra que existe y rechaza uno que no',
+         ps._juego_arg(['--juego', 'frases-control-2'], extra) == ('frases-control-2', None)
+         and ps._juego_arg(['--juego', 'frases-control-3'], extra)[1] is not None)
+    caso('M-116: sin juegos extra, quedan los dos de siempre', [n for n, _r in ps.juegos_de(os.path.join(tmp, 'no-existe'))]
+         == ['frases', 'frases-control'])
     caso('el comando de gemini es el ejecutable tal cual si no es un .cmd de npm',
          ps._comando_gemini(os.path.join(tmp, 'gemini')) == [os.path.join(tmp, 'gemini')])
     caso('un .cmd sin su gemini.js al lado se deja como esta (no inventa la ruta)',
