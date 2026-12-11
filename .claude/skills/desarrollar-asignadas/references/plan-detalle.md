@@ -13,7 +13,7 @@ Parte de la skill `desarrollar-asignadas`: se lee en el paso 4, al armar el plan
 
 **Modelo de respaldo del verificador (opcional, M-114).** Si verifica Gemini, la persona puede declarar en el
 plan uno o dos modelos de Gemini de respaldo, en orden, para cuando el del verificador se quede sin cuota
-(`references/verificacion.md`). Lo elige la persona: ninguna skill fija un modelo (lo controla
+(`references/verificacion.md`). Lo elige la persona: ninguna skill copia un modelo (lo controla
 `bin/verificar-skills.py`). Sin respaldo declarado, una verificación sin cuota es SIN DATOS.
 
 **Motor único (`DEC-005`, modo solo).** Si el proyecto desarrolla con un solo motor, verifica **otro agente del

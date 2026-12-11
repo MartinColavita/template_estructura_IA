@@ -57,10 +57,12 @@ cuenta el modelo no vale: cuenta un script.
    y `rol: subpuerta` da una puerta por subsección, con su propio índice (`bin/puerta-skills.py --generar`). Sirve
    cuando dos grupos se confunden (allá: el *texto* de un ticket contra la *tarjeta* del tablero). Es opcional: una
    sección sin subsecciones sigue igual. Antes de reagrupar se mide el ruteo con `--probar-modelo`.
-6. **Cada persona baja su gasto sin tocar el repo.** Gana lo más específico: `/model` y `/effort` en la sesión;
-   `.claude/settings.local.json` (git lo ignora) con `{"model": "sonnet", "effortLevel": "low"}`; la variable
-   `ANTHROPIC_MODEL`; para los subagentes, `CLAUDE_CODE_SUBAGENT_MODEL` (y `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` para pisar
-   también el `model` de los agentes del repo).
+6. **Un modelo por tipo de trabajo, que cada persona baja sin tocar el repo (M-115).** El default del equipo vive en
+   un solo lugar, la tabla «Modelos por tipo de trabajo» de `CLAUDE.md`, que `.claude/settings.json` aplica (sesión
+   en Opus con esfuerzo medio, sub-agentes sin modelo en Sonnet; `bin/verificar-skills.py` controla que digan lo
+   mismo); las skills y los agentes no copian un modelo: se pasa explícito al lanzar. Gana lo más específico:
+   `/model` y `/effort` en la sesión; `.claude/settings.local.json` (git lo ignora); la variable `ANTHROPIC_MODEL`;
+   para los subagentes, `CLAUDE_CODE_SUBAGENT_MODEL` (y `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` para todos).
 
 ## Cómo se propone
 

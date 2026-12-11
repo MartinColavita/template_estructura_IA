@@ -26,6 +26,11 @@ worktree add` después del `bin/gate-worktree.py`; cada worker se lanza con `cla
 `--approval-mode plan --policy bin/gemini-verificador-solo-lectura.toml`). Los diffs se miran en el IDE. Lo
 operativo, paso a paso, y las decisiones abiertas de ese modo están en `references/sin-orca.md`.
 
+**Con qué modelo (M-115).** El modelo y el esfuerzo de cada worker y del verificador de Claude salen de la tabla
+«Modelos por tipo de trabajo» de `CLAUDE.md` (programar: Sonnet, esfuerzo alto; verificar: el de auditorías) y se
+pasan **explícitos** al lanzar (`--model <el de la tabla> --effort <el de la tabla>`), anunciados en el plan. Si la
+persona eligió otro (en el pedido, su `CLAUDE.local.md` o su `settings.local.json`), se respeta.
+
 **Workers sin secretos heredados (M-114).** Un worker hereda todo el entorno de la terminal que lo lanza: si ahí
 hay un token del tablero o de GitLab, el modelo que corre las órdenes del worker lo tiene a un `printenv` de
 distancia, y un archivo del repo con instrucciones maliciosas puede pedírselo. Ningún paso del worker necesita
