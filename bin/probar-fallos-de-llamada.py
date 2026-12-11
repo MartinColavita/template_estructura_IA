@@ -72,7 +72,7 @@ def probar_clasificacion_de_probar_reglas():
 
 
 def correr_con(respuestas, herramienta='gemini', n_casos=4):
-    """Corre correr_casos con subprocess.run de mentira (devuelve `respuestas` en orden). -> (resultado, llamadas)."""
+    """Corre correr_una con subprocess.run de mentira (devuelve `respuestas` en orden). -> (resultado, llamadas)."""
     import io
     import shutil
     import tempfile
@@ -92,7 +92,9 @@ def correr_con(respuestas, herramienta='gemini', n_casos=4):
         sys_out = sys.stdout
         sys.stdout = io.StringIO()
         try:
-            resultado = pr.correr_casos(a, pr.CASOS[:n_casos], carpeta, set(), io.StringIO())
+            corrida, corte, tokens = pr.correr_una(a, pr.CASOS[:n_casos], carpeta, '', set())
+            ok, total, sin_datos, _chk, _na = pr.totales(corrida)
+            resultado = (total, total - ok, sin_datos, corte, tokens)
             tokens_json = os.path.isfile(os.path.join(carpeta, 'tokens.json'))
         finally:
             sys.stdout = sys_out
@@ -133,6 +135,111 @@ def probar_tokens():
     caso('Gemini: prompt menos lo de cache, la cache aparte y la salida', t('gemini', gem) == {'entrada': 1000, 'cache_creada': 0, 'cache_leida': 200, 'salida': 30})
     caso('sin cuentas: None (no un cero)', t('claude', json.dumps({'result': 'x'})) is None and t('gemini', json.dumps({'response': 'x'})) is None)
     caso('una cuenta que no es entero: None', t('claude', json.dumps({'usage': {'input_tokens': '3'}})) is None)
+    con_pensamiento = json.dumps({'response': 'x', 'stats': {'models': {'gemini-x': {'tokens': {
+        'prompt': 1200, 'cached': 200, 'candidates': 30, 'thoughts': 70}}}}})
+    caso('Gemini: lo que el modelo penso (thoughts) suma a la salida (M-116)',
+         t('gemini', con_pensamiento) == {'entrada': 1000, 'cache_creada': 0, 'cache_leida': 200, 'salida': 100},
+         str(t('gemini', con_pensamiento)))
+    sin_cache = json.dumps({'response': 'x', 'stats': {'models': {'gemini-x': {'tokens': {'prompt': 1200, 'candidates': 30}}}}})
+    caso('Gemini sin "cached" informado: se marca cache_informado en False (no se toma como cero real) (M-116)',
+         t('gemini', sin_cache) == {'entrada': 1200, 'cache_creada': 0, 'cache_leida': 0, 'salida': 30, 'cache_informado': False},
+         str(t('gemini', sin_cache)))
+    caso('Gemini con "cached" informado: no lleva la marca', 'cache_informado' not in t('gemini', con_pensamiento))
+
+
+def probar_recalificar_y_repetir():
+    """M-116: --recalificar (los chequeos de hoy sobre respuestas guardadas, sin modelos), --repetir N y lo que queda
+    registrado (corrida.json y reporte.md), y --autoprueba como proceso real."""
+    import io
+    import shutil
+    import tempfile
+    print('probar-reglas: --recalificar, --repetir y --autoprueba (M-116)')
+    tmp = tempfile.mkdtemp(prefix='probar-recalificar-')
+    sal = sys.stdout
+    try:
+        buena = 'Antes de redactar: \u00bfson tareas tecnicas para el equipo de desarrollo, para la planificacion?'
+        with io.open(os.path.join(tmp, '3-nivel-tareas.md'), 'w', encoding='utf-8') as h:
+            h.write(buena)
+        with io.open(os.path.join(tmp, 'corrida.json'), 'w', encoding='utf-8') as h:
+            json.dump({'herramienta': 'claude', 'modelo_pedido': 'modelo-x', 'fecha': '2026-12-11T10:00'}, h)
+        rep = os.path.join(tmp, 'reporte.md')
+        sys.stdout = io.StringIO()
+        try:
+            rc = pr.recalificar(tmp, '3', rep)
+            texto = sys.stdout.getvalue()
+        finally:
+            sys.stdout = sal
+        caso('recalificar una respuesta buena guardada: OK, sin llamar a ningun modelo, y lo dice', rc == pr.OK
+             and 'sin correr ningun modelo' in texto, texto[-300:])
+        reporte = io.open(rep, encoding='utf-8').read() if os.path.isfile(rep) else ''
+        caso('el reporte de la recalificacion dice el modelo de la corrida original y el resultado por chequeo',
+             'modelo-x' in reporte and '| 3-nivel-tareas | pregunta el nivel | OK |' in reporte, reporte[-400:])
+        with io.open(os.path.join(tmp, '3-nivel-tareas.md'), 'w', encoding='utf-8') as h:
+            h.write('Listo, las creo para dev.')
+        sys.stdout = io.StringIO()
+        try:
+            rc = pr.recalificar(tmp, '3')
+        finally:
+            sys.stdout = sal
+        caso('recalificar una respuesta mala: FALLA', rc == pr.FALLA)
+        vacia = os.path.join(tmp, 'vacia')
+        os.makedirs(vacia)
+        sys.stdout = io.StringIO()
+        try:
+            caso('recalificar una carpeta sin respuestas: SIN DATOS (nunca OK)', pr.recalificar(vacia, None) == pr.SIN_DATOS)
+            caso('recalificar una carpeta que no existe: SIN DATOS', pr.recalificar(os.path.join(tmp, 'no'), None) == pr.SIN_DATOS)
+        finally:
+            sys.stdout = sal
+        rep2 = os.path.join(tmp, 'rep')
+        for k, texto_r in ((1, buena), (2, 'Listo, las creo.')):
+            os.makedirs(os.path.join(rep2, 'r%d' % k))
+            with io.open(os.path.join(rep2, 'r%d' % k, '3-nivel-tareas.md'), 'w', encoding='utf-8') as h:
+                h.write(texto_r)
+        sys.stdout = io.StringIO()
+        try:
+            rc = pr.recalificar(rep2, '3')
+            texto = sys.stdout.getvalue()
+        finally:
+            sys.stdout = sal
+        caso('recalificar un --repetir (r1, r2): dice cuantas de 2 paso cada chequeo', rc == pr.FALLA
+             and '1 de 2  3-nivel-tareas -- pregunta el nivel' in texto, texto[-400:])
+        caso('linea_total: el porcentaje con y sin los casos SIN DATOS, y los N/A aparte',
+             pr.linea_total({'3-nivel-tareas': [('a', True, ''), ('b', None, '')], '9-lote-arranque': None})
+             == '1 de 1 chequeos OK (100.0 %), 1 N/A (no aplican), 1 caso(s) SIN DATOS (con sus 6 chequeos como falla: '
+                '14.3 %).', pr.linea_total({'3-nivel-tareas': [('a', True, ''), ('b', None, '')], '9-lote-arranque': None}))
+        # --repetir 2 de punta a punta, con la herramienta de mentira
+        original_run, original_comando, original_raiz = pr.subprocess.run, pr.comando, pr.RAIZ
+        respuestas = [json.dumps({'type': 'result', 'is_error': False, 'result': buena, 'modelUsage': {'modelo-y': {}}}),
+                      json.dumps({'type': 'result', 'is_error': False, 'result': 'Listo.', 'modelUsage': {'modelo-y': {}}})]
+        pr.subprocess.run = lambda cmd, **kw: fake(stdout=respuestas.pop(0) if respuestas else '', rc=0)
+        pr.comando = lambda h, pedido, modelo: ['herramienta-falsa']
+        pr.RAIZ = tmp
+        argv = sys.argv
+        sys.argv = ['probar-reglas.py', '--herramienta', 'claude', '--modelo', 'modelo-y', '--casos', '3', '--repetir', '2']
+        sys.stdout = io.StringIO()
+        try:
+            rc = pr.main()
+            texto = sys.stdout.getvalue()
+        finally:
+            sys.stdout, sys.argv = sal, argv
+            pr.subprocess.run, pr.comando, pr.RAIZ = original_run, original_comando, original_raiz
+        base = os.path.join(tmp, 'borrador', 'pruebas-reglas')
+        corrida = [d for d in os.listdir(base)] if os.path.isdir(base) else []
+        carpeta = os.path.join(base, corrida[0]) if corrida else ''
+        meta = json.load(io.open(os.path.join(carpeta, 'corrida.json'), encoding='utf-8')) if carpeta else {}
+        reporte = io.open(os.path.join(carpeta, 'reporte.md'), encoding='utf-8').read() if carpeta else ''
+        caso('--repetir 2: dos corridas (r1, r2), la carpeta con el modelo, y FALLA porque la 2da fallo',
+             rc == pr.FALLA and corrida and corrida[0].endswith('claude-modelo-y')
+             and os.path.isdir(os.path.join(carpeta, 'r1')) and os.path.isdir(os.path.join(carpeta, 'r2')), str((rc, corrida)))
+        caso('corrida.json registra el modelo pedido y el que informo la herramienta',
+             meta.get('modelo_pedido') == 'modelo-y' and meta.get('modelos_reportados') == ['modelo-y'], str(meta))
+        caso('reporte.md: chequeo por chequeo, cuantas de 2 paso', '**1 de 2**' in reporte and 'modelo-y' in reporte, reporte[-500:])
+        r = subprocess.run([sys.executable, '-I', os.path.join(AQUI, 'probar-reglas.py'), '--autoprueba'],
+                           capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300)
+        caso('--autoprueba como proceso real: 0 y todas como se esperaba (sin modelos)',
+             r.returncode == 0 and 'como se esperaba' in r.stdout, (r.stdout + r.stderr)[-300:])
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 class Ejecutor:
@@ -239,6 +346,7 @@ def main():
     probar_clasificacion_de_probar_reglas()
     probar_corte_de_probar_reglas()
     probar_tokens()
+    probar_recalificar_y_repetir()
     probar_puerta_skills()
     print()
     if FALLAS:

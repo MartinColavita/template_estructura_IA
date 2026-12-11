@@ -5,6 +5,11 @@
 #   bash bin/probar-reglas.sh --herramienta claude    (Claude Code)
 #   bash bin/probar-reglas.sh --modelo <modelo>       (el que acepte la herramienta)
 #   bash bin/probar-reglas.sh --casos 3,6             (solo esos casos)
+#   bash bin/probar-reglas.sh --repetir 3             (3 corridas: cuantas de 3 paso cada chequeo)
+#   bash bin/probar-reglas.sh --recalificar <carpeta> (los chequeos de hoy sobre respuestas guardadas: SIN cuota)
+#   bash bin/probar-reglas.sh --autoprueba            (cada chequeo contra respuestas buenas y malas: SIN modelos)
+#
+# Gasta cuota (llama a los modelos) salvo --recalificar y --autoprueba: se corre solo a pedido.
 #
 # Tres estados, nunca dos:  0 = todos los chequeos OK   1 = alguno FALLA   2 = SIN DATOS
 #
