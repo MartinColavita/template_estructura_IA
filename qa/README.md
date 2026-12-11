@@ -21,6 +21,23 @@ verde en el back y en el front por separado (cada uno simula al otro) y fallar c
 esa costura sólo la ve la capa de aceptación. Por eso el cierre BDD↔TDD de `verificar-tdd` no
 reemplaza a QA: lo alimenta.
 
+## El molde genérico (M-108, fase 1)
+
+El molde de Playwright vive en `qa/plantillas/playwright/` y **no lleva datos de ninguna aplicación**: la URL, el atributo
+de identificación, el navegador, los servidores y el login van por variables de entorno. `python bin/armar-suite-e2e.py`
+lo copia a `qa/e2e/` de un proyecto sin pisar nada; fija el atributo que `DEC-003` ya decidió (si no, deja `data-testid` y
+avisa) y se niega a copiar un molde con URLs, correos, IPs o palabras prohibidas. Después, `bin/armar-e2e.py` arma el
+esqueleto de cada Historia con `paso()` de `../soporte/fixtures`, y la traza sigue siendo la que lee `bin/cobertura-e2e.py`.
+
+- La evidencia de una historia (`npm run evidencia -- <id>`) va a `borrador/e2e/<id>/`: **nunca se versiona**. Publicarla en
+  la tarjeta es la fase 2, con su «sí».
+- Un ambiente con una URL que no es de esta máquina se presenta como **externo** en el informe y en la evidencia. El gate
+  de los ambientes autorizados (`bin/activo-autorizado.py`) llega en la fase 2.
+- Fuera de la fase 1: el diagnóstico con IA dentro del informe, las pruebas de escritorio y móvil, y la compilación del
+  molde (no se instala nada desde la IA: queda SIN DATOS hasta que la persona lo instale).
+- Lo que se versiona: el molde y las pruebas. Lo que genera al correr (`resultados/`, `evidencias/`, `.auth/`,
+  `node_modules/`) y el `.env` no. Ver `.gitignore`.
+
 ## Cómo se ata a las Historias
 
 - Cada prueba de aceptación **nombra la Historia** (`#ID`) y el **Escenario** del Gherkin que
