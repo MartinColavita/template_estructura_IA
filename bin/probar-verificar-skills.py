@@ -110,6 +110,35 @@ def main():
         h.write('---\nname: a\nmodel: inherit\n---\nAgente.\n')
     rc, out = correr(fijo)
     caso('agente con model: inherit y skill sin modelo: modelos ninguno fijo', 'modelos: ninguno fijo' in out, out[:300])
+    # M-115: el default del equipo (tabla de CLAUDE.md y .claude/settings.json) tiene que decir lo mismo
+    tabla = ('# CLAUDE\n\n## Modelos por tipo de trabajo (Claude Code)\n\n| Trabajo | Qui\u00e9n | Modelo | Esfuerzo |\n|---|---|---|---|\n'
+             '| An\u00e1lisis | Sesi\u00f3n principal | `claude-opus-5-5` | medio (alto a mano) |\n'
+             '| Programar | Worker | `claude-sonnet-5-5` | alto |\n'
+             '| Sub-agente sin modelo asignado | \u2014 | `claude-sonnet-5-5` (`CLAUDE_CODE_SUBAGENT_MODEL`) | \u2014 |\n\n## Otra\n')
+    with open(os.path.join(fijo, 'CLAUDE.md'), 'w', encoding='utf-8') as h:
+        h.write(tabla)
+    os.makedirs(os.path.join(fijo, '.claude'), exist_ok=True)
+
+    def ajustes(d):
+        with open(os.path.join(fijo, '.claude', 'settings.json'), 'w', encoding='utf-8') as h:
+            json.dump(d, h)
+        return correr(fijo)
+    bien = {'model': 'opus', 'effortLevel': 'medium', 'modelSettings': {'claude-opus-5-5': {'effortLevel': 'medium'}},
+            'env': {'CLAUDE_CODE_SUBAGENT_MODEL': 'sonnet'}}
+    rc, out = ajustes(bien)
+    caso('settings.json igual a la tabla: modelos al dia', 'modelos: al dia' in out and 'HALLAZGO modelo' not in out, out[:400])
+    for nombre, cambio, palabra in (('otro modelo de sesion', {'model': 'sonnet'}, 'sesion principal'),
+                                    ('otro esfuerzo', {'effortLevel': 'high'}, 'esfuerzo de la sesion'),
+                                    ('modelSettings con otro esfuerzo', {'modelSettings': {'claude-opus-5-5': {'effortLevel': 'low'}}}, 'modelSettings'),
+                                    ('otro sub-agente por defecto', {'env': {'CLAUDE_CODE_SUBAGENT_MODEL': 'haiku'}}, 'sub-agente sin modelo')):
+        rc, out = ajustes(dict(bien, **cambio))
+        caso('settings.json con %s que la tabla: HALLAZGO (M-115)' % nombre, rc == 1 and palabra in out, out[:500])
+    os.remove(os.path.join(fijo, '.claude', 'settings.json'))
+    rc, out = correr(fijo)
+    caso('tabla en CLAUDE.md sin settings.json legible: HALLAZGO', rc == 1 and 'no se pudo leer' in out, out[:400])
+    os.remove(os.path.join(fijo, 'CLAUDE.md'))
+    rc, out = correr(fijo)
+    caso('sin tabla en CLAUDE.md no se exige un default', 'modelos: ninguno fijo' in out, out[:300])
     shutil.rmtree(fijo, ignore_errors=True)
 
     vacio = tempfile.mkdtemp(prefix='probar-skills-vacio-')

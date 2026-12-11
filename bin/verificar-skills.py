@@ -44,8 +44,11 @@ cada archivo este en el indice del nucleo, cada barrera con su renglon y cada sk
 son HALLAZGO; si el modulo no se puede cargar, esa parte es SIN DATOS (2), nunca OK. Sin AGENTS.md (una carpeta de
 skills suelta) dice "no se verifico", como los conteos sin documentos que los anuncien: no lo da por al dia.
 
-Y los MODELOS FIJOS (M-114): ninguna skill de la fuente ni ningun agente escribe un modelo (-m <id>, --model <alias>) y
-cada agente va con model: inherit: el modelo lo elige cada persona. Un modelo fijo es HALLAZGO.
+Y los MODELOS (M-114, M-115): el default del equipo vive en un solo lugar, la tabla "Modelos por tipo de trabajo" de
+CLAUDE.md, que .claude/settings.json aplica (model, effortLevel, modelSettings y CLAUDE_CODE_SUBAGENT_MODEL tienen que
+decir lo mismo que la tabla); ninguna skill de la fuente ni ningun agente copia un modelo (-m <id>, --model <alias>, o
+un model: que no sea inherit): el de cada trabajo se pasa explicito al lanzar, y cada persona lo pisa sin commitear
+(settings.local.json, /model, ANTHROPIC_MODEL). Una diferencia o un modelo copiado es HALLAZGO.
 
 QUE NO HACE. No juzga si la skill esta bien escrita (del cuerpo solo busca modelos fijos). No modifica nada. Solo biblioteca
 estandar. ASCII puro.
@@ -196,7 +199,76 @@ def modelos_fijos(raiz):
                     fm = re.match(r'---\n(.*?)\n---', texto.replace('\r\n', '\n'), re.S)
                     m = re.search(r'^model:\s*(\S+)', fm.group(1), re.M) if fm else None
                     if m and m.group(1).strip('\'"') != 'inherit':
-                        out.append('%s: model: %s (va inherit: el modelo lo elige cada persona)' % (rel, m.group(1)))
+                        out.append('%s: model: %s (va sin model: o con inherit: el modelo por tipo de trabajo vive en la '
+                                   'tabla de CLAUDE.md y se pasa al lanzar)' % (rel, m.group(1)))
+    return out
+
+
+# M-115: el default del equipo vive en DOS lugares que tienen que decir lo mismo: la tabla "Modelos por tipo de trabajo"
+# de CLAUDE.md (lo que lee la persona y el modelo) y .claude/settings.json (lo que aplica Claude Code).
+FAMILIAS = ('opus', 'sonnet', 'haiku', 'fable')
+ESFUERZOS = {'bajo': 'low', 'medio': 'medium', 'alto': 'high', 'muy alto': 'xhigh', 'maximo': 'max', 'm\u00e1ximo': 'max'}
+
+
+def _familia(modelo):
+    """opus / sonnet / haiku / fable de un alias o de un id (claude-opus-5-5); None si no es ninguno."""
+    m = re.search(r'(?:^|claude-)(%s)\b' % '|'.join(FAMILIAS), str(modelo or '').strip().lower())
+    return m.group(1) if m else None
+
+
+def tabla_de_modelos(raiz):
+    """{'sesion': (familia, esfuerzo), 'subagente': familia} de la tabla de CLAUDE.md; None si no hay tabla."""
+    ruta = os.path.join(raiz, 'CLAUDE.md')
+    if not os.path.isfile(ruta):
+        return None
+    with open(ruta, 'r', encoding='utf-8', errors='replace') as h:
+        texto = h.read().replace('\r\n', '\n')
+    m = re.search(r'^##+ Modelos por tipo de trabajo.*?$(.*?)(?=^##+ |\Z)', texto, re.M | re.S)
+    if not m:
+        return None
+    out = {}
+    for linea in m.group(1).split('\n'):
+        celdas = [c.strip() for c in linea.strip().strip('|').split('|')] if linea.strip().startswith('|') else []
+        if len(celdas) < 4:
+            continue
+        ident = re.search(r'`([^`]+)`', celdas[2])
+        fam = _familia(ident.group(1)) if ident else None
+        if celdas[1].lower() == 'sesi\u00f3n principal' and 'sesion' not in out:
+            esfuerzo = next((v for k, v in sorted(ESFUERZOS.items(), key=lambda x: -len(x[0]))
+                             if celdas[3].lower().startswith(k)), None)
+            out['sesion'] = (fam, esfuerzo)
+        elif celdas[0].lower().startswith('sub-agente sin modelo'):
+            out['subagente'] = fam
+    return out
+
+
+def modelos_por_defecto(raiz):
+    """[texto] de cada diferencia entre la tabla de CLAUDE.md y .claude/settings.json. Sin tabla, no se mira (el
+    proyecto no adopto un default); con tabla y sin settings legible, eso tambien es un problema."""
+    tabla = tabla_de_modelos(raiz)
+    if tabla is None:
+        return []
+    out = []
+    if 'sesion' not in tabla or 'subagente' not in tabla:
+        return ['la tabla de modelos de CLAUDE.md no tiene la fila de la sesion principal o la del sub-agente sin modelo']
+    ruta = os.path.join(raiz, '.claude', 'settings.json')
+    try:
+        with open(ruta, 'r', encoding='utf-8-sig') as h:
+            ajustes = json.load(h)
+    except (OSError, ValueError) as e:
+        return ['CLAUDE.md tiene la tabla de modelos y .claude/settings.json no se pudo leer (%s)' % type(e).__name__]
+    fam, esfuerzo = tabla['sesion']
+    if _familia(ajustes.get('model')) != fam:
+        out.append('la sesion principal: la tabla dice %s y .claude/settings.json "model" dice %s' % (fam, ajustes.get('model')))
+    if esfuerzo and ajustes.get('effortLevel') != esfuerzo:
+        out.append('el esfuerzo de la sesion: la tabla dice %s y "effortLevel" dice %s' % (esfuerzo, ajustes.get('effortLevel')))
+    for modelo, conf in (ajustes.get('modelSettings') or {}).items():
+        if (_familia(modelo) == fam and esfuerzo and isinstance(conf, dict) and conf.get('effortLevel')
+                and conf['effortLevel'] != esfuerzo):
+            out.append('"modelSettings" de %s dice esfuerzo %s y la tabla, %s' % (modelo, conf['effortLevel'], esfuerzo))
+    sub = (ajustes.get('env') or {}).get('CLAUDE_CODE_SUBAGENT_MODEL')
+    if _familia(sub) != tabla['subagente']:
+        out.append('el sub-agente sin modelo: la tabla dice %s y CLAUDE_CODE_SUBAGENT_MODEL dice %s' % (tabla['subagente'], sub))
     return out
 
 
@@ -390,7 +462,7 @@ def main():
     rg = reglas(raiz)
     probs_reglas = rg.get('problemas') or []
     mp = mapa(raiz)
-    fijos = modelos_fijos(raiz)
+    fijos = modelos_fijos(raiz) + ['default del equipo: %s' % x for x in modelos_por_defecto(raiz)]
     hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or probs_reglas or fijos
                         or (mp['template'] and mp['faltan']))
     rc = HALLAZGO if hay_hallazgo else (SIN_DATOS if ('error' in pu or 'error' in rg) else OK)
@@ -414,7 +486,9 @@ def main():
             ('%d problema(s)' % len(probs_reglas) if probs_reglas else
              ('no se verifico (no hay AGENTS.md)' if not rg.get('verificado') else
               'al dia (%s de %s bytes)' % (rg.get('tamano'), rg.get('techo')))),
-            ('%d fijo(s)' % len(fijos)) if fijos else 'ninguno fijo',
+            ('%d problema(s)' % len(fijos)) if fijos else
+            ('al dia (ninguno copiado; el default de settings.json coincide con la tabla de CLAUDE.md)'
+             if tabla_de_modelos(raiz) is not None else 'ninguno fijo'),
             ('no se verifico (%s)' % mp.get('motivo', '') if not mp['verificado'] else
              ('%d sin fila en el README' % len(mp['faltan']) if mp['faltan'] else 'al dia'))))
         if mp['faltan']:
@@ -432,7 +506,8 @@ def main():
         for codigo, texto in probs_puerta:
             print('  HALLAZGO puerta %s: %s' % (codigo, texto))
         for x in fijos:
-            print('  HALLAZGO modelo: %s. El modelo lo elige cada persona; una skill no lo fija (M-114).' % x)
+            print('  HALLAZGO modelo: %s. El default vive en la tabla de CLAUDE.md y en .claude/settings.json; una skill o '
+                  'un agente no lo copia (M-114, M-115).' % x)
         for codigo, texto in probs_reglas:
             print('  HALLAZGO nucleo %s: %s' % (codigo, texto))
         for n in pu.get('notas') or []:

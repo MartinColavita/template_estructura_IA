@@ -125,10 +125,12 @@ check_skills_spec() {
   IDX="$TMPD/indice"
   mkdir -p "$IDX"
   # solo los .md: es lo unico que lee (SKILL.md y references/); el resto de una skill vendida pesa y no se mira.
-  # Y .claude/settings.json: ahi viven los skillOverrides que la Puerta de Skills exige al dia.
+  # Y .claude/settings.json: ahi viven los skillOverrides que la Puerta de Skills exige al dia, y el modelo por defecto,
+  # que tiene que coincidir con la tabla de CLAUDE.md; los agentes no copian un modelo (M-114, M-115).
   git ls-files -z -- "$SRC_REL/*.md" ".claude/skills/*.md" ".agents/skills/*.md" "back/.claude/skills/*.md" \
     "back/.agents/skills/*.md" "front/.claude/skills/*.md" "front/.agents/skills/*.md" AGENTS.md README.md \
-    INSTALACION.md cerebro-digital/index.md .claude/settings.json |
+    INSTALACION.md cerebro-digital/index.md .claude/settings.json CLAUDE.md \
+    "cerebro-digital/configuracion-ia/agentes/*.md" |
     git checkout-index -z --stdin --prefix="$IDX/" 2>/dev/null
   "$PY" -I "$ROOT/bin/verificar-skills.py" "$IDX" > "$TMPD/skills.txt" 2>&1
   RC=$?
