@@ -153,6 +153,23 @@ def main():
             rc, out = correr('--nucleo', RAIZ, '--molde', m, '--destino', os.path.join(tmp, 'dato-%s' % nombre_caso.replace('#', '')), env=entorno())
             caso('%s en el molde: HALLAZGO (1)' % nombre_caso, rc == 1 and 'HALLAZGO' in out, out[:300])
 
+        # 8b. Host sin http:// con una terminacion de red conocida: HALLAZGO. example.* y localhost no lo son.
+        m4 = molde_falso(tmp, "export const H = 'api.demo-interna.local';\n", 'host.ts')
+        rc, out = correr('--nucleo', RAIZ, '--molde', m4, '--destino', os.path.join(tmp, 'host'), env=entorno())
+        caso('host sin http:// con terminacion .local: HALLAZGO (1), sin mostrar el host', rc == 1 and 'soporte/host.ts:1' in out and 'demo-interna' not in out, out[:300])
+        m5 = molde_falso(tmp, "// ejemplo: example.com, portal.demo.com.ar y localhost:3000\n", 'ejemplo.ts')
+        rc, out = correr('--nucleo', RAIZ, '--molde', m5, '--destino', os.path.join(tmp, 'ejemplo'), env=entorno())
+        caso('example.com y localhost no son hallazgo, pero portal.demo.com.ar si (1)', rc == 1 and 'soporte/ejemplo.ts:1' in out and 'example' not in out, out[:300])
+        m5b = molde_falso(tmp, "// ejemplo: example.com y localhost:3000\n", 'ejemplo2.ts')
+        rc, out = correr('--nucleo', RAIZ, '--molde', m5b, '--destino', os.path.join(tmp, 'ejemplo2'), env=entorno())
+        caso('example.com y localhost solos: no son hallazgo (0)', rc == 0, out[:300])
+        # 8c. evidencias/ del molde no se revisa ni se copia: es de una corrida, no del molde.
+        m6 = molde_falso(tmp, None)
+        os.makedirs(os.path.join(m6, 'evidencias'), exist_ok=True)
+        escribir(os.path.join(m6, 'evidencias', 'corrida.txt'), 'https://app.example.com/x\n')
+        dest6 = os.path.join(tmp, 'evid')
+        rc, out = correr('--nucleo', RAIZ, '--molde', m6, '--destino', dest6, env=entorno())
+        caso('evidencias/ del molde no se revisa ni se copia (0)', rc == 0 and not os.path.exists(os.path.join(dest6, 'evidencias')), out[:300])
         # 9. Palabra prohibida pasada por variable: HALLAZGO; sin la variable, no.
         m3 = molde_falso(tmp, "// dato: %s\n" % CASO_PALABRA, 'palabra.ts')
         rc, out = correr('--nucleo', RAIZ, '--molde', m3, '--destino', os.path.join(tmp, 'palabra'), env=entorno())

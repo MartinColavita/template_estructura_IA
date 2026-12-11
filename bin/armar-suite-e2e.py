@@ -37,7 +37,7 @@ ATRIBUTOS = ('data-testid', 'automation-id')
 ATRIBUTO_ARCHIVO = os.path.join('soporte', 'atributo.ts')
 ATRIBUTO_LINEA = re.compile(r"^export const ATRIBUTO_POR_DEFECTO = '([^']*)';", re.M)
 # Lo que nunca se copia aunque aparezca en el molde.
-EXCLUIDOS_DIR = {'node_modules', 'resultados', '.auth', '__pycache__'}
+EXCLUIDOS_DIR = {'node_modules', 'resultados', 'evidencias', '.auth', '__pycache__'}
 EXCLUIDOS_ARCHIVO = {'.env'}
 
 # Patrones GENERICOS de lo que no puede estar en un molde. Las palabras de un cliente no van aca: entran por la variable
@@ -47,6 +47,10 @@ PATRONES = [
     ('URL que no es de esta maquina', re.compile(r'https?://(?!' + LOCAL + r'[:/\'"`\s])[^\s\'"`)]+', re.I)),
     ('direccion IP', re.compile(r'\b(?!127\.0\.0\.1\b|0\.0\.0\.0\b)\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b')),
     ('correo electronico', re.compile(r'[\w.+-]+@[\w-]+\.[a-z]{2,}', re.I)),
+    # Host sin http:// (un dominio interno suelto): con punto y una terminacion de red conocida. example.* (dominio de
+    # ejemplo) y localhost pasan: son los de documentacion y de esta maquina.
+    ('nombre de host con terminacion conocida (sin http)', re.compile(
+        r'(?<![\w@/.\-])(?!example\.)(?!localhost\b)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:ar|com|net|local|corp|internal)(?![\w-])', re.I)),
     ('numero de tarjeta de Azure (AB#)', re.compile(r'AB#\d')),
 ]
 TEXTO = ('.ts', '.mjs', '.js', '.json', '.md', '.example', '.txt')
