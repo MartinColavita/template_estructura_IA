@@ -1,7 +1,17 @@
 {
+  "model": "opus",
+  "effortLevel": "medium",
+  "modelSettings": {
+    "claude-opus-5-5": {
+      "effortLevel": "medium"
+    }
+  },
   "env": {
     "DISABLE_TELEMETRY": "1",
-    "DO_NOT_TRACK": "1"
+    "DO_NOT_TRACK": "1",
+    "DISABLE_FEEDBACK_COMMAND": "1",
+    "DISABLE_ERROR_REPORTING": "1",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
   },
   "hooks": {
     "SessionStart": [
@@ -37,7 +47,7 @@
       "Agent(orquestador-seguridad)"
     ]
   },
-  "skillListingBudgetFraction": 0.02,
+  "skillListingBudgetFraction": 0.01,
   "skillOverrides": {
     "absorber-aplicacion": "name-only",
     "analizar-tareas": "name-only",
@@ -66,6 +76,7 @@
     "modern-web-guidance": "name-only",
     "modernizar-slice": "name-only",
     "planificar-lote": "name-only",
+    "portafolio": "name-only",
     "redactar-tarea": "name-only",
     "sincronizar-backlog": "name-only",
     "tomar-tarea": "name-only"

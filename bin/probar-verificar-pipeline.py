@@ -724,6 +724,11 @@ def main():
     caso('sobre la raiz: ve los dos pipelines del template (GitHub y GitLab)', set(j.get('plataformas', {})) >= {'github', 'gitlab'},
          j.get('plataformas'))
     caso('--json: sale en ASCII puro', bool(j) and all(ord(ch) < 128 for ch in out))
+    sin_pl = os.path.join(tmp, 'sin-pipelines')
+    os.makedirs(sin_pl, exist_ok=True)
+    rc, j, out = correr_json(sin_pl)
+    caso('--json sin pipelines: sigue siendo JSON (SIN DATOS, 2), no texto',
+         rc == 2 and j.get('estado') == 'SIN DATOS' and 'motivo' in j, out[:200])
 
     try:
         with open(SCRIPT, 'rb') as h:

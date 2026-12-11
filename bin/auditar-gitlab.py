@@ -286,7 +286,9 @@ class Fuente(object):
 
     def _api(self, camino):
         pedido = urllib.request.Request(self.instancia + '/api/v4/' + camino, method='GET',
-                                        headers={'PRIVATE-TOKEN': self.token, 'Accept': 'application/json'})
+                                        headers={'Accept': 'application/json'})
+        # no redirigible: aunque algun dia se siguiera una redireccion, el token no viaja a otro host (M-114)
+        pedido.add_unredirected_header('PRIVATE-TOKEN', self.token)
         try:
             with self.abridor.open(pedido, timeout=20) as r:
                 texto = r.read().decode('utf-8', 'replace')

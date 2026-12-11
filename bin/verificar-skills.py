@@ -38,8 +38,19 @@ Y la PUERTA DE SKILLS (bin/puerta-skills.py, cargado como modulo): cada skill co
 seccion, el indice de cada puerta y skillOverrides de .claude/settings.json al dia. Sus problemas son HALLAZGO; si
 ninguna skill declara metadata.seccion, la Puerta no esta adoptada y no frena; si el modulo no se puede cargar, esa
 parte es SIN DATOS (2), nunca OK.
+Y el NUCLEO DE REGLAS (bin/verificar-reglas-divididas.py, cargado como modulo, M-111): AGENTS.md se carga en cada
+sesion y no pasa de su techo; si el detalle se partio en reglas por tema (cerebro-digital/configuracion-ia/reglas/), que
+cada archivo este en el indice del nucleo, cada barrera con su renglon y cada skill con su primer paso. Sus problemas
+son HALLAZGO; si el modulo no se puede cargar, esa parte es SIN DATOS (2), nunca OK. Sin AGENTS.md (una carpeta de
+skills suelta) dice "no se verifico", como los conteos sin documentos que los anuncien: no lo da por al dia.
 
-QUE NO HACE. No lee el cuerpo ni juzga si la skill esta bien escrita. No modifica nada. Solo biblioteca
+Y los MODELOS (M-114, M-115): el default del equipo vive en un solo lugar, la tabla "Modelos por tipo de trabajo" de
+CLAUDE.md, que .claude/settings.json aplica (model, effortLevel, modelSettings y CLAUDE_CODE_SUBAGENT_MODEL tienen que
+decir lo mismo que la tabla); ninguna skill de la fuente ni ningun agente copia un modelo (-m <id>, --model <alias>, o
+un model: que no sea inherit): el de cada trabajo se pasa explicito al lanzar, y cada persona lo pisa sin commitear
+(settings.local.json, /model, ANTHROPIC_MODEL). Una diferencia o un modelo copiado es HALLAZGO.
+
+QUE NO HACE. No juzga si la skill esta bien escrita (del cuerpo solo busca modelos fijos). No modifica nada. Solo biblioteca
 estandar. ASCII puro.
 """
 
@@ -156,6 +167,121 @@ def es_template(raiz):
         return ('{{' + 'PROYECTO}}') in h.read()
 
 
+# M-114: el modelo lo elige cada persona (/model, .claude/settings.local.json, CLAUDE_CODE_SUBAGENT_MODEL; los agentes van
+# con model: inherit). Una skill o un agente que escribe un modelo fijo (-m gemini-x, --model opus) lo pisa para todos y,
+# copiado en dos lugares, se desfasa: lo frena este chequeo.
+MODELO_FIJO = re.compile(r'(?:^|[^A-Za-z0-9_-])(?:-m|--model)(?:=|[ \t]+)[\'"]?((?:claude|gemini)-[a-z0-9.-]+|opus|sonnet|haiku|fable)\b')
+AGENTES_FUENTE = 'cerebro-digital/configuracion-ia/agentes'
+
+
+def modelos_fijos(raiz):
+    """[texto] de cada modelo fijo: un -m/--model con un id o un alias en una skill de la fuente o en un agente, y un
+    agente con model: distinto de inherit."""
+    out = []
+    for base in (RAICES[0], AGENTES_FUENTE):
+        carpeta = os.path.join(raiz, base)
+        if not os.path.isdir(carpeta):
+            continue
+        for d, dirs, files in os.walk(carpeta):
+            dirs[:] = [x for x in dirs if x != '__pycache__']
+            for f in sorted(files):
+                if not f.endswith('.md'):
+                    continue
+                ruta = os.path.join(d, f)
+                rel = os.path.relpath(ruta, raiz).replace(os.sep, '/')
+                with open(ruta, 'r', encoding='utf-8', errors='replace') as h:
+                    texto = h.read()
+                for n, linea in enumerate(texto.split('\n'), 1):
+                    m = MODELO_FIJO.search(linea)
+                    if m:
+                        out.append('%s:%d fija el modelo %s' % (rel, n, m.group(1)))
+                if base == AGENTES_FUENTE:
+                    fm = re.match(r'---\n(.*?)\n---', texto.replace('\r\n', '\n'), re.S)
+                    m = re.search(r'^model:\s*(\S+)', fm.group(1), re.M) if fm else None
+                    if m and m.group(1).strip('\'"') != 'inherit':
+                        out.append('%s: model: %s (va sin model: o con inherit: el modelo por tipo de trabajo vive en la '
+                                   'tabla de CLAUDE.md y se pasa al lanzar)' % (rel, m.group(1)))
+    return out
+
+
+# M-115: el default del equipo vive en DOS lugares que tienen que decir lo mismo: la tabla "Modelos por tipo de trabajo"
+# de CLAUDE.md (lo que lee la persona y el modelo) y .claude/settings.json (lo que aplica Claude Code).
+FAMILIAS = ('opus', 'sonnet', 'haiku', 'fable')
+ESFUERZOS = {'bajo': 'low', 'medio': 'medium', 'alto': 'high', 'muy alto': 'xhigh', 'maximo': 'max', 'm\u00e1ximo': 'max'}
+
+
+def _familia(modelo):
+    """opus / sonnet / haiku / fable de un alias o de un id (claude-opus-5-5); None si no es ninguno."""
+    m = re.search(r'(?:^|claude-)(%s)\b' % '|'.join(FAMILIAS), str(modelo or '').strip().lower())
+    return m.group(1) if m else None
+
+
+def tabla_de_modelos(raiz):
+    """{'sesion': (familia, esfuerzo), 'subagente': familia} de la tabla de CLAUDE.md; None si no hay tabla."""
+    ruta = os.path.join(raiz, 'CLAUDE.md')
+    if not os.path.isfile(ruta):
+        return None
+    with open(ruta, 'r', encoding='utf-8', errors='replace') as h:
+        texto = h.read().replace('\r\n', '\n')
+    m = re.search(r'^##+ Modelos por tipo de trabajo.*?$(.*?)(?=^##+ |\Z)', texto, re.M | re.S)
+    if not m:
+        return None
+    out = {}
+    for linea in m.group(1).split('\n'):
+        celdas = [c.strip() for c in linea.strip().strip('|').split('|')] if linea.strip().startswith('|') else []
+        if len(celdas) < 4:
+            continue
+        ident = re.search(r'`([^`]+)`', celdas[2])
+        fam = _familia(ident.group(1)) if ident else None
+        if celdas[1].lower().replace('\u00f3', 'o') == 'sesion principal' and 'sesion' not in out:
+            esfuerzo = next((v for k, v in sorted(ESFUERZOS.items(), key=lambda x: -len(x[0]))
+                             if celdas[3].lower().startswith(k)), None)
+            out['sesion'] = (fam, esfuerzo)
+            out['id_sesion'] = ident.group(1).strip() if ident else None
+        elif celdas[0].lower().startswith('sub-agente sin modelo'):
+            out['subagente'] = fam
+    return out
+
+
+def modelos_por_defecto(raiz):
+    """[texto] de cada diferencia entre la tabla de CLAUDE.md y .claude/settings.json. Sin tabla, no se mira (el
+    proyecto no adopto un default); con tabla y sin settings legible, eso tambien es un problema."""
+    tabla = tabla_de_modelos(raiz)
+    if tabla is None:
+        return []
+    out = []
+    if 'sesion' not in tabla or 'subagente' not in tabla:
+        return ['la tabla de modelos de CLAUDE.md no tiene la fila "Sesion principal" (columna Quien) o la que empieza con '
+                '"Sub-agente sin modelo"']
+    if tabla['sesion'][0] is None or tabla['subagente'] is None:
+        return ['la tabla de modelos de CLAUDE.md no dice, entre acentos graves, el modelo de la sesion principal o el del '
+                'sub-agente sin modelo']
+    ruta = os.path.join(raiz, '.claude', 'settings.json')
+    try:
+        with open(ruta, 'r', encoding='utf-8-sig') as h:
+            ajustes = json.load(h)
+    except (OSError, ValueError) as e:
+        return ['CLAUDE.md tiene la tabla de modelos y .claude/settings.json no se pudo leer (%s)' % type(e).__name__]
+    if not isinstance(ajustes, dict):
+        return ['.claude/settings.json no es un objeto JSON']
+    env = ajustes.get('env') if isinstance(ajustes.get('env'), dict) else {}
+    ms = ajustes.get('modelSettings') if isinstance(ajustes.get('modelSettings'), dict) else {}
+    fam, esfuerzo = tabla['sesion']
+    if _familia(ajustes.get('model')) != fam:
+        out.append('la sesion principal: la tabla dice %s y .claude/settings.json "model" dice %s' % (fam, ajustes.get('model')))
+    if esfuerzo and ajustes.get('effortLevel') != esfuerzo:
+        out.append('el esfuerzo de la sesion: la tabla dice %s y "effortLevel" dice %s' % (esfuerzo, ajustes.get('effortLevel')))
+    for modelo, conf in ms.items():
+        # solo el modelo exacto de la tabla: el esfuerzo de otra version de la misma familia es configuracion de ese modelo
+        if (modelo == tabla.get('id_sesion') and esfuerzo and isinstance(conf, dict) and conf.get('effortLevel')
+                and conf['effortLevel'] != esfuerzo):
+            out.append('"modelSettings" de %s dice esfuerzo %s y la tabla, %s' % (modelo, conf['effortLevel'], esfuerzo))
+    sub = env.get('CLAUDE_CODE_SUBAGENT_MODEL')
+    if _familia(sub) != tabla['subagente']:
+        out.append('el sub-agente sin modelo: la tabla dice %s y CLAUDE_CODE_SUBAGENT_MODEL dice %s' % (tabla['subagente'], sub))
+    return out
+
+
 def mapa(raiz):
     """M-090: las entradas VERSIONADAS del primer nivel (git ls-files) sin fila en la tabla del README.
     {'verificado', 'template', 'faltan'}; sin README o sin git, verificado=False (no cambia el veredicto)."""
@@ -195,6 +321,22 @@ def puerta(raiz):
         return {'adoptada': mod.adoptada(raiz), 'problemas': [list(p) for p in mod.problemas(raiz)],
                 'notas': mod.notas(raiz),
                 'puerta_de': {n: e['puerta'] for e in secs.values() if e['puerta'] for n in e['skills']}}
+    except Exception as e:  # noqa: BLE001 -- cualquier falla de esta parte es SIN DATOS de esta parte
+        return {'error': '%s: %s' % (type(e).__name__, e)}
+
+
+def reglas(raiz):
+    """El nucleo de reglas (bin/verificar-reglas-divididas.py, cargado como modulo): {'problemas', 'tamano', 'techo'},
+    o {'error'} si no se pudo cargar o fallo (SIN DATOS, nunca OK)."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            'reglas_divididas_para_verificar',
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), 'verificar-reglas-divididas.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return {'problemas': [list(p) for p in mod.permanente(raiz)], 'tamano': mod.tamano(raiz), 'techo': mod.NUCLEO_MAX,
+                'verificado': mod.tamano(raiz) is not None}
     except Exception as e:  # noqa: BLE001 -- cualquier falla de esta parte es SIN DATOS de esta parte
         return {'error': '%s: %s' % (type(e).__name__, e)}
 
@@ -327,16 +469,21 @@ def main():
     pu = puerta(raiz)
     sin_ruteo = ruteo(raiz, pu.get('puerta_de'))
     probs_puerta = pu.get('problemas') or []
+    rg = reglas(raiz)
+    probs_reglas = rg.get('problemas') or []
     mp = mapa(raiz)
-    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or (mp['template'] and mp['faltan']))
-    rc = HALLAZGO if hay_hallazgo else (SIN_DATOS if 'error' in pu else OK)
+    fijos = modelos_fijos(raiz) + ['default del equipo: %s' % x for x in modelos_por_defecto(raiz)]
+    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or probs_reglas or fijos
+                        or (mp['template'] and mp['faltan']))
+    rc = HALLAZGO if hay_hallazgo else (SIN_DATOS if ('error' in pu or 'error' in rg) else OK)
     veredicto = ['OK', 'HALLAZGO', 'SIN DATOS'][rc]
     if a.json:
         print(json.dumps({'veredicto': veredicto, 'skills': len(resultados), 'resultados': resultados, 'conteo': conteos,
-                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}, 'mapa': mp},
+                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}, 'reglas': rg, 'modelos_fijos': fijos,
+                          'mapa': mp},
                          ensure_ascii=True, indent=1))
     else:
-        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s; mapa: %s' % (
+        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s; nucleo: %s; modelos: %s; mapa: %s' % (
             veredicto, len(resultados), len(con_hallazgo), len(con_aviso),
             '%d problema(s)' % len(conteos) if conteos else
             ('al dia' if documentos_de_conteo(raiz) else 'no se verificaron (no hay documentos que los anuncien)'),
@@ -345,6 +492,13 @@ def main():
             'SIN DATOS (no se pudo cargar bin/puerta-skills.py: %s)' % pu['error'] if 'error' in pu else
             ('no adoptada (ninguna skill declara metadata.seccion)' if not pu['adoptada'] else
              ('%d problema(s)' % len(probs_puerta) if probs_puerta else 'al dia')),
+            'SIN DATOS (no se pudo cargar bin/verificar-reglas-divididas.py: %s)' % rg['error'] if 'error' in rg else
+            ('%d problema(s)' % len(probs_reglas) if probs_reglas else
+             ('no se verifico (no hay AGENTS.md)' if not rg.get('verificado') else
+              'al dia (%s de %s bytes)' % (rg.get('tamano'), rg.get('techo')))),
+            ('%d problema(s)' % len(fijos)) if fijos else
+            ('al dia (ninguno copiado; el default de settings.json coincide con la tabla de CLAUDE.md)'
+             if tabla_de_modelos(raiz) is not None else 'ninguno fijo'),
             ('no se verifico (%s)' % mp.get('motivo', '') if not mp['verificado'] else
              ('%d sin fila en el README' % len(mp['faltan']) if mp['faltan'] else 'al dia'))))
         if mp['faltan']:
@@ -361,6 +515,11 @@ def main():
                   'metadata.seccion).' % (' '.join(sin_ruteo), ORQUESTADOR))
         for codigo, texto in probs_puerta:
             print('  HALLAZGO puerta %s: %s' % (codigo, texto))
+        for x in fijos:
+            print('  HALLAZGO modelo: %s. El default vive en la tabla de CLAUDE.md y en .claude/settings.json; una skill o '
+                  'un agente no lo copia (M-114, M-115).' % x)
+        for codigo, texto in probs_reglas:
+            print('  HALLAZGO nucleo %s: %s' % (codigo, texto))
         for n in pu.get('notas') or []:
             print('  AVISO    puerta: %s' % n)
         for x in con_hallazgo:

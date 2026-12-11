@@ -35,6 +35,14 @@ Parte de la skill `desarrollar-asignadas`: se lee en el paso 6.2, cuando termina
   `VEREDICTO-INICIO … FIN`. Si el front no tiene dependencias instaladas, el **verificador** corre
   el comando de instalación del stack en su worktree antes de verificar (el orquestador coordina,
   no ejecuta).
+- **Si Gemini se queda sin cuota al verificar (M-114).** Se clasifica por qué falló con
+  `python -I <núcleo>/bin/clasificar-fallo.py` (se le pasa el error o la salida de la pestaña): **sólo con
+  `sin_cuota`** se vuelve a lanzar la verificación con el **modelo de respaldo** que la persona declaró en el
+  plan (paso 4; `-m <modelo>`), **otro modelo de Gemini, nunca Claude** si programó Claude (se perdería la
+  independencia), con la **misma política** y **como mucho 2 saltos**. Autenticación, contexto excedido,
+  `Policy file error` o cualquier otra causa siguen siendo SIN DATOS, como siempre; sin respaldo declarado,
+  también. El comentario de cierre y el resumen dicen «verificó con el modelo de respaldo ‹modelo›»: un
+  respaldo puede verificar más flojo, y eso tiene que quedar a la vista.
 - **Cómo se sabe quién verificó:** la pestaña muestra `Gemini CLI
   v<versión>` y el modo `plan`; el comentario de cierre y el resumen lo
   registran como «‹motor› v‹versión› · ‹modelo›».

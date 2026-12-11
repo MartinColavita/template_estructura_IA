@@ -6,7 +6,7 @@ modulo: general
 title: "Revisiones del ecosistema: premortem y postmortem de cada lote de mejoras"
 description: Dónde quedan el premortem con el que empieza un lote de mejoras y el postmortem con el que cierra; cómo se nombra cada archivo y qué controla bin/verificar-revisiones.py.
 tags: [revisiones, premortem, postmortem, auditoria, ecosistema]
-last_updated: 2026-12-02
+last_updated: 2026-12-04
 author: "equipo"
 ---
 

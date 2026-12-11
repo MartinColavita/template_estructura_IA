@@ -102,7 +102,7 @@ Un segundo módulo se crea copiando esta misma estructura con otro slug y agreg�
 
 ### 🛠️ Skills de automatización
 
-**Cerebro Digital (9):**
+**Cerebro Digital (10):**
 -   `configuracion-ia/skills/cerebro-knowledge/`: instrucciones para que las IA consulten este OKF.
 -   `configuracion-ia/skills/cerebro-orquestador/`: coordinación del ecosistema, plan de ejecución, vigilancia semántica y ruteo a la puerta de cada función.
 -   `configuracion-ia/skills/cerebro-architect-ui/`: mapeo UI ↔ reglas del arquitecto.
@@ -112,6 +112,7 @@ Un segundo módulo se crea copiando esta misma estructura con otro slug y agreg�
 -   `configuracion-ia/skills/cognitive-doc-design/`: patrones de documentación cognitiva.
 -   `configuracion-ia/skills/engram-memory-protocol/`: Engram, sólo para la continuidad entre sesiones.
 -   `configuracion-ia/skills/disenar-con-stitch/`: diseño de pantallas en Google Stitch (MCP o manual) desde la ficha; la exportación es la maqueta vigente (`fuente_maqueta`) y baja al front por `cerebro-architect-ui`.
+-   `configuracion-ia/skills/portafolio/`: sigue otros proyectos leyéndolos (`bin/portafolio.py`): estado en fichas generadas y aviso de conocimiento para curar por umbral; nunca escribe en ellos.
 
 **Pipeline del tablero (14):**
 -   `configuracion-ia/skills/tickets/`: la puerta de los tickets: rutea por el objeto del pedido a la skill del pipeline que corresponde.

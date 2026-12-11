@@ -45,9 +45,13 @@ def armar(raiz):
     escribir(raiz, '.githooks/pre-commit', '#!/usr/bin/env bash\nexit 0\n')
     escribir(raiz, 'AGENTS.md', '# Proyecto\n\n**1 habilidades**\n')   # el conteo lo cuenta verificar-skills
     os.makedirs(os.path.join(raiz, 'bin'))
-    # verificar-skills carga puerta-skills (la Puerta de Skills) de su misma carpeta: sin el, esa parte es SIN DATOS
-    for f in ('instalar.py', 'verificar-skills.py', 'puerta-skills.py', 'sync-espejos.py'):
+    # verificar-skills carga puerta-skills (la Puerta) y verificar-reglas-divididas (el nucleo, M-111) de su misma carpeta:
+    # sin ellos, esa parte es SIN DATOS
+    for f in ('instalar.py', 'verificar-skills.py', 'puerta-skills.py', 'verificar-reglas-divididas.py', 'sync-espejos.py'):
         shutil.copy(os.path.join(AQUI, f), os.path.join(raiz, 'bin', f))
+    # instalar.py arma el entorno del npx de terceros con bin/auditoria/secretos.py (M-114)
+    shutil.copytree(os.path.join(AQUI, 'auditoria'), os.path.join(raiz, 'bin', 'auditoria'),
+                    ignore=shutil.ignore_patterns('__pycache__'))
 
 
 def main():
@@ -115,13 +119,23 @@ def main():
         which_real, run_real = mod.shutil.which, mod.subprocess.run
         mod.shutil.which = lambda n: r'C:\nodejs\npx.cmd' if n == 'npx' else None
         mod.subprocess.run = run_falso
+        guardado_env = dict(os.environ)
+        os.environ['GITLAB_TOKEN'] = 'glpat-de-mentira-1234567890'
+        os.environ['NPM_TOKEN'] = 'npm-de-mentira-1234567890'
         try:
-            mod.sh(*mod.comando_modern_web())
+            mod.sh(*mod.comando_modern_web(), terceros=True)
         finally:
+            os.environ.clear()
+            os.environ.update(guardado_env)
             mod.shutil.which, mod.subprocess.run = which_real, run_real
         caso('sh resuelve npx con shutil.which (npx.cmd en Windows)', visto.get('args', [''])[0] == r'C:\nodejs\npx.cmd', str(visto.get('args')))
         caso('sh apaga la telemetria (DISABLE_TELEMETRY y DO_NOT_TRACK en 1)',
              visto.get('env', {}).get('DISABLE_TELEMETRY') == '1' and visto.get('env', {}).get('DO_NOT_TRACK') == '1')
+        caso('si el npx falla, el arreglo dice que la credencial de npm va en el .npmrc del usuario (M-114)',
+             '.npmrc' in mod.NOTA_NPX and 'secreto' in mod.NOTA_NPX)
+        caso('el npx de terceros no recibe los tokens de quien instala, y si el PATH (M-114)',
+             'GITLAB_TOKEN' not in visto.get('env', {}) and 'NPM_TOKEN' not in visto.get('env', {})
+             and any(k.upper() == 'PATH' for k in visto.get('env', {})), sorted(visto.get('env', {}))[:20])
         caso('Node 22 o mas: alcanza; Node 20 o ilegible: no', mod.node_alcanza('v22.0.0') and mod.node_alcanza('v24.19.0\n')
              and not mod.node_alcanza('v20.11.1') and not mod.node_alcanza(''))
 

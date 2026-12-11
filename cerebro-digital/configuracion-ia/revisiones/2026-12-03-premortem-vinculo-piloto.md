@@ -42,7 +42,7 @@ author: "equipo"
 
 ## Cómo se va a medir
 
-- **Qué número dice que salió bien:** la prueba en OK (10 casos) y, sobre el piloto Sintel recién arrancado, OK sin falsos positivos (todo lo que trae es herencia del template).
+- **Qué número dice que salió bien:** la prueba en OK (10 casos) y, sobre el proyecto piloto recién arrancado, OK sin falsos positivos (todo lo que trae es herencia del template).
 - **Con qué se mide:** `bin/probar-leer-piloto.py`.
 - **Qué número dice que hay que frenar:** un OK sobre una carpeta sin `mejoras.md`, o un archivo nuevo en el piloto.
 - **Auditoría independiente:** recibe el pedido del dueño, la ficha, el script y su prueba; devuelve un veredicto por causa de esta tabla.

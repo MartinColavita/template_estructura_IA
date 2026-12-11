@@ -571,6 +571,618 @@ def probar_auditoria4(tmp, dec):
     caso('BAJO 3 final: candado con un PID que no es numero: se libera en pocos segundos', rc == 0 and time.time() - t0 < 15, (out[:200], time.time() - t0))
 
 
+def proyecto_de(tb, i):
+    rc, out = correr(tb, 'ver', str(i), '--json')
+    try:
+        return json.loads(out)['campos'].get('proyecto', '')
+    except (ValueError, KeyError):
+        return None
+
+
+def probar_proyectos(tmp, dec):
+    """M-103: proyectos con color de una paleta fija (premortem 2026-12-04-premortem-tablero-proyectos)."""
+    print('== M-103 proyectos con color')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    tb = os.path.join(tmp, 'bp')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Uno')
+    rc, out = correr(tb, 'config', 'proyecto-agregar', '--nombre', 'App Web', '--color', 'azul', '--json')
+    rc2, out2 = correr(tb, 'config', 'proyecto-agregar', '--nombre', 'Portal', '--color', 'verde')
+    rc3, c = cfg(tb)
+    caso('proyecto-agregar: dos proyectos con color de la paleta',
+         rc == 0 and rc2 == 0 and [(x.get('nombre'), x.get('color')) for x in c.get('proyectos', [])] ==
+         [('App Web', 'azul'), ('Portal', 'verde')], (out, out2, c))
+    # causa 2: el color sale de una paleta fija por nombre; nunca un valor CSS
+    for nombre, color in (('fuera de la paleta', 'fucsia'), ('valor CSS', 'red;}body{display:none'), ('hex', '#ff0000'),
+                          ('mayusculas raras', 'AZUL ')):
+        rc, out = correr(tb, 'config', 'proyecto-agregar', '--nombre', 'Otro', '--color', color)
+        caso('causa 2: color %s rechazado (FRENA) y no se agrega' % nombre,
+             rc == 1 and 'Otro' not in [x.get('nombre') for x in cfg(tb)[1].get('proyectos', [])], out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-color', '--nombre', 'Portal', '--color', 'red;}body{x')
+    caso('causa 2: proyecto-color con un valor CSS FRENA', rc == 1 and
+         [x.get('color') for x in cfg(tb)[1].get('proyectos', []) if x.get('nombre') == 'Portal'] == ['verde'], out[:300])
+    escribir_json(tb, {'columnas': [{'nombre': 'New', 'grupo': 'inicial'}, {'nombre': 'Active', 'grupo': 'en_curso'},
+                                    {'nombre': 'Closed', 'grupo': 'terminal'}],
+                       'proyectos': [{'nombre': 'X', 'color': 'red;}body{display:none'}]})
+    rc, c = cfg(tb)
+    caso('causa 2: un tablero.json con un color fuera de la paleta no vale (cinco de siempre, con aviso)',
+         rc == 0 and c.get('aviso') and not c.get('proyectos') and 'tablero.json' in str(c.get('aviso')), c)
+    escribir_json(tb, {'columnas': [{'nombre': 'New', 'grupo': 'inicial'}, {'nombre': 'Active', 'grupo': 'en_curso'},
+                                    {'nombre': 'Closed', 'grupo': 'terminal'}],
+                       'proyectos': [{'nombre': 'App Web', 'color': 'azul'}, {'nombre': 'Portal', 'color': 'verde'}]})
+    # causa 5: la misma validacion y normalizacion que las columnas de M-100
+    for nombre, valor in (('espacio al borde', 'Portal2 '), ('espacio al inicio', ' Portal2'), ('doble espacio', 'Por  tal'),
+                          ('duplicado en mayusculas', 'portal'), ('duplicado con espacio', 'PORTAL'),
+                          ('Unicode parecido (cirilica)', chr(0x420) + 'ortal'), ('ancho completo', 'Ｐortal'),
+                          ('salto de linea', 'a\nb'), ('vacio', '')):
+        rc, out = correr(tb, 'config', 'proyecto-agregar', '--nombre', valor, '--color', 'rojo')
+        caso('causa 5: nombre de proyecto con %s rechazado' % nombre,
+             rc == 1 and len(cfg(tb)[1].get('proyectos', [])) == 2, out[:300])
+    # la tarjeta: crear --proyecto, editar --campo proyecto
+    rc, out = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Con proyecto', '--proyecto', 'app web', '--json')
+    n2 = json.loads(out).get('id') if rc == 0 else 0
+    caso('crear --proyecto (nombre normalizado): guarda el nombre canonico', rc == 0 and proyecto_de(tb, n2) == 'App Web', out[:300])
+    rc, out = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'No', '--proyecto', 'Inexistente')
+    caso('crear con un proyecto inexistente: FRENA y no crea', rc == 1 and 'No' not in
+         [x.get('titulo') for x in json.loads(correr(tb, 'listar', '--json')[1])], out[:300])
+    rc, out = correr(tb, 'editar', '1', '--campo', 'proyecto', '--valor', 'Inexistente')
+    caso('editar proyecto inexistente: FRENA', rc == 1 and proyecto_de(tb, 1) == '', out[:300])
+    rc, out = correr(tb, 'editar', '1', '--campo', 'proyecto', '--valor', 'Portal', '--json')
+    caso('editar proyecto: Portal', rc == 0 and proyecto_de(tb, 1) == 'Portal', out[:300])
+    rc, out = correr(tb, 'listar', '--json')
+    filas = json.loads(out) if rc == 0 else []
+    caso('listar --json devuelve proyecto y color',
+         [(f.get('proyecto'), f.get('color')) for f in filas if f['id'] in (1, n2)] == [('Portal', 'verde'), ('App Web', 'azul')], filas)
+    rc, out = correr(tb, 'listar', '--proyecto', 'portal', '--json')
+    caso('listar --proyecto filtra (normalizado)', rc == 0 and [f['id'] for f in json.loads(out)] == [1], out[:300])
+    rc, out = correr(tb, 'ver', str(n2), '--json')
+    v = json.loads(out) if rc == 0 else {}
+    caso('ver --json devuelve proyecto y color', v.get('proyecto') == 'App Web' and v.get('color') == 'azul', v)
+    rc, out = correr(tb, 'editar', '1', '--campo', 'proyecto', '--valor', '')
+    caso('causa 1: vaciar el proyecto sin --confirmado FRENA', rc == 1 and proyecto_de(tb, 1) == 'Portal', out[:300])
+    rc, out = correr(tb, 'editar', '1', '--campo', 'proyecto', '--valor', '', '--confirmado')
+    caso('vaciar el proyecto con --confirmado: queda sin proyecto', rc == 0 and proyecto_de(tb, 1) == '', out[:300])
+    correr(tb, 'editar', '1', '--campo', 'proyecto', '--valor', 'Portal')
+    # causa 3: renombrar mueve las tarjetas; sacar con tarjetas exige adonde y confirmacion
+    rc, out = correr(tb, 'config', 'proyecto-renombrar', '--nombre', 'Portal', '--nuevo', 'portal ')
+    caso('renombrar a un nombre con espacio al borde: FRENA', rc == 1, out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-renombrar', '--nombre', 'Portal', '--nuevo', 'APP WEB', '--confirmado')
+    caso('renombrar a uno que ya existe (normalizado): FRENA', rc == 1 and proyecto_de(tb, 1) == 'Portal', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-renombrar', '--nombre', 'Portal', '--nuevo', 'Portal Web')
+    caso('renombrar con tarjetas sin --confirmado: FRENA con ANTES y DESPUES', rc == 1 and 'ANTES' in out and proyecto_de(tb, 1) == 'Portal', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-renombrar', '--nombre', 'Portal', '--nuevo', 'Portal Web', '--confirmado')
+    caso('causa 3: renombrar mueve las tarjetas en el mismo paso',
+         rc == 0 and proyecto_de(tb, 1) == 'Portal Web' and 'Portal' not in [x['nombre'] for x in cfg(tb)[1].get('proyectos', [])], out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-color', '--nombre', 'portal web', '--color', 'violeta')
+    caso('proyecto-color con un color de la paleta', rc == 0 and
+         [x.get('color') for x in cfg(tb)[1].get('proyectos', []) if x['nombre'] == 'Portal Web'] == ['violeta'], out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-sacar', '--nombre', 'Portal Web')
+    caso('causa 3: sacar con tarjetas sin --mover-a ni --sin-proyecto: FRENA', rc == 1 and proyecto_de(tb, 1) == 'Portal Web', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-sacar', '--nombre', 'Portal Web', '--mover-a', 'App Web')
+    caso('sacar con --mover-a sin --confirmado: FRENA con ANTES y DESPUES', rc == 1 and 'ANTES' in out and proyecto_de(tb, 1) == 'Portal Web', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-sacar', '--nombre', 'Portal Web', '--mover-a', 'Portal Web', '--confirmado')
+    caso('sacar moviendo al mismo proyecto: FRENA', rc == 1, out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-sacar', '--nombre', 'Portal Web', '--mover-a', 'Inexistente', '--confirmado')
+    caso('sacar moviendo a un proyecto inexistente: FRENA', rc == 1 and proyecto_de(tb, 1) == 'Portal Web', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-sacar', '--nombre', 'Portal Web', '--mover-a', 'App Web', '--confirmado')
+    caso('sacar con --mover-a y --confirmado: mueve las tarjetas y saca el proyecto',
+         rc == 0 and proyecto_de(tb, 1) == 'App Web' and [x['nombre'] for x in cfg(tb)[1].get('proyectos', [])] == ['App Web'], out[:300])
+    correr(tb, 'config', 'proyecto-agregar', '--nombre', 'Temporal', '--color', 'gris')
+    correr(tb, 'editar', '1', '--campo', 'proyecto', '--valor', 'Temporal')
+    rc, out = correr(tb, 'config', 'proyecto-sacar', '--nombre', 'Temporal', '--sin-proyecto', '--confirmado')
+    caso('sacar con --sin-proyecto y --confirmado: las tarjetas quedan sin proyecto', rc == 0 and proyecto_de(tb, 1) == '', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-sacar', '--nombre', 'App Web', '--sin-proyecto', '--mover-a', 'X', '--confirmado')
+    caso('sacar con --sin-proyecto y --mover-a a la vez: FRENA', rc == 1, out[:300])
+    caso('ninguna escritura deja temporales ni candados', not [f for f in os.listdir(tb) if '.tmp-' in f or f.endswith('.lock')], os.listdir(tb))
+    # archivo roto: como M-100 (cinco de siempre, sin proyectos) y config no lo pisa
+    with open(os.path.join(tb, 'tablero.json'), encoding='utf-8') as h:
+        bueno = h.read()
+    escribir_json(tb, '{"proyectos": [roto')
+    rc, out = correr(tb, 'config', 'proyecto-agregar', '--nombre', 'Nuevo', '--color', 'rojo')
+    caso('tablero.json roto: proyecto-agregar FRENA (no lo pisa)', rc == 1 and 'roto' in out.lower(), out[:300])
+    rc, out = correr(tb, 'listar', '--json')
+    caso('tablero.json roto: listar sigue andando (proyecto sin color)', rc == 0 and
+         [f.get('color') for f in json.loads(out) if f['id'] == n2] in ([''], [None]), out[:300])
+    escribir_json(tb, bueno)
+    # causa 1: congelada en modo equipo
+    correr(tb, 'editar', str(n2), '--campo', 'iteracion', '--valor', 'Sprint 1')
+    correr(tb, 'estado', str(n2), 'Active')
+    correr(tb, 'config', 'proyecto-agregar', '--nombre', 'Otro', '--color', 'naranja')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO.replace('modo solo', 'modo equipo'))
+    rc, out = correr(tb, 'editar', str(n2), '--campo', 'proyecto', '--valor', 'Otro')
+    caso('causa 1: modo equipo, editar el proyecto de una congelada FRENA',
+         rc == 1 and 'congelada' in out and proyecto_de(tb, n2) == 'App Web', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-renombrar', '--nombre', 'App Web', '--nuevo', 'App', '--confirmado')
+    caso('causa 1: modo equipo, renombrar un proyecto con una congelada FRENA',
+         rc == 1 and 'congelada' in out and proyecto_de(tb, n2) == 'App Web', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-sacar', '--nombre', 'App Web', '--mover-a', 'Otro', '--confirmado')
+    caso('causa 1: modo equipo, sacar un proyecto con una congelada FRENA',
+         rc == 1 and 'congelada' in out and proyecto_de(tb, n2) == 'App Web', out[:300])
+    rc, out = correr(tb, 'config', 'proyecto-color', '--nombre', 'App Web', '--color', 'rosa')
+    caso('modo equipo: cambiar el color no toca tarjetas (se puede)', rc == 0, out[:300])
+    # causa 1: DEC-006 sin asignar
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write('## DEC-006 — Modo de trabajo y tablero\n\n**Estado:** ⚠ **Sin confirmar** — tablero sin asignar '
+                '(se asigna con `bin/asignar-tablero.py`).\n')
+    rc, out = correr(tb, 'editar', '1', '--campo', 'proyecto', '--valor', 'Otro')
+    rc2, out2 = correr(tb, 'config', 'proyecto-agregar', '--nombre', 'Nuevo', '--color', 'rojo')
+    rc3, out3 = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'x', '--proyecto', 'Otro')
+    caso('causa 1: DEC-006 sin asignar, editar proyecto / proyecto-agregar / crear --proyecto FRENAN',
+         rc == 1 and rc2 == 1 and rc3 == 1 and 'sin asignar' in out and proyecto_de(tb, 1) == '', out + out2 + out3)
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+
+
+def campo_de(tb, i, k):
+    rc, out = correr(tb, 'ver', str(i), '--json')
+    try:
+        return json.loads(out)['campos'].get(k, '')
+    except (ValueError, KeyError):
+        return None
+
+
+def probar_ejecuta(tmp, dec):
+    """M-103 A: quien lo hace (persona o un agente), de una lista configurable."""
+    print('== M-103 A: ejecuta (persona o agente)')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    tb = os.path.join(tmp, 'be')
+    rc, out = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Escribir tests', '--ejecuta', 'agente-desarrollo', '--json')
+    caso('crear --ejecuta agente-desarrollo (lista de fabrica, sin tablero.json)', rc == 0 and campo_de(tb, 1, 'ejecuta') == 'agente-desarrollo', out[:300])
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Hablar con el cliente', '--ejecuta', 'persona')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Probar', '--ejecuta', 'agente-qa')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Sin decidir')
+    rc, c = cfg(tb)
+    ids = [x.get('id') for x in c.get('ejecutores', [])]
+    caso('config ver: los ejecutores de fabrica', ids == ['persona', 'agente-desarrollo', 'agente-qa', 'agente-arquitectura',
+                                                          'agente-despliegue', 'agente-seguridad', 'agente-operacion',
+                                                          'agente-documentacion'] and c['ejecutores'][0].get('rotulo') == 'Humano', c)
+    rc, out = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'x', '--ejecuta', 'agente-inventado')
+    caso('crear con un ejecutor inexistente: FRENA y no crea', rc == 1 and len(json.loads(correr(tb, 'listar', '--json')[1])) == 4, out[:300])
+    rc, out = correr(tb, 'editar', '4', '--campo', 'ejecuta', '--valor', 'agente-inventado')
+    caso('editar ejecuta inexistente: FRENA', rc == 1 and campo_de(tb, 4, 'ejecuta') == '', out[:300])
+    rc, out = correr(tb, 'editar', '4', '--campo', 'ejecuta', '--valor', 'Agente-Seguridad', '--json')
+    caso('editar ejecuta (sin distinguir mayusculas): guarda el id canonico', rc == 0 and campo_de(tb, 4, 'ejecuta') == 'agente-seguridad', out[:300])
+    rc, out = correr(tb, 'editar', '4', '--campo', 'ejecuta', '--valor', '')
+    caso('vaciar ejecuta sin --confirmado: FRENA', rc == 1 and campo_de(tb, 4, 'ejecuta') == 'agente-seguridad', out[:300])
+    lista = lambda *a: [f['id'] for f in json.loads(correr(tb, 'listar', '--json', *a)[1])]
+    caso('listar --ejecuta agente-desarrollo', lista('--ejecuta', 'agente-desarrollo') == [1], lista('--ejecuta', 'agente-desarrollo'))
+    caso('listar --solo-agentes', lista('--solo-agentes') == [1, 3, 4], lista('--solo-agentes'))
+    caso('listar --solo-personas', lista('--solo-personas') == [2], lista('--solo-personas'))
+    filas = json.loads(correr(tb, 'listar', '--json')[1])
+    caso('listar --json: ejecuta, su tipo y su rotulo',
+         [(f.get('ejecuta'), f.get('ejecuta_tipo')) for f in filas] ==
+         [('agente-desarrollo', 'agente'), ('persona', 'persona'), ('agente-qa', 'agente'), ('agente-seguridad', 'agente')] and
+         filas[1].get('ejecuta_rotulo') == 'Humano', filas)
+    rc, out = correr(tb, 'listar', '--solo-agentes', '--solo-personas')
+    caso('--solo-agentes y --solo-personas juntos: FRENA', rc == 1, out[:200])
+    # configuracion
+    rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', 'agente-datos', '--rotulo', 'Agente de datos')
+    caso('ejecutor-agregar agente-datos', rc == 0 and 'agente-datos' in [x['id'] for x in cfg(tb)[1].get('ejecutores', [])], out[:300])
+    for nombre, valor in (('sin prefijo', 'datos'), ('mayusculas', 'Agente-X'), ('con espacio', 'agente x'), ('inyeccion', 'agente-x;}'),
+                          ('duplicado', 'agente-datos'), ('salto de linea', 'agente-\nx')):
+        rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', valor, '--rotulo', 'X')
+        caso('ejecutor-agregar con id %s: FRENA' % nombre, rc == 1, out[:200])
+    rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', 'agente-y', '--rotulo', ' borde')
+    caso('ejecutor-agregar con rotulo con espacio al borde: FRENA', rc == 1, out[:200])
+    rc, out = correr(tb, 'config', 'ejecutor-rotulo', '--id', 'agente-datos', '--rotulo', 'Datos')
+    caso('ejecutor-rotulo', rc == 0 and [x['rotulo'] for x in cfg(tb)[1]['ejecutores'] if x['id'] == 'agente-datos'] == ['Datos'], out[:300])
+    rc, out = correr(tb, 'config', 'ejecutor-sacar', '--id', 'agente-qa')
+    caso('ejecutor-sacar con tarjetas sin destino: FRENA', rc == 1 and campo_de(tb, 3, 'ejecuta') == 'agente-qa', out[:300])
+    rc, out = correr(tb, 'config', 'ejecutor-sacar', '--id', 'agente-qa', '--mover-a', 'agente-datos')
+    caso('ejecutor-sacar con --mover-a sin --confirmado: FRENA con ANTES y DESPUES', rc == 1 and 'ANTES' in out, out[:300])
+    rc, out = correr(tb, 'config', 'ejecutor-sacar', '--id', 'agente-qa', '--mover-a', 'agente-datos', '--confirmado')
+    caso('ejecutor-sacar con --mover-a y --confirmado: mueve', rc == 0 and campo_de(tb, 3, 'ejecuta') == 'agente-datos', out[:300])
+    rc, out = correr(tb, 'config', 'ejecutor-sacar', '--id', 'persona', '--sin-ejecutor', '--confirmado')
+    caso('la persona no se saca (siempre hay quien haga lo humano)', rc == 1 and campo_de(tb, 2, 'ejecuta') == 'persona', out[:300])
+    # barreras: congelada en modo equipo y DEC-006 sin asignar
+    correr(tb, 'editar', '1', '--campo', 'iteracion', '--valor', 'Sprint 1')
+    correr(tb, 'estado', '1', 'Active')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO.replace('modo solo', 'modo equipo'))
+    rc, out = correr(tb, 'editar', '1', '--campo', 'ejecuta', '--valor', 'persona')
+    caso('modo equipo: editar ejecuta de una congelada FRENA', rc == 1 and 'congelada' in out and campo_de(tb, 1, 'ejecuta') == 'agente-desarrollo', out[:300])
+    rc, out = correr(tb, 'config', 'ejecutor-sacar', '--id', 'agente-desarrollo', '--mover-a', 'persona', '--confirmado')
+    caso('modo equipo: sacar un ejecutor con una congelada FRENA', rc == 1 and 'congelada' in out, out[:300])
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write('## DEC-006 — Modo de trabajo y tablero\n\n**Estado:** ⚠ **Sin confirmar** — tablero sin asignar '
+                '(se asigna con `bin/asignar-tablero.py`).\n')
+    rc, out = correr(tb, 'editar', '2', '--campo', 'ejecuta', '--valor', 'agente-qa')
+    rc2, out2 = correr(tb, 'config', 'ejecutor-agregar', '--id', 'agente-z', '--rotulo', 'Z')
+    caso('DEC-006 sin asignar: editar ejecuta y ejecutor-agregar FRENAN', rc == 1 and rc2 == 1 and campo_de(tb, 2, 'ejecuta') == 'persona', out + out2)
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+
+
+def arbol(carpeta):
+    """Foto del arbol (ruta, tamano, mtime, contenido) para probar que nadie escribio."""
+    out = []
+    for raiz, dirs, archivos in os.walk(carpeta):
+        for f in sorted(archivos):
+            p = os.path.join(raiz, f)
+            with open(p, 'rb') as h:
+                out.append((os.path.relpath(p, carpeta), os.path.getmtime(p), h.read()))
+    return sorted(out)
+
+
+def probar_vinculados(tmp, dec):
+    """M-103 B: un tablero paraguas vincula tarjetas de otros tableros, que SOLO LEE."""
+    print('== M-103 B: tableros vinculados')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    tb = os.path.join(tmp, 'bv')   # el paraguas (comparte el decisiones.md de la prueba)
+    otro_mod = os.path.join(tmp, 'tablero-a')
+    os.makedirs(os.path.join(otro_mod, 'arquitectura'), exist_ok=True)
+    with open(os.path.join(otro_mod, 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    otro = os.path.join(otro_mod, 'backlog')
+    for t in ('Reproducir audio', 'Lista de temas'):
+        correr(otro, 'crear', '--tipo', 'Historia', '--titulo', t)
+    correr(otro, 'estado', '2', 'Active')
+    correr(tb, 'crear', '--tipo', 'Epica', '--titulo', 'Lanzamiento')
+    foto = arbol(otro)
+    # rutas invalidas
+    os.makedirs(os.path.join(tmp, 'no-es-backlog'), exist_ok=True)
+    for nombre, ruta in (('inexistente', os.path.join(tmp, 'nada', 'backlog')), ('carpeta que no es backlog', os.path.join(tmp, 'no-es-backlog')),
+                         ('.. hacia afuera', '../../..'), ('el mismo tablero', tb), ('un archivo', dec)):
+        rc, out = correr(tb, 'config', 'vinculado-agregar', '--nombre', 'malo', '--ruta', ruta)
+        caso('vinculado-agregar con ruta %s: FRENA' % nombre, rc == 1 and not cfg(tb)[1].get('tableros_vinculados'), out[:300])
+    rc, out = correr(tb, 'config', 'vinculado-agregar', '--nombre', 'mal nombre', '--ruta', otro)
+    caso('vinculado-agregar con un nombre con espacio: FRENA', rc == 1, out[:200])
+    rel = os.path.relpath(otro, tb)
+    rc, out = correr(tb, 'config', 'vinculado-agregar', '--nombre', 'tablero-a', '--ruta', rel)
+    caso('vinculado-agregar con ruta relativa al backlog', rc == 0 and
+         [x.get('nombre') for x in cfg(tb)[1].get('tableros_vinculados', [])] == ['tablero-a'], out[:300])
+    rc, out = correr(tb, 'vincular-externo', '1', 'tablero-a#2', '--json')
+    caso('vincular-externo 1 tablero-a#2', rc == 0 and campo_de(tb, 1, 'vinculos_externos') == ['tablero-a#2'], out[:300])
+    rc, out = correr(tb, 'vincular-externo', '1', 'tablero-a#99')
+    caso('vincular a una tarjeta que no existe en el otro: SIN DATOS (2) y no escribe', rc == 2 and
+         campo_de(tb, 1, 'vinculos_externos') == ['tablero-a#2'], out[:300])
+    rc, out = correr(tb, 'vincular-externo', '1', 'inexistente#1')
+    caso('vincular a un tablero no declarado: FRENA', rc == 1, out[:300])
+    rc, out = correr(tb, 'vincular-externo', '1', 'tablero-a#2;x')
+    caso('vincular con una referencia mal formada: FRENA', rc == 1, out[:300])
+    rc, out = correr(tb, 'ver', '1', '--json')
+    ext = json.loads(out).get('externos', []) if rc == 0 else []
+    caso('ver --json: la vinculada leida en vivo (titulo, estado, grupo, tipo)', ext and ext[0].get('ref') == 'tablero-a#2' and
+         ext[0].get('titulo') == 'Lista de temas' and ext[0].get('estado') == 'Active' and ext[0].get('grupo') == 'en_curso' and
+         ext[0].get('tipo') == 'Historia' and not ext[0].get('sin_datos'), ext)
+    caso('nunca se escribe en el otro backlog', arbol(otro) == foto)
+    # el otro backlog se mueve: SIN DATOS visible, no error
+    os.rename(otro, otro + '-movido')
+    rc, out = correr(tb, 'ver', '1', '--json')
+    ext = json.loads(out).get('externos', []) if rc == 0 else []
+    caso('otro backlog inexistente: ver anda y la vinculada dice SIN DATOS', rc == 0 and ext and ext[0].get('sin_datos'), out[:300])
+    os.rename(otro + '-movido', otro)
+    rc, out = correr(tb, 'desvincular-externo', '1', 'tablero-a#2')
+    caso('desvincular-externo sin --confirmado: FRENA', rc == 1 and campo_de(tb, 1, 'vinculos_externos') == ['tablero-a#2'], out[:300])
+    rc, out = correr(tb, 'config', 'vinculado-sacar', '--nombre', 'tablero-a')
+    caso('vinculado-sacar con tarjetas que lo usan: FRENA', rc == 1, out[:300])
+    rc, out = correr(tb, 'desvincular-externo', '1', 'tablero-a#2', '--confirmado')
+    caso('desvincular-externo con --confirmado', rc == 0 and campo_de(tb, 1, 'vinculos_externos') in ([], ''), out[:300])
+    # barreras
+    correr(tb, 'editar', '1', '--campo', 'iteracion', '--valor', 'Sprint 1')
+    correr(tb, 'estado', '1', 'Active')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO.replace('modo solo', 'modo equipo'))
+    rc, out = correr(tb, 'vincular-externo', '1', 'tablero-a#1')
+    caso('modo equipo: vincular-externo una congelada FRENA', rc == 1 and 'congelada' in out, out[:300])
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write('## DEC-006 — Modo de trabajo y tablero\n\n**Estado:** ⚠ **Sin confirmar** — tablero sin asignar '
+                '(se asigna con `bin/asignar-tablero.py`).\n')
+    rc, out = correr(tb, 'vincular-externo', '1', 'tablero-a#1')
+    caso('DEC-006 sin asignar: vincular-externo FRENA', rc == 1 and 'sin asignar' in out, out[:300])
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    caso('al final, el otro backlog sigue intacto', arbol(otro) == foto)
+    escribir_json(tb, {'columnas': [{'nombre': 'New', 'grupo': 'inicial'}, {'nombre': 'Active', 'grupo': 'en_curso'},
+                                    {'nombre': 'Closed', 'grupo': 'terminal'}],
+                       'tableros_vinculados': [{'nombre': 'x', 'ruta': 'a\nb'}]})
+    caso('un tablero.json con una ruta con salto de linea no vale', 'tablero.json' in str(cfg(tb)[1].get('aviso')))
+
+
+def probar_auditoria_m103(tmp, dec):
+    """Auditoria independiente de M-103: M1 (UNC), ejecuta como etiqueta, B4 (rotulos), B7 (tope del vinculado)."""
+    print('== M-103 auditoria')
+    import time
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    tb = os.path.join(tmp, 'ba')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Dev', '--ejecuta', 'agente-desarrollo')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Sin decidir')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Humana', '--ejecuta', 'persona')
+    # M1: rutas de red (UNC) rechazadas antes de tocar el disco, al agregar y al leer
+    for ruta in (r'\\host-que-no-existe\share\backlog', '//host-que-no-existe/share/backlog',
+                 r'\\?\C:\x\backlog', r'\\?\UNC\host-que-no-existe\share\backlog', r'\\.\C:\x\backlog'):
+        t0 = time.time()
+        rc, out = correr(tb, 'config', 'vinculado-agregar', '--nombre', 'red', '--ruta', ruta)
+        caso('M1 vinculado-agregar con ruta de red %s: FRENA rapido' % ruta, rc == 1 and time.time() - t0 < 5 and
+             'red' in out.lower(), out[:200])
+    escribir_json(tb, {'columnas': [{'nombre': 'New', 'grupo': 'inicial'}, {'nombre': 'Active', 'grupo': 'en_curso'},
+                                    {'nombre': 'Closed', 'grupo': 'terminal'}],
+                       'tableros_vinculados': [{'nombre': 'red', 'ruta': r'\\host-que-no-existe\share\backlog'}]})
+    p1 = archivo_de(tb, 1)
+    with open(p1, encoding='utf-8') as h:
+        t1 = h.read()
+    with open(p1, 'w', encoding='utf-8') as h:
+        h.write(t1.replace('creado:', 'vinculos_externos: [red#1]\ncreado:', 1))
+    t0 = time.time()
+    rc, out = correr(tb, 'ver', '1', '--json')
+    ext = json.loads(out).get('externos', []) if rc == 0 else []
+    caso('M1 leer una vinculada con ruta de red (tablero.json a mano): SIN DATOS sin tocar la red',
+         rc == 0 and ext and 'red' in str(ext[0].get('sin_datos', '')).lower() and time.time() - t0 < 5, out[:300])
+    os.remove(os.path.join(tb, 'tablero.json'))
+    # ejecuta es ETIQUETA (convencion de las skills, barrera real en M-104): tomar no frena por ella
+    rc, out = correr(tb, 'tomar', '3', '--quien', 'ia')
+    caso('ejecuta es etiqueta: tomar una de persona sin --como no frena', rc == 0 and estado_de(tb, 3) == 'Active', out[:200])
+    rc, out = correr(tb, 'tomar', '1', '--quien', 'ana', '--como', 'agente-qa')
+    caso('ejecuta es etiqueta: --como (compatibilidad) no tiene efecto', rc == 0 and estado_de(tb, 1) == 'Active', out[:200])
+    rc, out = correr(tb, 'listar', '--ejecuta', 'agente-desarrollo', '--json')
+    caso('ejecuta es etiqueta: filtra el listado', rc == 0 and [f['id'] for f in json.loads(out)] == [1], out[:200])
+    # B4: rotulos unicos normalizados y coherentes con el tipo
+    for nombre, i, r in (('rotulo repetido normalizado', 'agente-x', 'agente qa'), ('persona rotulada agente', 'persona-x', 'Agente X'),
+                         ('agente rotulado humano', 'agente-y', 'Humano'), ('agente rotulado persona', 'agente-z', 'Persona z'),
+                         ('agente rotulado yo', 'agente-w', 'Yo')):
+        rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', i, '--rotulo', r)
+        caso('B4 %s: FRENA' % nombre, rc == 1, out[:200])
+    rc, out = correr(tb, 'config', 'ejecutor-rotulo', '--id', 'agente-qa', '--rotulo', 'Humano')
+    caso('B4 ejecutor-rotulo de un agente a "Humano": FRENA', rc == 1, out[:200])
+    # B7: un backlog vinculado que pasa el tope de archivos da SIN DATOS
+    spec = __import__('importlib.util').util.spec_from_file_location('tl_b7', SCRIPT)
+    tl = __import__('importlib.util').util.module_from_spec(spec)
+    spec.loader.exec_module(tl)
+    otro_mod = os.path.join(tmp, 'grande')
+    os.makedirs(os.path.join(otro_mod, 'arquitectura'), exist_ok=True)
+    with open(os.path.join(otro_mod, 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    otro = os.path.join(otro_mod, 'backlog')
+    for k in range(4):
+        correr(otro, 'crear', '--tipo', 'Tarea', '--titulo', 'T%d' % k)
+    tl.TOPE_ARCHIVOS_VINCULADO = 3
+    c = {'tableros_vinculados': [{'nombre': 'grande', 'ruta': otro}]}
+    r = tl.tarjeta_externa(c, tb, 'grande#1')
+    caso('B7 un vinculado con mas archivos que el tope: SIN DATOS', bool(r.get('sin_datos')) and 'tope' in r['sin_datos'], r)
+    tl.TOPE_ARCHIVOS_VINCULADO = 5000
+    cache = {}
+    tl.tarjeta_externa(c, tb, 'grande#1', cache)
+    caso('B7 cache por pedido: el backlog se lee una vez', len([k for k in cache if not k.startswith('\0')]) == 1, cache.keys())
+
+
+def probar_auditoria2_m103(tmp, dec):
+    """Segunda auditoria de M-103: B1 (mas rutas de red), B3 (rotulos), B4 (topes del vinculado)."""
+    print('== M-103 auditoria 2')
+    import time
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    tb = os.path.join(tmp, 'bb')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Humana', '--ejecuta', 'persona')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Sin decidir')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'De agente', '--ejecuta', 'agente-qa')
+    # B1: \??\ (tambien con /), y despues de realpath
+    for ruta in (r'\??\UNC\host-que-no-existe\share\backlog', '/??/UNC/host-que-no-existe/share/backlog', r'\??\C:\x\backlog'):
+        rc, out = correr(tb, 'config', 'vinculado-agregar', '--nombre', 'red', '--ruta', ruta)
+        caso('B1 vinculado-agregar con %s: FRENA' % ruta, rc == 1, out[:200])
+    escribir_json(tb, {'columnas': [{'nombre': 'New', 'grupo': 'inicial'}, {'nombre': 'Active', 'grupo': 'en_curso'},
+                                    {'nombre': 'Closed', 'grupo': 'terminal'}],
+                       'tableros_vinculados': [{'nombre': 'red', 'ruta': r'\??\UNC\host-que-no-existe\share\backlog'}]})
+    p1 = archivo_de(tb, 1)
+    with open(p1, encoding='utf-8') as h:
+        t1 = h.read()
+    with open(p1, 'w', encoding='utf-8') as h:
+        h.write(t1.replace('creado:', 'vinculos_externos: [red#1]\ncreado:', 1))
+    t0 = time.time()
+    rc, out = correr(tb, 'ver', '1', '--json')
+    ext = json.loads(out).get('externos', []) if rc == 0 else []
+    caso('B1 \\??\\UNC\\ en tablero.json a mano: SIN DATOS sin tocar la red', rc == 0 and ext and
+         'red' in str(ext[0].get('sin_datos', '')).lower() and time.time() - t0 < 5, out[:300])
+    os.remove(os.path.join(tb, 'tablero.json'))
+    spec = __import__('importlib.util').util.spec_from_file_location('tl_b1', SCRIPT)
+    tl = __import__('importlib.util').util.module_from_spec(spec)
+    spec.loader.exec_module(tl)
+    caso('B1 una unidad de red (GetDriveTypeW remoto) se rechaza', bool(getattr(tl, 'es_ruta_de_red', None)) and
+         tl.es_ruta_de_red('Z:\\x\\backlog', tipo_unidad=lambda letra: 4))
+    caso('B1 una unidad local no es de red', bool(getattr(tl, 'es_ruta_de_red', None)) and
+         not tl.es_ruta_de_red('C:\\x\\backlog', tipo_unidad=lambda letra: 3))
+    # B3: rotulos con tildes, pegados o en ingles
+    for i, r in (('persona-a', 'AgenteQA'), ('persona-b', 'Agénte QA'), ('persona-c', 'AI Diseno'), ('persona-d', 'Robot'),
+                 ('persona-e', 'Agent'), ('agente-f', 'Humanos'), ('agente-g', 'Personas varias')):
+        rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', i, '--rotulo', r)
+        caso('B3 %s rotulado "%s": FRENA' % (i, r), rc == 1, out[:200])
+    rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', 'agente-h', '--rotulo', 'Agénte desarrollo')
+    caso('B3 rotulo igual a otro salvo la tilde: FRENA', rc == 1, out[:200])
+    rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', 'persona-diseno', '--rotulo', 'Diseño')
+    caso('B3 un rotulo legitimo pasa', rc == 0, out[:200])
+    # B4: tope global de bytes por pedido y glob solo de archivos
+    otros = []
+    for k in range(2):
+        m = os.path.join(tmp, 'vb%d' % k)
+        os.makedirs(os.path.join(m, 'arquitectura'), exist_ok=True)
+        with open(os.path.join(m, 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8') as h:
+            h.write(DEC006_SOLO)
+        correr(os.path.join(m, 'backlog'), 'crear', '--tipo', 'Tarea', '--titulo', 'X' * 50)
+        otros.append(os.path.join(m, 'backlog'))
+    os.makedirs(os.path.join(otros[0], '9-x.md'), exist_ok=True)
+    c = {'tableros_vinculados': [{'nombre': 'v0', 'ruta': otros[0]}, {'nombre': 'v1', 'ruta': otros[1]}]}
+    r = tl.tarjeta_externa(c, tb, 'v0#1', {})
+    caso('B4 una carpeta "9-x.md" no rompe el vinculado', r.get('titulo') == 'X' * 50, r)
+    tam = os.path.getsize(archivo_de(otros[0], 1))
+    tl.TOPE_BYTES_PEDIDO = int(tam * 1.5)
+    cache = {}
+    r0 = tl.tarjeta_externa(c, tb, 'v0#1', cache)
+    r1 = tl.tarjeta_externa(c, tb, 'v1#1', cache)
+    caso('B4 tope global por pedido: el segundo vinculado da SIN DATOS', not r0.get('sin_datos') and
+         'tope' in str(r1.get('sin_datos', '')), (r0, r1))
+
+
+def correr_env(tablero, env_extra, *args):
+    env = dict(os.environ, **env_extra)
+    r = subprocess.run([sys.executable, '-I', SCRIPT, '--tablero', tablero] + list(args), capture_output=True, text=True,
+                       encoding='utf-8', errors='replace', env=env)
+    return r.returncode, r.stdout + r.stderr
+
+
+def probar_auditoria3_m103(tmp, dec):
+    """Auditoria final de M-103: M1a (cambiar ejecuta), etiqueta, B3-B7."""
+    print('== M-103 auditoria final')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    tb = os.path.join(tmp, 'bf')
+    correr(tb, 'config', 'proyecto-agregar', '--nombre', 'App Web', '--color', 'azul')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Humana', '--ejecuta', 'persona')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'De agente', '--ejecuta', 'agente-qa')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Sin decidir')
+    # M1a: cambiar un ejecuta con valor exige --confirmado (ANTES/DESPUES)
+    rc, out = correr(tb, 'editar', '1', '--campo', 'ejecuta', '--valor', 'agente-qa')
+    caso('M1a cambiar el ejecuta de una de persona sin --confirmado: FRENA con ANTES', rc == 1 and 'ANTES' in out and
+         campo_de(tb, 1, 'ejecuta') == 'persona', out[:200])
+    rc, out = correr(tb, 'editar', '3', '--campo', 'ejecuta', '--valor', 'agente-qa')
+    caso('M1a poner ejecuta a una sin decidir: sin confirmacion', rc == 0, out[:200])
+    correr(tb, 'editar', '3', '--campo', 'ejecuta', '--valor', '', '--confirmado')
+    # ejecuta es etiqueta: estado a en curso y asignar no frenan por ella ni piden --como
+    rc, out = correr(tb, 'estado', '1', 'Active')
+    caso('etiqueta: estado Active de una de persona sin --como: si', rc == 0 and estado_de(tb, 1) == 'Active', out[:200])
+    rc, out = correr(tb, 'editar', '2', '--campo', 'asignado', '--valor', 'ana')
+    caso('etiqueta: asignar una de agente a una persona: si', rc == 0 and campo_de(tb, 2, 'asignado') == 'ana', out[:200])
+    rc, out = correr_env(tb, {'TABLERO_MISION_EJECUTOR': 'agente-desarrollo'}, 'estado', '2', 'Active')
+    caso('etiqueta: TABLERO_MISION_EJECUTOR ya no la lee el script', rc == 0 and estado_de(tb, 2) == 'Active', out[:200])
+    # B4: ver/listar con proyecto canonico, desconocido y rotulo
+    p1 = archivo_de(tb, 1)
+    with open(p1, encoding='utf-8') as h:
+        t1 = h.read()
+    with open(p1, 'w', encoding='utf-8') as h:
+        h.write(t1.replace('ejecuta:', 'proyecto: app web\nejecuta:', 1))
+    correr(tb, 'editar', '2', '--campo', 'iteracion', '--valor', '')
+    rc, out = correr(tb, 'ver', '1', '--json')
+    v = json.loads(out) if rc == 0 else {}
+    caso('B4 ver --json: proyecto canonico, proyecto_desconocido y ejecuta_rotulo', v.get('proyecto') == 'App Web' and
+         v.get('proyecto_desconocido') is False and v.get('ejecuta_rotulo') == 'Humano', v)
+    f1 = [f for f in json.loads(correr(tb, 'listar', '--json')[1]) if f['id'] == 1]
+    caso('B4 listar --json: proyecto canonico y proyecto_desconocido', f1 and f1[0].get('proyecto') == 'App Web' and
+         f1[0].get('proyecto_desconocido') is False, f1)
+    # B5: rotulos con siglas separadas e ids contradictorios
+    for i, r in (('persona-a', 'B.O.T'), ('persona-b', 'I.A. Diseno'), ('persona-c', 'A-I')):
+        rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', i, '--rotulo', r)
+        caso('B5 %s rotulado "%s": FRENA' % (i, r), rc == 1, out[:200])
+    for i in ('persona-agente', 'persona-bot', 'agente-persona', 'agente-humano', 'agente-yo'):
+        rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', i, '--rotulo', 'Rotulo neutro')
+        caso('B5 id contradictorio %s: FRENA' % i, rc == 1, out[:200])
+    # B7: listar --ejecuta con un id inexistente
+    rc, out = correr(tb, 'listar', '--ejecuta', 'agente-inventado')
+    caso('B7 listar --ejecuta inexistente: FRENA', rc == 1, out[:200])
+    # B3 y B6 sobre el modulo
+    spec = __import__('importlib.util').util.spec_from_file_location('tl_fin', SCRIPT)
+    tl = __import__('importlib.util').util.module_from_spec(spec)
+    spec.loader.exec_module(tl)
+    class St:   # un lstat simulado
+        def __init__(self, tag):
+            self.st_reparse_tag, self.st_file_attributes, self.st_mode = tag, 0x400, 0o40000
+    orig = tl.os.lstat
+    try:
+        tl.os.lstat = lambda p: St(0xA000001D)   # un tag con el bit de name surrogate (no symlink ni junction)
+        caso('B3 un componente con name surrogate se rechaza', bool(tl.es_ruta_de_red(os.path.join(tmp, 'x', 'backlog'))))
+        tl.os.lstat = lambda p: St(0x9000001A)   # OneDrive: sin ese bit
+        caso('B3 un componente de OneDrive (sin el bit) se acepta', not tl.es_ruta_de_red(os.path.join(tmp, 'x', 'backlog')))
+    finally:
+        tl.os.lstat = orig
+    m = os.path.join(tmp, 'vfin')
+    os.makedirs(os.path.join(m, 'arquitectura'), exist_ok=True)
+    with open(os.path.join(m, 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    otro = os.path.join(m, 'backlog')
+    for k in range(3):
+        correr(otro, 'crear', '--tipo', 'Tarea', '--titulo', 'T%d' % k)
+    c = {'tableros_vinculados': [{'nombre': 'v', 'ruta': otro}]}
+    malo = archivo_de(otro, 2)
+    orig = tl.os.lstat
+    try:
+        tl.os.lstat = lambda p: St(0xA000000C) if os.path.normcase(str(p)) == os.path.normcase(malo) else orig(p)
+        r2 = tl.tarjeta_externa(c, tb, 'v#2', {})
+        r1 = tl.tarjeta_externa(c, tb, 'v#1', {})
+    finally:
+        tl.os.lstat = orig
+    caso('B3 una tarjeta del vinculado que es symlink se descarta (las demas, si)', r2.get('sin_datos') and r1.get('titulo') == 'T0', (r1, r2))
+    tl.TOPE_BYTES_PEDIDO = os.path.getsize(archivo_de(otro, 1)) + 10
+    r = tl.tarjeta_externa(c, tb, 'v#1', {})
+    caso('B6 la lectura se corta al pasar el tope (SIN DATOS)', 'tope' in str(r.get('sin_datos', '')), r)
+    tl.TOPE_BYTES_PEDIDO = 50 * 1024 * 1024
+    tl.TOPE_ARCHIVOS_VINCULADO = 3
+    os.makedirs(os.path.join(otro, '9-carpeta.md'), exist_ok=True)
+    r = tl.tarjeta_externa(c, tb, 'v#1', {})
+    caso('B6 el tope de archivos cuenta antes de filtrar (una carpeta tambien cuenta)', 'tope' in str(r.get('sin_datos', '')), r)
+
+
+def probar_auditoria4_m103(tmp, dec):
+    """Ronda 4 de auditoria de M-103."""
+    print('== M-103 auditoria ronda 4')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    tb = os.path.join(tmp, 'b4r')
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Sin decidir')                       # 1
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Humana', '--ejecuta', 'persona')    # 2
+    correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Otra sin decidir')                  # 3
+    correr(tb, 'tomar', '1', '--quien', 'ana')
+    correr(tb, 'tomar', '2', '--quien', 'ana')
+    correr(tb, 'tomar', '3', '--quien', 'ana')
+    # ALTO: poner ejecuta a una que ya esta en curso o asignada (aunque estaba vacio) exige --confirmado
+    rc, out = correr(tb, 'editar', '1', '--campo', 'ejecuta', '--valor', 'agente-desarrollo')
+    caso('ALTO vacio -> agente en una en curso y asignada, sin --confirmado: FRENA con ANTES', rc == 1 and 'ANTES' in out and
+         campo_de(tb, 1, 'ejecuta') == '', out[:200])
+    # MEDIO 1: reasignar fuera del inicial: coordinar, no reasignar (o --confirmado con ANTES y DESPUES)
+    rc, out = correr(tb, 'editar', '3', '--campo', 'asignado', '--valor', 'otro')
+    caso('MEDIO1 reasignar una en curso de otra persona sin --confirmado: FRENA con ANTES', rc == 1 and 'ANTES' in out and
+         campo_de(tb, 3, 'asignado') == 'ana', out[:200])
+    rc, out = correr(tb, 'editar', '3', '--campo', 'asignado', '--valor', 'otro', '--confirmado')
+    caso('MEDIO1 reasignar con --confirmado: si', rc == 0 and campo_de(tb, 3, 'asignado') == 'otro', out[:200])
+    rc, out = correr(tb, 'editar', '1', '--campo', 'ejecuta', '--valor', 'agente-desarrollo', '--confirmado')
+    caso('ALTO con --confirmado (la persona decide): si', rc == 0 and campo_de(tb, 1, 'ejecuta') == 'agente-desarrollo', out[:200])
+    correr(tb, 'config', 'ejecutor-agregar', '--id', 'persona-diseno', '--rotulo', 'Diseno')
+    # bajos: ids y rotulos
+    for i in ('persona-i-a', 'persona-b-o-t', 'persona-chatbot', 'agente-hu-man', 'agente-per-sona'):
+        rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', i, '--rotulo', 'Rotulo neutro')
+        caso('bajo: id %s FRENA' % i, rc == 1, out[:200])
+    for i, r in (('persona-x', 'Chatbot'), ('persona-y', 'Copilot'), ('persona-z', 'IAs'), ('persona-w', 'Bo.t'),
+                 ('persona-v', 'Diseno.')):
+        rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', i, '--rotulo', r)
+        caso('bajo: rotulo "%s" en %s FRENA' % (r, i), rc == 1, out[:200])
+    rc, out = correr(tb, 'config', 'ejecutor-agregar', '--id', 'persona-u', '--rotulo', 'Mariana')
+    caso('bajo: un nombre con "ia" adentro (Mariana) pasa', rc == 0, out[:200])
+    # MEDIO 3 y bajos de rutas
+    spec = __import__('importlib.util').util.spec_from_file_location('tl_r4', SCRIPT)
+    tl = __import__('importlib.util').util.module_from_spec(spec)
+    spec.loader.exec_module(tl)
+    class St:
+        def __init__(self, tag):
+            self.st_reparse_tag, self.st_file_attributes, self.st_mode = tag, 0x400, 0o100000
+    caso('bajo: DFS y DFSR en la lista negra', tl.reparse_redirige(St(0x8000000A)) and tl.reparse_redirige(St(0x80000012)) and
+         not tl.reparse_redirige(St(0x9000001A)))
+    orig = tl.os.lstat
+    try:
+        tl.os.lstat = lambda p: St(0xA000001D)
+        motivo = tl.es_ruta_de_red(os.path.join(tmp, 'x', 'backlog'))
+    finally:
+        tl.os.lstat = orig
+    caso('bajo: el motivo no trae doble barra', motivo and '\\\\' not in motivo, motivo)
+    m = os.path.join(tmp, 'v4')
+    os.makedirs(os.path.join(m, 'arquitectura'), exist_ok=True)
+    with open(os.path.join(m, 'arquitectura', 'decisiones.md'), 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    otro = os.path.join(m, 'backlog')
+    correr(otro, 'crear', '--tipo', 'Tarea', '--titulo', 'T')
+    correr(otro, 'config', 'iniciar')
+    cj = os.path.join(otro, 'tablero.json')
+    c = {'tableros_vinculados': [{'nombre': 'v', 'ruta': otro}]}
+    try:
+        tl.os.lstat = lambda p: St(0xA000000C) if os.path.normcase(str(p)) == os.path.normcase(cj) else orig(p)
+        r = tl.tarjeta_externa(c, tb, 'v#1', {})
+    finally:
+        tl.os.lstat = orig
+    caso('MEDIO3 un tablero.json del vinculado que es symlink: SIN DATOS (no se abre)', r.get('sin_datos'), r)
+    tl.TOPE_BYTES_PEDIDO = os.path.getsize(archivo_de(otro, 1)) + 5
+    r = tl.tarjeta_externa(c, tb, 'v#1', {})
+    caso('MEDIO3 el tablero.json del vinculado cuenta para el tope del pedido', 'tope' in str(r.get('sin_datos', '')), r)
+
+
 def time_ahora():
     import time
     return time.time()
@@ -836,6 +1448,13 @@ def main():
     probar_auditoria2(tmp, dec)
     probar_auditoria3(tmp, dec)
     probar_auditoria4(tmp, dec)
+    probar_proyectos(tmp, dec)
+    probar_ejecuta(tmp, dec)
+    probar_vinculados(tmp, dec)
+    probar_auditoria_m103(tmp, dec)
+    probar_auditoria2_m103(tmp, dec)
+    probar_auditoria3_m103(tmp, dec)
+    probar_auditoria4_m103(tmp, dec)
     # M-097: que la prueba traiga su DEC-006 no afloja M-077: con el DEC-006 de al lado sin asignar, no se escribe.
     with open(dec, 'w', encoding='utf-8') as h:
         h.write('## DEC-006 — Modo de trabajo y tablero\n\n**Estado:** ⚠ **Sin confirmar** — tablero sin asignar '

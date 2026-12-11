@@ -19,7 +19,7 @@ todo lo del ecosistema que trabe o falte; esta ficha dice cómo esos hallazgos v
 
 | Nombre | Arranque | Cómo se instanció | Estado | Dónde está |
 |---|---|---|---|---|
-| Reproductor Multimedia Sintel | 2026-12-03 | `arrancar-proyecto.py` en modo solo (`--modo solo`), back y front (`--forma ambos`), tablero sin asignar (sin `--tablero`) | en curso | repo local del dueño; se pasa la ruta al correr el script |
+| Reproductor Multimedia del proyecto piloto | 2026-12-03 | `arrancar-proyecto.py` en modo solo (`--modo solo`), back y front (`--forma ambos`), tablero sin asignar (sin `--tablero`) | en curso | repo local del dueño; se pasa la ruta al correr el script |
 
 En esta ficha no van rutas de una máquina ni datos de personas: el repo es público.
 

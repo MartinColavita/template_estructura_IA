@@ -4,7 +4,10 @@
     python bin/tablero-local.py crear --tipo Historia --titulo "..." [--padre 3] [--etiqueta reservas] [--cuerpo archivo.md] [--asignado yo]
     python bin/tablero-local.py listar [--tipo Tarea] [--estado New] [--asignado yo] [--json]
     python bin/tablero-local.py ver 12 [--json]
-    python bin/tablero-local.py tomar 12 --quien yo            (asigna y pasa a Active; frena si ya es de otro y no esta en New)
+    python bin/tablero-local.py tomar 12 --quien yo   (asigna y pasa a Active; frena si ya es de otro y no esta en New.
+        "ejecuta" es una ETIQUETA para filtrar: el script no frena por ella; que un agente no tome lo de una persona es
+        convencion de las skills -consultar-backlog, tomar-tarea, desarrollar-asignadas-; la barrera real, M-104.
+        --como se acepta por compatibilidad y no tiene efecto)
     python bin/tablero-local.py estado 12 Active|Resolved|Closed|Removed [--confirmado]   (Closed/Removed exigen --confirmado; Resolved tambien, salvo una Tarea con DEC-005 firmada)
     python bin/tablero-local.py comentar 12 --texto "..." [--autor yo]
     python bin/tablero-local.py vincular 12 15 [--relacion Related|Parent]   (Parent frena si es la misma tarjeta o un ciclo)
@@ -26,6 +29,14 @@
     exige --motivo y lo deja como comentario; abiertos = inicial o en curso; listar/ver --json dan el "equivalente"
     de Azure por grupo (New, Active, Closed, Removed): un nombre propio nunca se manda tal cual. Sin tablero.json o
     con uno roto: los cinco de siempre, con aviso.
+    PROYECTOS (M-103): config proyecto-agregar --nombre X --color C | proyecto-renombrar --nombre X --nuevo Y [--confirmado]
+    | proyecto-color --nombre X --color C | proyecto-sacar --nombre X [--mover-a P | --sin-proyecto] [--confirmado].
+    Color: un nombre de PALETA (nunca un valor CSS). crear --proyecto X; editar --campo proyecto; listar --proyecto X.
+    QUIEN LO HACE (M-103 A): crear --ejecuta <id>; editar --campo ejecuta; listar --ejecuta <id> | --solo-agentes |
+    --solo-personas; config ejecutor-agregar --id agente-x --rotulo "..." | ejecutor-rotulo | ejecutor-sacar --id X
+    [--mover-a Y | --sin-ejecutor] [--confirmado]. `ejecuta` es una ETIQUETA para filtrar; que un agente no toque lo de una persona es convencion de las skills (M-104).
+    VINCULADOS (M-103 B): config vinculado-agregar --nombre tablero-a --ruta <otra carpeta backlog> | vinculado-sacar;
+    vincular-externo 12 tablero-a#9 ; desvincular-externo 12 tablero-a#9 --confirmado. El otro tablero SOLO SE LEE.
     crear ... --plantilla : el cuerpo nace con la plantilla del tipo de tablero/plantillas/ (sin las lineas de ayuda)
     (un valor que empieza con "-" va pegado: --titulo=-algo)
     (un salto de linea en un campo del encabezado, en --quien o en --autor: FRENA sin escribir nada)
@@ -67,6 +78,28 @@ _LETRA = 'A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ'
 NOMBRE_COLUMNA = re.compile(r'^[%s](?:[%s_.-]| (?=[%s_.-])){0,39}$' % (_LETRA, _LETRA, _LETRA))   # el espacio, solo entre caracteres
 TOPE_COLUMNAS = 20
 TOPE_CONFIG = 256 * 1024
+# M-103: proyectos con color. El color es un NOMBRE de esta paleta fija (la pantalla lo traduce a una clase CSS con su
+# valor para cada tema); nunca un valor CSS libre. Los nombres de proyecto pasan por la misma validacion y
+# normalizacion que las columnas (premortem M-103, causas 2 y 5).
+PALETA = ('azul', 'verde', 'naranja', 'violeta', 'rojo', 'turquesa', 'rosa', 'amarillo', 'gris')
+TOPE_PROYECTOS = 30
+# M-103 A: QUIEN LO HACE. Campo `ejecuta` de la tarjeta, con un id de esta lista (configurable en tablero.json como
+# "ejecutores"). El id empieza con "persona" o con "agente": eso, y solo eso, separa lo que hace una persona de lo que
+# hace un agente (--solo-personas / --solo-agentes). Un agente que toma trabajo filtra por --ejecuta agente-<funcion>
+# y no toca lo de una persona: CONVENCION de las skills, no barrera (el script no sabe quien lo invoca; ver M-104).
+EJECUTORES_DE_FABRICA = (('persona', 'Humano'), ('agente-desarrollo', 'Agente desarrollo'), ('agente-qa', 'Agente QA'),
+                         ('agente-arquitectura', 'Agente arquitectura'), ('agente-despliegue', 'Agente despliegue'),
+                         ('agente-seguridad', 'Agente seguridad'), ('agente-operacion', 'Agente operacion'),
+                         ('agente-documentacion', 'Agente documentacion'))
+ID_EJECUTOR = re.compile(r'^(persona|agente)(-[a-z0-9]{1,20}){0,3}$')
+TOPE_EJECUTORES = 30
+# M-103 B: tableros vinculados. El paraguas SOLO LEE los otros backlogs (nunca escribe ahi).
+NOMBRE_VINCULADO = re.compile(r'^[a-z0-9][a-z0-9_-]{0,39}$')
+REF_EXTERNA = re.compile(r'^([a-z0-9][a-z0-9_-]{0,39})#([1-9][0-9]{0,8})$')
+TOPE_VINCULADOS = 20
+TOPE_ARCHIVOS_VINCULADO = 5000             # B7: un backlog vinculado mas grande da SIN DATOS (no se lee)
+TOPE_BYTES_VINCULADO = 50 * 1024 * 1024
+TOPE_BYTES_PEDIDO = 50 * 1024 * 1024       # 2da auditoria B4: sumados entre todos los vinculados de un pedido
 EQUIVALENTES_VALIDOS = {'inicial': ('New',), 'en_curso': ('Active',), 'terminal': ('Resolved', 'Closed'), 'eliminado': ('Removed',)}
 GRUPO_DE_FABRICA = {'new': 'inicial', 'active': 'en_curso', 'resolved': 'terminal', 'closed': 'terminal', 'removed': 'eliminado'}
 
@@ -90,9 +123,13 @@ AVISO_FOTO = ('Aviso: el logo es la imagen del proyecto; no subas fotos de perso
               'se ve en el tablero).')
 
 
+def ejecutores_de_fabrica():
+    return [{'id': i, 'rotulo': r} for i, r in EJECUTORES_DE_FABRICA]
+
+
 def config_de_siempre():
     """Los cinco estados de siempre (sin archivo de configuracion o con uno roto)."""
-    return {'nombre': '', 'logo': '', 'columnas': [
+    return {'nombre': '', 'logo': '', 'proyectos': [], 'ejecutores': ejecutores_de_fabrica(), 'tableros_vinculados': [], 'columnas': [
         {'nombre': 'New', 'grupo': 'inicial'}, {'nombre': 'Active', 'grupo': 'en_curso'},
         {'nombre': 'Resolved', 'grupo': 'terminal', 'cierre_desatendido': True, 'equivalente': 'Resolved'},
         {'nombre': 'Closed', 'grupo': 'terminal'},
@@ -106,15 +143,275 @@ def config_de_fabrica():
     return c
 
 
-def problema_nombre_columna(n):
+def problema_nombre_columna(n, que='de la columna'):
     if not isinstance(n, str) or not n.strip():
-        return 'el nombre de la columna esta vacio'
+        return 'el nombre %s esta vacio' % que
     if '\n' in n or '\r' in n:
-        return 'el nombre de la columna trae un salto de linea'
+        return 'el nombre %s trae un salto de linea' % que
     if not NOMBRE_COLUMNA.fullmatch(n):
         return ('el nombre "%s" no vale: hasta 40 caracteres, empieza con letra o numero, solo letras latinas (con '
                 'tildes), numeros, un espacio entre palabras y - _ . (sin espacios al borde)' % n[:60])
     return ''
+
+
+def problema_nombre_proyecto(n):
+    """M-103: la misma regla que una columna (reutilizada, no copiada)."""
+    return problema_nombre_columna(n, 'del proyecto')
+
+
+def problema_color(c):
+    if not isinstance(c, str) or c not in PALETA:
+        return 'el color "%s" no es de la paleta (%s)' % (str(c)[:40], ', '.join(PALETA))
+    return ''
+
+
+def proyecto(c, nombre):
+    """El proyecto por su nombre exacto o, si no, por el nombre normalizado (como columna())."""
+    for x in c.get('proyectos', []):
+        if x['nombre'] == nombre:
+            return x
+    n = normalizar(nombre)
+    for x in c.get('proyectos', []):
+        if normalizar(x['nombre']) == n:
+            return x
+    return None
+
+
+def problema_id_ejecutor(i):
+    if not isinstance(i, str) or not ID_EJECUTOR.fullmatch(i):
+        return ('el id de ejecutor "%s" no vale: "persona" o "agente", y despues hasta tres partes -minusculas-o-numeros '
+                '(p. ej. agente-desarrollo, persona-diseno)' % str(i)[:40])
+    cola = ' '.join(i.split('-')[1:])   # la cola no contradice el prefijo (siglas juntas, como en los rotulos)
+    if dice_contrario(tipo_ejecutor(i), cola):
+        return 'el id "%s" empieza con %s pero su cola dice lo contrario' % (i, tipo_ejecutor(i))
+    return ''
+
+
+# Palabras que delatan el tipo contrario. AYUDA contra errores de tipeo o de criterio, no una barrera: quien quiera
+# enganar al rotulo puede; que un agente no tome lo de una persona es convencion de las skills (M-104).
+DE_AGENTE_LARGAS = ('agent', 'robot', 'asistente', 'bot', 'copilot', 'gpt', 'llm')   # tambien dentro de una palabra
+DE_AGENTE_CORTAS = ('ia', 'ias', 'ai', 'ais')                                        # solo como palabra o sigla
+DE_PERSONA_LARGAS = ('human', 'persona')
+DE_PERSONA_CORTAS = ('yo',)
+
+
+def _plano(s):
+    import unicodedata
+    return ''.join(ch for ch in unicodedata.normalize('NFD', normalizar(s)) if not unicodedata.combining(ch))
+
+
+def dice_contrario(tipo, texto):
+    """True si el texto (sin tildes, con las siglas juntas: B.O.T, I.A., i-a) dice el tipo contrario a `tipo`."""
+    t = _plano(texto)
+    siglas = re.sub(r'\b([^\W_])[.\-_\s]+(?=[^\W_]\b)', r'\1', t)
+    palabras = set(re.findall(r'[^\W_]+', t)) | set(re.findall(r'[^\W_]+', siglas))
+    junto = re.sub(r'[\W_]+', '', t)
+    largas, cortas = ((DE_AGENTE_LARGAS, DE_AGENTE_CORTAS) if tipo == 'persona' else
+                      (DE_PERSONA_LARGAS, DE_PERSONA_CORTAS) if tipo == 'agente' else ((), ()))
+    return any(p in junto for p in largas) or bool(palabras & set(cortas))
+
+
+def problema_rotulo(ejs, id_, rotulo):
+    """B4: el rotulo vale como nombre, es unico (normalizado) y no contradice el tipo: una persona no se rotula
+    'agente' y un agente no se rotula 'humano', 'persona' ni 'yo'."""
+    p = problema_nombre_columna(rotulo, 'del ejecutor')
+    if p:
+        return p
+    # sin tildes ni puntuacion para comparar ("Desarrollo." = "Desarrollo", "Agénte" = "Agente")
+    junto = lambda s: re.sub(r'[\W_]+', '', _plano(s))
+    if any(junto(x['rotulo']) == junto(rotulo) and x['id'] != id_ for x in ejs):
+        return 'ya hay un ejecutor con el rotulo "%s" (sin distinguir mayusculas, tildes ni puntuacion)' % rotulo
+    if dice_contrario(tipo_ejecutor(id_), rotulo):
+        return 'el rotulo "%s" dice lo contrario de "%s" (%s)' % (rotulo, id_, tipo_ejecutor(id_))
+    return ''
+
+
+def ejecutor(c, valor):
+    """El ejecutor por su id (sin distinguir mayusculas ni espacios), o None."""
+    n = normalizar(valor)
+    for x in c.get('ejecutores', []):
+        if normalizar(x['id']) == n:
+            return x
+    return None
+
+
+def tipo_ejecutor(i):
+    """'persona' o 'agente' por el prefijo del id ('' si no tiene)."""
+    return i.split('-', 1)[0] if isinstance(i, str) and ID_EJECUTOR.fullmatch(i) else ''
+
+
+def quien_de(c, valor):
+    """(id canonico, tipo, rotulo) del `ejecuta` de una tarjeta. Uno que la lista no tiene (escrito a mano): tipo
+    'desconocido' (B6: nunca se muestra como persona ni como agente)."""
+    if not valor:
+        return '', '', ''
+    x = ejecutor(c, valor)
+    if not x:
+        return valor, 'desconocido', ''
+    return x['id'], tipo_ejecutor(x['id']), x['rotulo']
+
+
+def proyecto_canonico(c, valor):
+    """B5: el nombre canonico del proyecto (el de la configuracion) o el valor tal cual si no lo tiene."""
+    x = proyecto(c, valor) if valor else None
+    return x['nombre'] if x else (valor or '')
+
+
+def _tipo_unidad_windows(letra):
+    """GetDriveTypeW de 'X:\\' (4 = DRIVE_REMOTE); 0 si no es Windows o no se puede saber."""
+    if os.name != 'nt':
+        return 0
+    try:
+        import ctypes
+        return ctypes.windll.kernel32.GetDriveTypeW('%s:\\' % letra)
+    except (AttributeError, OSError, ValueError):
+        return 0
+
+
+def reparse_redirige(st):
+    """True si el lstat es un punto de reanalisis que redirige a otro nombre (bit de name surrogate)."""
+    tag = getattr(st, 'st_reparse_tag', 0)
+    # ronda 4: ademas, una lista negra explicita: DFS (0x8000000A) y DFSR (0x80000012) llevan a la red
+    return bool(tag & 0x20000000) or tag in (0x8000000A, 0x80000012)
+
+
+def es_ruta_de_red(ruta, tipo_unidad=None):
+    """'' si la ruta es local; si no, el motivo. Se mira SIN resolverla (resolver una ruta de red ya abre SMB): prefijos
+    \\\\, //, \\??\\ y /??/ (UNC, dispositivo, NT), una unidad de red (GetDriveTypeW = DRIVE_REMOTE) y componentes que son
+    puntos de reanalisis (symlink o junction: pueden llevar a la red)."""
+    r = str(ruta).replace('/', '\\')
+    if r.startswith('\\\\') or r.startswith('\\??\\'):
+        return 'es una ruta de red o de dispositivo (UNC, \\\\?\\, \\??\\): no se lee'
+    m = re.match(r'^([A-Za-z]):', r)
+    if m and (tipo_unidad or _tipo_unidad_windows)(m.group(1).upper()) == 4:
+        return 'la unidad %s: es de red: no se lee' % m.group(1).upper()
+    if tipo_unidad is None:
+        actual = ''
+        for parte in [p for p in r.split('\\') if p]:
+            # ronda 4: os.path.join (sin doble barra despues de la unidad: "C:\Users", no "C:\\Users")
+            actual = os.path.join(actual, parte) if actual else (parte + '\\' if re.fullmatch(r'[A-Za-z]:', parte) else parte)
+            if parte in ('.', '..') or not os.path.isabs(actual):
+                continue
+            try:
+                st = os.lstat(actual)
+            except OSError:
+                break
+            # todo tag con el bit de NAME SURROGATE (0x20000000: symlink, junction y otros que redirigen); las carpetas
+            # de OneDrive (0x9000xxxx, sin ese bit) son locales y se aceptan (auditoria final B3)
+            if os.path.islink(actual) or reparse_redirige(st):
+                return 'pasa por un punto de reanalisis (symlink o junction) en %s: no se sigue' % actual
+    return ''
+
+
+def ruta_vinculado(dir_, ruta):
+    """(carpeta real, '') o (None, motivo). Una ruta relativa es relativa a la carpeta del backlog paraguas. Solo vale
+    una carpeta que existe, se llama backlog y no es el mismo tablero: asi un '..' no puede apuntar a otra cosa."""
+    if not isinstance(ruta, str) or not ruta.strip() or len(ruta) > 500 or re.search(r'[\x00-\x1f]', ruta):
+        return None, 'la ruta esta vacia, es muy larga o trae caracteres de control'
+    # Auditoria M-103 M1: una ruta de red (UNC, \\?\, \\?\UNC\, \\.\ o //host) no se toca NI PARA LEERLA: resolverla
+    # abre una conexion SMB (lenta y con posible fuga NTLM desde un tablero.json versionado). Se mira ANTES de realpath.
+    for r_ in (ruta, ruta if os.path.isabs(ruta) else os.path.join(dir_, ruta)):
+        motivo = es_ruta_de_red(r_)
+        if motivo:
+            return None, motivo
+    p = os.path.realpath(ruta if os.path.isabs(ruta) else os.path.join(dir_, ruta))
+    if p.replace('/', '\\').startswith('\\\\'):   # 2da auditoria B1: resuelta, tampoco puede ser de red
+        return None, 'resuelve a una ruta de red: no se lee'
+    if not os.path.isdir(p):
+        return None, 'la carpeta %s no existe' % p
+    if os.path.basename(p).lower() != 'backlog':
+        return None, '%s no es una carpeta backlog' % p
+    if os.path.normcase(p) == os.path.normcase(os.path.realpath(dir_)):
+        return None, 'es el mismo tablero'
+    return p, ''
+
+
+def _leer_vinculado(p, cache):
+    """(todos, conf) del otro backlog, una vez por pedido (cache) y con tope de archivos y bytes (B7); o un motivo."""
+    if cache is not None and p in cache:
+        return cache[p]
+    todos_ = glob.glob(os.path.join(p, '[0-9]*.md'))
+    leidos = cache.get('\0bytes', 0) if cache is not None else 0
+    r = None
+    if len(todos_) > TOPE_ARCHIVOS_VINCULADO:   # final B6: se cuenta ANTES de filtrar (una carpeta tambien cuenta)
+        r = 'pasa el tope de %d tarjetas: no se lee' % TOPE_ARCHIVOS_VINCULADO
+    else:
+        # final B6: se lee con tope (lo que se lee de verdad, no el tamano anunciado: si un archivo crece, se corta);
+        # final B3: un archivo que es punto de reanalisis que redirige (symlink a \\host...) no se abre
+        textos, propio = {}, 0
+        tope = min(TOPE_BYTES_VINCULADO, TOPE_BYTES_PEDIDO - leidos)
+        for f in sorted(todos_):
+            try:
+                st = os.lstat(f)
+            except OSError:
+                continue
+            if os.path.islink(f) or reparse_redirige(st) or not os.path.isfile(f):
+                continue
+            with open(f, 'rb') as h:
+                datos = h.read(max(0, tope - propio) + 1)
+            propio += len(datos)
+            if propio > tope:
+                r = ('pasa el tope de lectura (%d MB por vinculado, %d MB por pedido entre todos): no se lee'
+                     % (TOPE_BYTES_VINCULADO // (1024 * 1024), TOPE_BYTES_PEDIDO // (1024 * 1024)))
+                break
+            textos[f] = datos.decode('utf-8-sig', 'replace')
+        if r is None:
+            # ronda 4 MEDIO 3: el tablero.json del vinculado pasa por el mismo control (lstat, symlink, reanalisis que
+            # redirige) y cuenta para el tope del pedido
+            cj = os.path.join(p, CONFIG)
+            try:
+                stc = os.lstat(cj)
+            except OSError:
+                stc = None
+            if stc is not None and (os.path.islink(cj) or reparse_redirige(stc)):
+                r = 'su %s es un symlink o redirige a otro lado: no se abre' % CONFIG
+            elif stc is not None:
+                tam_c = min(stc.st_size, TOPE_CONFIG + 1)
+                propio += tam_c
+                if propio > tope:
+                    r = ('pasa el tope de lectura (%d MB por vinculado, %d MB por pedido entre todos): no se lee'
+                         % (TOPE_BYTES_VINCULADO // (1024 * 1024), TOPE_BYTES_PEDIDO // (1024 * 1024)))
+        if r is None:
+            r = (items(p, textos), cargar_config(p)[0])
+        if cache is not None:
+            cache['\0bytes'] = leidos + propio
+    if cache is not None:
+        cache[p] = r
+    return r
+
+
+def tarjeta_externa(c, dir_, ref, cache=None):
+    """La tarjeta de otro tablero, leida EN VIVO y SOLO LEYENDO: {ref, tablero, id, titulo, estado, grupo, tipo} o, si
+    no se puede leer, {ref, sin_datos: motivo}. Nunca escribe ni toma el candado del otro. `cache` (un dict por pedido)
+    hace que cada backlog vinculado se lea una sola vez."""
+    m = REF_EXTERNA.fullmatch(ref or '')
+    if not m:
+        return {'ref': ref, 'sin_datos': 'referencia mal formada (tablero#numero)'}
+    nombre, n = m.group(1), int(m.group(2))
+    v = [x for x in c.get('tableros_vinculados', []) if x['nombre'] == nombre]
+    if not v:
+        return {'ref': ref, 'tablero': nombre, 'id': n, 'sin_datos': 'el tablero "%s" no esta vinculado en tablero.json' % nombre}
+    p, motivo = ruta_vinculado(dir_, v[0]['ruta'])
+    if not p:
+        return {'ref': ref, 'tablero': nombre, 'id': n, 'sin_datos': motivo}
+    try:
+        leido = _leer_vinculado(p, cache)
+    except (OSError, ValueError) as e:
+        return {'ref': ref, 'tablero': nombre, 'id': n, 'sin_datos': 'no se pudo leer (%s)' % type(e).__name__}
+    if isinstance(leido, str):
+        return {'ref': ref, 'tablero': nombre, 'id': n, 'sin_datos': leido}
+    todos, conf_otro = leido
+    if n not in todos:
+        return {'ref': ref, 'tablero': nombre, 'id': n, 'sin_datos': 'no existe la tarjeta #%d en "%s"' % (n, nombre)}
+    d = todos[n][1]
+    return {'ref': ref, 'tablero': nombre, 'id': n, 'titulo': d.get('titulo', ''), 'estado': d.get('estado', ''),
+            'grupo': grupo_de(conf_otro, d.get('estado', '')), 'tipo': d.get('tipo', '')}
+
+
+def color_de(c, nombre):
+    """El color (nombre de la paleta) del proyecto de una tarjeta; '' si no tiene o si la configuracion no lo tiene."""
+    x = proyecto(c, nombre) if nombre else None
+    return x['color'] if x and x.get('color') in PALETA else ''
 
 
 def problema_reservado(nombre, grupo):
@@ -162,6 +459,51 @@ def validar_config(c):
         if 'equivalente' in x and x['equivalente'] not in EQUIVALENTES_VALIDOS[x['grupo']]:
             return 'el equivalente de "%s" (%s) no es coherente con su grupo %s (%s)' % (
                 x['nombre'], x['equivalente'], x['grupo'], ' o '.join(EQUIVALENTES_VALIDOS[x['grupo']]))
+    proys = c.get('proyectos', [])
+    if not isinstance(proys, list) or len(proys) > TOPE_PROYECTOS:
+        return 'proyectos tiene que ser una lista de hasta %d proyectos' % TOPE_PROYECTOS
+    vistos_p = set()
+    for x in proys:
+        if not isinstance(x, dict) or set(x) - {'nombre', 'color'}:
+            return 'cada proyecto es un objeto {nombre, color}'
+        p = problema_nombre_proyecto(x.get('nombre')) or problema_color(x.get('color'))
+        if p:
+            return p
+        if normalizar(x['nombre']) in vistos_p:
+            return 'el proyecto "%s" esta repetido (sin distinguir mayusculas ni espacios)' % x['nombre']
+        vistos_p.add(normalizar(x['nombre']))
+    if 'ejecutores' in c:   # M-103 A
+        ejs = c['ejecutores']
+        if not isinstance(ejs, list) or not ejs or len(ejs) > TOPE_EJECUTORES:
+            return 'ejecutores tiene que ser una lista de 1 a %d' % TOPE_EJECUTORES
+        vistos_e = set()
+        for x in ejs:
+            if not isinstance(x, dict) or set(x) - {'id', 'rotulo'}:
+                return 'cada ejecutor es un objeto {id, rotulo}'
+            p = problema_id_ejecutor(x.get('id')) or (problema_rotulo(ejs, x['id'], x.get('rotulo'))
+                                                      if isinstance(x.get('rotulo'), str) else 'el rotulo del ejecutor no vale')
+            if p:
+                return p
+            if x['id'] in vistos_e:
+                return 'el ejecutor "%s" esta repetido' % x['id']
+            vistos_e.add(x['id'])
+        if 'persona' not in vistos_e:
+            return 'ejecutores tiene que tener "persona" (lo que hace una persona)'
+    vin = c.get('tableros_vinculados', [])   # M-103 B: aca solo la forma; la ruta se resuelve al leer (SIN DATOS)
+    if not isinstance(vin, list) or len(vin) > TOPE_VINCULADOS:
+        return 'tableros_vinculados tiene que ser una lista de hasta %d' % TOPE_VINCULADOS
+    vistos_v = set()
+    for x in vin:
+        if not isinstance(x, dict) or set(x) - {'nombre', 'ruta'}:
+            return 'cada tablero vinculado es un objeto {nombre, ruta}'
+        if not isinstance(x.get('nombre'), str) or not NOMBRE_VINCULADO.fullmatch(x['nombre']):
+            return 'el nombre de un tablero vinculado va en minusculas, numeros, - o _ (hasta 40, sin espacios)'
+        r = x.get('ruta')
+        if not isinstance(r, str) or not r.strip() or len(r) > 500 or re.search(r'[\x00-\x1f]', r):
+            return 'la ruta del tablero vinculado "%s" no vale' % x['nombre']
+        if x['nombre'] in vistos_v:
+            return 'el tablero vinculado "%s" esta repetido' % x['nombre']
+        vistos_v.add(x['nombre'])
     alias = c.get('alias', {})
     if not isinstance(alias, dict) or len(alias) > 200 or not all(
             isinstance(k, str) and isinstance(v, str) and len(k) <= 80 and len(v) <= 80 for k, v in alias.items()):
@@ -205,7 +547,8 @@ def cargar_config(dir_):
     if motivo:
         return config_de_siempre(), '%s no vale (%s): se usan los cinco estados de siempre.' % (CONFIG, motivo)
     c = {'nombre': c.get('nombre', '') or '', 'logo': c.get('logo', '') or '', 'columnas': c['columnas'],
-         'alias': c.get('alias', {}) or {}}
+         'alias': c.get('alias', {}) or {}, 'proyectos': c.get('proyectos', []) or [],
+         'ejecutores': c.get('ejecutores') or ejecutores_de_fabrica(), 'tableros_vinculados': c.get('tableros_vinculados', []) or []}
     return c, ''
 
 
@@ -577,11 +920,12 @@ def parsear(texto):
 
 
 def serializar(datos, cuerpo):
-    orden = ('id', 'tipo', 'estado', 'titulo', 'padre', 'etiqueta', 'asignado', 'iteracion', 'puntos', 'creado', 'actualizado', 'relaciones')
+    orden = ('id', 'tipo', 'estado', 'titulo', 'padre', 'etiqueta', 'proyecto', 'ejecuta', 'asignado', 'iteracion', 'puntos',
+             'creado', 'actualizado', 'relaciones', 'vinculos_externos')
     lineas = ['---']
     for k in orden:
         v = datos.get(k, '')
-        if k == 'puntos' and not v:
+        if k in ('puntos', 'proyecto', 'ejecuta', 'vinculos_externos') and not v:   # M-103: sin proyecto, la linea no se escribe (no ensucia el diff)
             continue
         if isinstance(v, list):
             lineas.append('%s: [%s]' % (k, ', '.join(str(x) for x in v)))
@@ -593,13 +937,23 @@ def serializar(datos, cuerpo):
     return '\n'.join(lineas) + '\n' + cuerpo.lstrip('\n')
 
 
-def items(dir_):
+def items(dir_, textos=None):
+    """Las tarjetas de una carpeta. `textos` ({ruta: texto}) las da ya leidas (el vinculado, con sus topes)."""
     out = {}
-    for p in sorted(glob.glob(os.path.join(dir_, '[0-9]*.md'))):
-        datos, cuerpo = parsear(leer(p))
+    rutas = sorted(textos) if textos is not None else sorted(glob.glob(os.path.join(dir_, '[0-9]*.md')))
+    for p in rutas:
+        if textos is None and not os.path.isfile(p):   # M-103 2da auditoria B4: una carpeta "9-x.md" no es una tarjeta
+            continue
+        datos, cuerpo = parsear(textos[p] if textos is not None else leer(p))
         if datos and isinstance(datos.get('id'), str) and datos['id'].isdigit():
             if not isinstance(datos.get('estado', ''), str):   # B2: un estado escrito como lista queda como texto (huerfano)
                 datos['estado'] = '[%s]' % ', '.join(str(x) for x in datos['estado'])
+            if not isinstance(datos.get('proyecto', ''), str):   # M-103: idem un proyecto escrito como lista
+                datos['proyecto'] = '[%s]' % ', '.join(str(x) for x in datos['proyecto'])
+            if not isinstance(datos.get('ejecuta', ''), str):
+                datos['ejecuta'] = '[%s]' % ', '.join(str(x) for x in datos['ejecuta'])
+            ve = datos.get('vinculos_externos', [])
+            datos['vinculos_externos'] = [ve] if isinstance(ve, str) and ve else (ve if isinstance(ve, list) else [])
             out[int(datos['id'])] = (p, datos, cuerpo)
     return out
 
@@ -649,8 +1003,23 @@ def vista_config(conf, aviso, todos):
     if sueltas:
         aviso = ((aviso + ' ') if aviso else '') + ('Hay tarjetas en estados que la configuracion no tiene (%s): se '
                                                     'muestran igual; agregalos o move esas tarjetas.' % ', '.join(sueltas))
+    # M-103: cada proyecto con su cantidad de tarjetas; los que las tarjetas nombran y la configuracion no tiene, aparte
+    de_tarjeta = [d.get('proyecto', '') for _, d, _ in todos.values() if d.get('proyecto')]
+    proys = [dict(x, tarjetas=sum(1 for p in de_tarjeta if normalizar(p) == normalizar(x['nombre'])))
+             for x in conf.get('proyectos', [])]
+    sueltos = sorted(set(p for p in de_tarjeta if not proyecto(conf, p)))
+    if sueltos:
+        aviso = ((aviso + ' ') if aviso else '') + ('Hay tarjetas con proyectos que la configuracion no tiene (%s): se '
+                                                    'muestran sin color; agregalos o cambiales el proyecto.' % ', '.join(sueltos))
     return {'nombre': conf['nombre'], 'logo': conf['logo'], 'columnas': cols, 'columnas_con_huerfanas': cols + extra,
-            'aviso': aviso, 'equivalentes': dict(EQUIVALENTE), 'grupos': list(GRUPOS)}
+            'aviso': aviso, 'equivalentes': dict(EQUIVALENTE), 'grupos': list(GRUPOS), 'proyectos': proys,
+            'proyectos_huerfanos': sueltos, 'paleta': list(PALETA),
+            'ejecutores': [dict(x, tipo=tipo_ejecutor(x['id']),
+                                tarjetas=sum(1 for _, d, _ in todos.values() if normalizar(d.get('ejecuta', '')) == normalizar(x['id'])))
+                           for x in conf.get('ejecutores') or ejecutores_de_fabrica()],
+            'tableros_vinculados': [dict(x, tarjetas=sum(1 for _, d, _ in todos.values()
+                                                          if any(str(r).split('#')[0] == x['nombre'] for r in d.get('vinculos_externos') or [])))
+                                    for x in conf.get('tableros_vinculados', [])]}
 
 
 def accion_config(a, dir_, todos, conf, aviso):
@@ -662,6 +1031,8 @@ def accion_config(a, dir_, todos, conf, aviso):
         texto += ['  %-20s %-10s -> %-8s %d tarjeta(s)%s' % (x['nombre'], x['grupo'], x['equivalente'], x['tarjetas'],
                                                             ' (pide motivo)' if x.get('pide_motivo') else '')
                   for x in v['columnas_con_huerfanas']]
+        texto += ['Proyectos:' if v['proyectos'] else 'Proyectos: (ninguno)']
+        texto += ['  %-30s %-9s %d tarjeta(s)' % (x['nombre'], x['color'], x['tarjetas']) for x in v['proyectos']]
         if v['aviso']:
             texto.append('AVISO: ' + v['aviso'])
         salida(a, v, '\n'.join(texto))
@@ -671,6 +1042,134 @@ def accion_config(a, dir_, todos, conf, aviso):
         todos = items(dir_) if os.path.isdir(dir_) else {}
         conf, aviso = cargar_config(dir_)
         return _config_escribir(a, dir_, todos, conf, aviso)
+
+
+def _config_proyecto(a, nuevo, proys, mover_proy):
+    """M-103: config proyecto-agregar|proyecto-renombrar|proyecto-color|proyecto-sacar. Arma el cambio sobre `nuevo`
+    (y, en mover_proy, adonde van las tarjetas); None si sigue, FRENA si no. Las barreras sobre las tarjetas (congelada,
+    confirmacion) las pone _config_escribir con su invariante."""
+    def frena(texto):
+        print('FRENA -- %s. No se escribio nada.' % texto)
+        return FRENA
+
+    def ubicar_p(nombre):
+        return proyecto(nuevo, nombre)
+
+    otros = lambda x: [normalizar(y['nombre']) for y in proys if y is not x]
+    if a.que == 'proyecto-agregar':
+        p = problema_nombre_proyecto(a.nombre) or problema_color(a.color)
+        if p:
+            return frena(p)
+        if normalizar(a.nombre) in otros(None):
+            return frena('ya hay un proyecto "%s" (sin distinguir mayusculas)' % a.nombre)
+        if len(proys) >= TOPE_PROYECTOS:
+            return frena('ya hay %d proyectos (el tope)' % TOPE_PROYECTOS)
+        proys.append({'nombre': a.nombre, 'color': a.color})
+        return None
+    x = ubicar_p(a.nombre)
+    if not x:
+        return frena('no hay un proyecto "%s" (%s)' % (a.nombre, ', '.join(y['nombre'] for y in proys) or 'ninguno'))
+    if a.que == 'proyecto-color':
+        p = problema_color(a.color)
+        if p:
+            return frena(p)
+        x['color'] = a.color
+        return None
+    if a.que == 'proyecto-renombrar':
+        p = problema_nombre_proyecto(a.nuevo)
+        if p:
+            return frena(p)
+        if normalizar(a.nuevo) in otros(x):
+            return frena('ya hay un proyecto "%s" (sin distinguir mayusculas)' % a.nuevo)
+        mover_proy[normalizar(x['nombre'])] = a.nuevo
+        x['nombre'] = a.nuevo
+        return None
+    # proyecto-sacar
+    if a.mover_a and a.sin_proyecto:
+        return frena('--mover-a y --sin-proyecto no van juntos: elegi uno')
+    if a.mover_a:
+        dest = ubicar_p(a.mover_a)
+        if not dest or dest is x:
+            return frena('--mover-a tiene que ser otro proyecto del tablero (%s)'
+                         % (', '.join(y['nombre'] for y in proys if y is not x) or 'no hay otro'))
+        mover_proy[normalizar(x['nombre'])] = dest['nombre']
+    elif a.sin_proyecto:
+        mover_proy[normalizar(x['nombre'])] = ''
+    else:
+        mover_proy[normalizar(x['nombre'])] = None   # sin destino: se decide abajo si tiene tarjetas
+    proys.remove(x)
+    return None
+
+
+def _config_ejecutor(a, nuevo, mover_e):
+    """M-103 A: config ejecutor-agregar|ejecutor-rotulo|ejecutor-sacar. Como _config_proyecto."""
+    def frena(texto):
+        print('FRENA -- %s. No se escribio nada.' % texto)
+        return FRENA
+    ejs = nuevo.setdefault('ejecutores', ejecutores_de_fabrica())
+    if a.que == 'ejecutor-agregar':
+        p = problema_id_ejecutor(a.id) or problema_rotulo(ejs, a.id, a.rotulo)
+        if p:
+            return frena(p)
+        if ejecutor(nuevo, a.id):
+            return frena('ya hay un ejecutor "%s"' % a.id)
+        if len(ejs) >= TOPE_EJECUTORES:
+            return frena('ya hay %d ejecutores (el tope)' % TOPE_EJECUTORES)
+        ejs.append({'id': a.id, 'rotulo': a.rotulo})
+        return None
+    x = ejecutor(nuevo, a.id)
+    if not x:
+        return frena('no hay un ejecutor "%s" (%s)' % (a.id, ', '.join(y['id'] for y in ejs)))
+    if a.que == 'ejecutor-rotulo':
+        p = problema_rotulo(ejs, x['id'], a.rotulo)
+        if p:
+            return frena(p)
+        x['rotulo'] = a.rotulo
+        return None
+    # ejecutor-sacar
+    if x['id'] == 'persona':
+        return frena('"persona" no se saca: siempre hay quien haga lo que no hace un agente')
+    if a.mover_a and a.sin_ejecutor:
+        return frena('--mover-a y --sin-ejecutor no van juntos: elegi uno')
+    if a.mover_a:
+        dest = ejecutor(nuevo, a.mover_a)
+        if not dest or dest is x:
+            return frena('--mover-a tiene que ser otro ejecutor (%s)' % ', '.join(y['id'] for y in ejs if y is not x))
+        mover_e[normalizar(x['id'])] = dest['id']
+    elif a.sin_ejecutor:
+        mover_e[normalizar(x['id'])] = ''
+    else:
+        mover_e[normalizar(x['id'])] = None
+    ejs.remove(x)
+    return None
+
+
+def _config_vinculado(a, nuevo, dir_, todos):
+    """M-103 B: config vinculado-agregar|vinculado-sacar. Solo la configuracion del paraguas; el otro backlog no se toca."""
+    def frena(texto):
+        print('FRENA -- %s. No se escribio nada.' % texto)
+        return FRENA
+    vin = nuevo.setdefault('tableros_vinculados', [])
+    if not NOMBRE_VINCULADO.fullmatch(a.nombre or ''):
+        return frena('el nombre del tablero vinculado va en minusculas, numeros, - o _ (hasta 40, sin espacios): es el que '
+                     'va antes del # en una referencia (p. ej. tablero-a#9)')
+    ya = [x for x in vin if x['nombre'] == a.nombre]
+    if a.que == 'vinculado-agregar':
+        if ya:
+            return frena('ya hay un tablero vinculado "%s"' % a.nombre)
+        p, motivo = ruta_vinculado(dir_, a.ruta)
+        if not p:
+            return frena('la ruta no vale: %s (tiene que ser otra carpeta backlog que exista)' % motivo)
+        vin.append({'nombre': a.nombre, 'ruta': a.ruta})
+        return None
+    if not ya:
+        return frena('no hay un tablero vinculado "%s"' % a.nombre)
+    usan = [i for i, (_, d, _) in sorted(todos.items()) if any(str(r).split('#')[0] == a.nombre for r in d.get('vinculos_externos') or [])]
+    if usan:
+        return frena('hay tarjetas vinculadas a "%s" (%s): desvincularlas primero (desvincular-externo)'
+                     % (a.nombre, ', '.join('#%d' % i for i in usan)))
+    vin.remove(ya[0])
+    return None
 
 
 def _config_escribir(a, dir_, todos, conf, aviso):
@@ -689,6 +1188,10 @@ def _config_escribir(a, dir_, todos, conf, aviso):
     else:
         nuevo = json.loads(json.dumps(conf if existe else config_de_fabrica()))
     cols = nuevo['columnas']
+    proys = nuevo.setdefault('proyectos', [])
+    # M-103: por campo de la tarjeta, valor viejo (normalizado) -> valor nuevo ('' = vaciar; None = sin destino todavia)
+    mover_campo = {'proyecto': {}, 'ejecuta': {}}
+    mover_proy = mover_campo['proyecto']
     mover = {}   # estado viejo -> estado nuevo, para las tarjetas
     comentario = {}   # estado nuevo que pide motivo -> el motivo (B2)
     nombres = lambda: [normalizar(x['nombre']) for x in cols]
@@ -832,6 +1335,18 @@ def _config_escribir(a, dir_, todos, conf, aviso):
         cols.remove(x)
         for k in [k for k, v in alias.items() if normalizar(v) == normalizar(x['nombre'])]:
             del alias[k]   # sin tarjetas que ubicar, el alias que apuntaba a la columna sacada ya no sirve
+    elif a.que.startswith('proyecto-'):
+        r = _config_proyecto(a, nuevo, proys, mover_proy)
+        if r is not None:
+            return r
+    elif a.que.startswith('ejecutor-'):
+        r = _config_ejecutor(a, nuevo, mover_campo['ejecuta'])
+        if r is not None:
+            return r
+    elif a.que.startswith('vinculado-'):
+        r = _config_vinculado(a, nuevo, dir_, todos)
+        if r is not None:
+            return r
     elif a.que == 'nombre':
         v = a.valor.strip()
         if len(v) > 60 or re.search(r'[\x00-\x1f\x7f]', v):
@@ -870,6 +1385,12 @@ def _config_escribir(a, dir_, todos, conf, aviso):
         return FRENA
     if not nuevo.get('alias'):
         nuevo.pop('alias', None)
+    if not nuevo.get('proyectos'):
+        nuevo.pop('proyectos', None)
+    if not nuevo.get('tableros_vinculados'):
+        nuevo.pop('tableros_vinculados', None)
+    if nuevo.get('ejecutores') == ejecutores_de_fabrica():
+        nuevo.pop('ejecutores', None)   # los de fabrica no se escriben (el archivo queda como estaba)
     # M1c: UNA invariante para toda accion de config: se compara tarjeta por tarjeta la columna y el grupo resueltos
     # antes y despues (asi tambien cuenta una huerfana que una columna nueva o renombrada "adopta")
     tocadas = []
@@ -886,6 +1407,33 @@ def _config_escribir(a, dir_, todos, conf, aviso):
             tocadas.append((i, antes_col, antes_g, despues_col, despues_g, cambia_col, antes_eq, despues_eq))
     if congeladas([t[0] for t in tocadas]):
         return FRENA
+    # M-103: las tarjetas cuyo proyecto cambia (renombrar o sacar) pasan por las mismas barreras que editar el campo:
+    # una congelada en modo equipo no se toca, y cambiar el proyecto de tarjetas exige el "si" con ANTES y DESPUES
+    # (A: lo mismo para `ejecuta` al sacar un ejecutor)
+    campo_tocadas = {}
+    for campo, mov in mover_campo.items():
+        campo_tocadas[campo] = [i for i, (_, d, _) in sorted(todos.items())
+                                if d.get(campo) and normalizar(d[campo]) in mov]
+    proy_tocadas = campo_tocadas['proyecto']
+    for campo, tocadas_c in campo_tocadas.items():
+        mov = mover_campo[campo]
+        cong_p = [i for i in tocadas_c if equipo and congelada(conf, todos[i][1])]
+        if cong_p:
+            print('FRENA -- hay tarjetas congeladas (#%s: en un sprint y fuera del inicial, modo equipo): solo se comentan; '
+                  'esto les cambiaria %s. No se escribio nada.' % (', #'.join(map(str, cong_p)), campo))
+            return FRENA
+        if tocadas_c and mov[normalizar(todos[tocadas_c[0]][1][campo])] is None:
+            print('FRENA -- "%s" tiene %d tarjeta(s) (%s): deci adonde van con --mover-a <destino> o %s (y --confirmado). '
+                  'No se escribio nada.' % (getattr(a, 'nombre', None) or getattr(a, 'id', ''), len(tocadas_c),
+                                            ', '.join('#%d' % i for i in tocadas_c),
+                                            '--sin-proyecto' if campo == 'proyecto' else '--sin-ejecutor'))
+            return FRENA
+        if tocadas_c and not a.confirmado:
+            ids_p = ', '.join('#%d' % i for i in tocadas_c)
+            viejo_p = todos[tocadas_c[0]][1][campo]
+            nuevo_p = mov[normalizar(viejo_p)] or '(vacio)'
+            return antes_despues('%s le cambia %s a %d tarjeta(s) (%s)' % (a.que, campo, len(tocadas_c), ids_p),
+                                 '%s con %s "%s"' % (ids_p, campo, viejo_p), '%s con %s "%s"' % (ids_p, campo, nuevo_p))
     if a.que == 'iniciar' and motivo_valido(getattr(a, 'motivo', '')):   # BAJO 1: iniciar comenta como sacar
         for t in tocadas:
             if t[5] and (columna(nuevo, t[3]) or {}).get('pide_motivo'):
@@ -908,13 +1456,20 @@ def _config_escribir(a, dir_, todos, conf, aviso):
     # todo armado antes de tocar el disco: las tarjetas que se mueven y la configuracion
     cambios = []
     for i, (p, d, cuerpo) in sorted(todos.items()):
+        nd, cambia = dict(d), False
         if columna_de_tarjeta(conf, d) in mover or i in adoptadas:
             destino = mover.get(columna_de_tarjeta(conf, d), d.get('estado', ''))
             if destino in comentario:
                 if COMENTARIOS not in cuerpo:
                     cuerpo = cuerpo.rstrip('\n') + '\n\n' + COMENTARIOS + '\n'
                 cuerpo = cuerpo.rstrip('\n') + '\n- %s (%s): %s: %s\n' % (hoy(), 'config', destino, comentario[destino][:2000])
-            cambios.append((p, serializar(dict(d, estado=destino, actualizado=hoy()), cuerpo).encode('utf-8')))
+            nd['estado'], cambia = destino, True
+        for campo, tocadas_c in campo_tocadas.items():   # M-103: en el mismo paso, bajo el mismo candado
+            if i in tocadas_c:
+                nd[campo], cambia = mover_campo[campo][normalizar(d[campo])], True
+        if cambia:
+            nd['actualizado'] = hoy()
+            cambios.append((p, serializar(nd, cuerpo).encode('utf-8')))
     os.makedirs(dir_, exist_ok=True)
     # M2: primero la configuracion (con el alias viejo -> nuevo) y despues las tarjetas: si una tarjeta no llega a
     # escribirse, queda con el nombre viejo y el alias le da el grupo de la columna a la que iba (no se reabre).
@@ -948,11 +1503,18 @@ def _main(pila):
     c = sub.add_parser('crear'); c.add_argument('--tipo', choices=TIPOS, required=True); c.add_argument('--titulo', required=True)
     c.add_argument('--padre', type=int, default=0); c.add_argument('--etiqueta', default=''); c.add_argument('--cuerpo', default='')
     c.add_argument('--asignado', default=''); c.add_argument('--iteracion', default=''); c.add_argument('--json', action='store_true')
-    c.add_argument('--plantilla', action='store_true')
-    l = sub.add_parser('listar'); l.add_argument('--tipo', default=''); l.add_argument('--estado', default=''); l.add_argument('--asignado', default=''); l.add_argument('--abiertos', action='store_true'); l.add_argument('--json', action='store_true')
+    c.add_argument('--plantilla', action='store_true'); c.add_argument('--proyecto', default=''); c.add_argument('--ejecuta', default='')
+    l = sub.add_parser('listar'); l.add_argument('--tipo', default=''); l.add_argument('--estado', default=''); l.add_argument('--asignado', default='')
+    l.add_argument('--proyecto', default=''); l.add_argument('--ejecuta', default='')
+    l.add_argument('--solo-agentes', action='store_true'); l.add_argument('--solo-personas', action='store_true')
+    ve = sub.add_parser('vincular-externo'); ve.add_argument('id', type=int); ve.add_argument('ref'); ve.add_argument('--json', action='store_true')
+    de = sub.add_parser('desvincular-externo'); de.add_argument('id', type=int); de.add_argument('ref')
+    de.add_argument('--confirmado', action='store_true'); de.add_argument('--json', action='store_true'); l.add_argument('--abiertos', action='store_true'); l.add_argument('--json', action='store_true')
     v = sub.add_parser('ver'); v.add_argument('id', type=int); v.add_argument('--json', action='store_true')
     t = sub.add_parser('tomar'); t.add_argument('id', type=int); t.add_argument('--quien', required=True); t.add_argument('--json', action='store_true')
+    t.add_argument('--como', default='')   # compatibilidad: sin efecto (ejecuta es etiqueta; M-104)
     e = sub.add_parser('estado'); e.add_argument('id', type=int); e.add_argument('nuevo'); e.add_argument('--confirmado', action='store_true')
+    e.add_argument('--como', default='')   # compatibilidad: sin efecto (ejecuta es etiqueta; M-104)
     e.add_argument('--motivo', default=''); e.add_argument('--autor', default='ia'); e.add_argument('--json', action='store_true')
     cf = sub.add_parser('config'); cfs = cf.add_subparsers(dest='que', required=True)
     x = cfs.add_parser('ver'); x.add_argument('--json', action='store_true')
@@ -968,19 +1530,36 @@ def _main(pila):
     x.add_argument('--confirmado', action='store_true'); x.add_argument('--json', action='store_true')
     x = cfs.add_parser('columna-sacar'); x.add_argument('--nombre', required=True); x.add_argument('--mover-a', default='')
     x.add_argument('--motivo', default=''); x.add_argument('--confirmado', action='store_true'); x.add_argument('--json', action='store_true')
+    # M-103: proyectos con color de la paleta (el color se valida adentro, con un FRENA que dice la paleta)
+    x = cfs.add_parser('proyecto-agregar'); x.add_argument('--nombre', required=True); x.add_argument('--color', required=True); x.add_argument('--json', action='store_true')
+    x = cfs.add_parser('proyecto-renombrar'); x.add_argument('--nombre', required=True); x.add_argument('--nuevo', required=True)
+    x.add_argument('--confirmado', action='store_true'); x.add_argument('--json', action='store_true')
+    x = cfs.add_parser('proyecto-color'); x.add_argument('--nombre', required=True); x.add_argument('--color', required=True); x.add_argument('--json', action='store_true')
+    x = cfs.add_parser('proyecto-sacar'); x.add_argument('--nombre', required=True); x.add_argument('--mover-a', default='')
+    x.add_argument('--sin-proyecto', action='store_true'); x.add_argument('--confirmado', action='store_true'); x.add_argument('--json', action='store_true')
+    # M-103 A: ejecutores (quien lo hace)
+    x = cfs.add_parser('ejecutor-agregar'); x.add_argument('--id', required=True); x.add_argument('--rotulo', required=True); x.add_argument('--json', action='store_true')
+    x = cfs.add_parser('ejecutor-rotulo'); x.add_argument('--id', required=True); x.add_argument('--rotulo', required=True); x.add_argument('--json', action='store_true')
+    x = cfs.add_parser('ejecutor-sacar'); x.add_argument('--id', required=True); x.add_argument('--mover-a', default='')
+    x.add_argument('--sin-ejecutor', action='store_true'); x.add_argument('--confirmado', action='store_true'); x.add_argument('--json', action='store_true')
+    # M-103 B: tableros vinculados (el paraguas solo los lee)
+    x = cfs.add_parser('vinculado-agregar'); x.add_argument('--nombre', required=True); x.add_argument('--ruta', required=True); x.add_argument('--json', action='store_true')
+    x = cfs.add_parser('vinculado-sacar'); x.add_argument('--nombre', required=True); x.add_argument('--json', action='store_true')
     x = cfs.add_parser('nombre'); x.add_argument('--valor', required=True); x.add_argument('--json', action='store_true')
     x = cfs.add_parser('logo'); x.add_argument('--desde', default=''); x.add_argument('--quitar', action='store_true'); x.add_argument('--json', action='store_true')
     co = sub.add_parser('comentar'); co.add_argument('id', type=int); co.add_argument('--texto', required=True); co.add_argument('--autor', default='ia'); co.add_argument('--json', action='store_true')
     vi = sub.add_parser('vincular'); vi.add_argument('id', type=int); vi.add_argument('otro', type=int); vi.add_argument('--relacion', choices=('Related', 'Parent'), default='Related'); vi.add_argument('--json', action='store_true')
     b = sub.add_parser('buscar'); b.add_argument('texto'); b.add_argument('--etiqueta', default=''); b.add_argument('--abiertos', action='store_true'); b.add_argument('--json', action='store_true')
-    ed = sub.add_parser('editar'); ed.add_argument('id', type=int); ed.add_argument('--campo', choices=('titulo', 'etiqueta', 'iteracion', 'asignado', 'puntos'), required=True); ed.add_argument('--valor', required=True); ed.add_argument('--confirmado', action='store_true'); ed.add_argument('--json', action='store_true')
+    ed = sub.add_parser('editar'); ed.add_argument('id', type=int); ed.add_argument('--campo', choices=('titulo', 'etiqueta', 'iteracion', 'asignado', 'puntos', 'proyecto', 'ejecuta'), required=True); ed.add_argument('--valor', required=True); ed.add_argument('--confirmado', action='store_true'); ed.add_argument('--json', action='store_true')
+    ed.add_argument('--como', default='')   # compatibilidad: sin efecto (ejecuta es etiqueta; M-104)
     aj = sub.add_parser('adjuntar'); aj.add_argument('id', type=int); aj.add_argument('--desde', required=True); aj.add_argument('--nombre', default=''); aj.add_argument('--json', action='store_true')
     cu = sub.add_parser('cuerpo'); cu.add_argument('id', type=int); cu.add_argument('--desde', required=True); cu.add_argument('--confirmado', action='store_true'); cu.add_argument('--json', action='store_true')
     a = ap.parse_args()
     a.confirmado = getattr(a, 'confirmado', False)   # las acciones de config sin la opcion: nunca confirmadas
 
     # M-074: el encabezado es clave: valor por linea; un salto en un campo inyectaria una clave (p. ej. estado).
-    for campo in ('titulo', 'etiqueta', 'asignado', 'iteracion', 'quien', 'valor', 'autor', 'motivo', 'nombre', 'nuevo', 'mover_a'):
+    for campo in ('titulo', 'etiqueta', 'asignado', 'iteracion', 'quien', 'valor', 'autor', 'motivo', 'nombre', 'nuevo', 'mover_a',
+                  'proyecto', 'color', 'ejecuta', 'rotulo', 'ruta', 'ref', 'id'):
         v = getattr(a, campo, None)
         if isinstance(v, str) and ('\n' in v or '\r' in v):
             print('FRENA -- --%s trae un salto de linea (\\n o \\r): podria inyectar una clave en el encabezado. '
@@ -991,7 +1570,8 @@ def _main(pila):
     if dir_ is None:
         print('SIN DATOS -- no puedo ubicar el tablero: pasa --tablero <carpeta> (hay cero o varios modulos en cerebro-digital/).')
         return SIN_DATOS
-    escribe = a.accion in ('crear', 'tomar', 'estado', 'comentar', 'vincular', 'editar', 'cuerpo', 'adjuntar') or (
+    escribe = a.accion in ('crear', 'tomar', 'estado', 'comentar', 'vincular', 'editar', 'cuerpo', 'adjuntar',
+                           'vincular-externo', 'desvincular-externo') or (
         a.accion == 'config' and a.que != 'ver')
     if escribe and tablero_sin_asignar(dir_):
         print('FRENA -- DEC-006 dice que el tablero esta sin asignar: no se escribe en ningun tablero, tampoco en el local. '
@@ -1001,8 +1581,8 @@ def _main(pila):
     if a.accion not in ('crear', 'config') and not os.path.isdir(dir_):
         print('SIN DATOS -- no existe el tablero %s (se crea con el primer "crear").' % dir_)
         return SIN_DATOS
-    if a.accion == 'config':
-        for campo in ('nombre', 'nuevo', 'mover_a'):
+    if a.accion in ('config', 'crear', 'listar') or (a.accion == 'editar' and a.campo == 'proyecto'):
+        for campo in ('nombre', 'nuevo', 'mover_a', 'proyecto', 'valor'):
             if isinstance(getattr(a, campo, None), str):
                 setattr(a, campo, nfc(getattr(a, campo)))   # B6: NFD de macOS -> NFC
     if escribe and a.accion != 'config':
@@ -1020,6 +1600,22 @@ def _main(pila):
         if a.padre and a.padre not in todos:
             print('FRENA -- el padre #%d no existe en el tablero.' % a.padre)
             return FRENA
+        proy = ''
+        if a.proyecto.strip():   # M-103: solo un proyecto de la configuracion, con su nombre canonico
+            x = proyecto(conf, a.proyecto)
+            if not x:
+                print('FRENA -- no hay un proyecto "%s" en el tablero (%s). No se escribio nada.'
+                      % (a.proyecto, ', '.join(y['nombre'] for y in conf.get('proyectos', [])) or 'ninguno'))
+                return FRENA
+            proy = x['nombre']
+        quien = ''
+        if a.ejecuta.strip():   # M-103 A: solo un ejecutor de la configuracion, con su id canonico
+            x = ejecutor(conf, a.ejecuta)
+            if not x:
+                print('FRENA -- no hay un ejecutor "%s" (%s). No se escribio nada.'
+                      % (a.ejecuta, ', '.join(y['id'] for y in conf.get('ejecutores', []))))
+                return FRENA
+            quien = x['id']
         nid = (max(todos) + 1) if todos else 1
         cuerpo = leer(a.cuerpo) if a.cuerpo else ''
         if not cuerpo.strip() and a.plantilla and plantilla(a.tipo):
@@ -1029,13 +1625,19 @@ def _main(pila):
         if '## Comentarios' not in cuerpo:
             cuerpo = cuerpo.rstrip('\n') + '\n\n## Comentarios\n'
         datos = {'id': nid, 'tipo': a.tipo, 'estado': inicial(conf), 'titulo': a.titulo, 'padre': a.padre or '', 'etiqueta': a.etiqueta,
-                 'asignado': a.asignado, 'iteracion': a.iteracion, 'creado': hoy(), 'actualizado': hoy(), 'relaciones': []}
+                 'proyecto': proy, 'ejecuta': quien, 'asignado': a.asignado, 'iteracion': a.iteracion, 'creado': hoy(), 'actualizado': hoy(), 'relaciones': []}
         p = os.path.join(dir_, '%04d-%s.md' % (nid, slug(a.titulo)))
         guardar(p, datos, cuerpo)
         salida(a, {'id': nid, 'archivo': p}, '#%d creado: %s (%s) -> %s' % (nid, a.titulo, a.tipo, os.path.relpath(p, RAIZ) if p.startswith(RAIZ) else p))
         return OK
 
     if a.accion == 'listar':
+        if a.solo_agentes and a.solo_personas:
+            print('FRENA -- --solo-agentes y --solo-personas no van juntos.')
+            return FRENA
+        if a.ejecuta and not ejecutor(conf, a.ejecuta):   # auditoria final B7: como crear y editar
+            print('FRENA -- no hay un ejecutor "%s" (%s).' % (a.ejecuta, ', '.join(y['id'] for y in conf.get('ejecutores', []))))
+            return FRENA
         filas = []
         for i, (p, d, _) in sorted(todos.items()):
             if a.tipo and d.get('tipo') != a.tipo:
@@ -1046,9 +1648,22 @@ def _main(pila):
                 continue
             if a.abiertos and not abierta(conf, d.get('estado', '')):
                 continue
+            if a.proyecto and normalizar(d.get('proyecto', '')) != normalizar(a.proyecto):   # M-103
+                continue
+            quien = d.get('ejecuta', '')
+            if a.ejecuta and normalizar(quien) != normalizar(a.ejecuta):   # M-103 A
+                continue
+            tq = quien_de(conf, quien)[1]   # B6: uno fuera de la lista es desconocido, ni agente ni persona
+            if (a.solo_agentes and tq != 'agente') or (a.solo_personas and tq != 'persona'):
+                continue
             g = grupo_de(conf, d.get('estado', ''))
             filas.append({'id': i, 'tipo': d.get('tipo'), 'estado': d.get('estado'), 'grupo': g, 'equivalente': equivalente_de(conf, d.get('estado', '')),
-                          'asignado': d.get('asignado', ''), 'padre': d.get('padre', ''), 'etiqueta': d.get('etiqueta', ''), 'titulo': d.get('titulo', '')})
+                          'asignado': d.get('asignado', ''), 'padre': d.get('padre', ''), 'etiqueta': d.get('etiqueta', ''), 'titulo': d.get('titulo', ''),
+                          'proyecto': proyecto_canonico(conf, d.get('proyecto', '')), 'color': color_de(conf, d.get('proyecto', '')),
+                          'proyecto_desconocido': bool(d.get('proyecto')) and not proyecto(conf, d.get('proyecto', '')),
+                          'ejecuta': quien_de(conf, quien)[0], 'ejecuta_tipo': quien_de(conf, quien)[1],
+                          'ejecuta_rotulo': quien_de(conf, quien)[2],
+                          'vinculos_externos': d.get('vinculos_externos') or []})
         texto = '\n'.join('#%-4d %-11s %-9s %-12s %s' % (f['id'], f['tipo'], f['estado'], (f['asignado'] or '-')[:12], f['titulo']) for f in filas) or '(sin items)'
         salida(a, filas, texto)
         return OK
@@ -1074,7 +1689,14 @@ def _main(pila):
 
     if a.accion == 'ver':
         g = grupo_de(conf, d.get('estado', ''))
-        salida(a, {'id': a.id, 'campos': d, 'cuerpo': cuerpo, 'grupo': g, 'equivalente': equivalente_de(conf, d.get('estado', ''))},
+        salida(a, {'id': a.id, 'campos': d, 'cuerpo': cuerpo, 'grupo': g, 'equivalente': equivalente_de(conf, d.get('estado', '')),
+                   'proyecto': proyecto_canonico(conf, d.get('proyecto', '')), 'color': color_de(conf, d.get('proyecto', '')),
+                   'proyecto_desconocido': bool(d.get('proyecto')) and not proyecto(conf, d.get('proyecto', '')),
+                   'ejecuta': quien_de(conf, d.get('ejecuta', ''))[0], 'ejecuta_tipo': quien_de(conf, d.get('ejecuta', ''))[1],
+                   'ejecuta_rotulo': quien_de(conf, d.get('ejecuta', ''))[2],
+                   # M-103 B: las vinculadas de otros tableros, leidas en vivo y solo leyendo (SIN DATOS si no se puede)
+                   'externos': (lambda cache: [tarjeta_externa(conf, dir_, str(r), cache)
+                                               for r in d.get('vinculos_externos') or []])({})},
                serializar(d, cuerpo))
         return OK
     # M1: en modo equipo, una tarjeta congelada (en un sprint y fuera del inicial) solo se comenta (AGENTS.md)
@@ -1086,12 +1708,13 @@ def _main(pila):
             print('FRENA -- #%s esta congelada (en un sprint y fuera del inicial, modo equipo): solo admite comentario. '
                   'No se escribio nada.' % ', #'.join(map(str, cong)))
             return FRENA
-    if a.accion in ('tomar', 'estado', 'editar', 'cuerpo', 'vincular', 'adjuntar') and grupo_de(conf, d.get('estado', '')) == 'desconocido':
+    if a.accion in ('tomar', 'estado', 'editar', 'cuerpo', 'vincular', 'adjuntar', 'vincular-externo', 'desvincular-externo') and grupo_de(conf, d.get('estado', '')) == 'desconocido':
         print('FRENA -- #%d esta en "%s", que la configuracion no tiene (%s): no se escribe sobre ella hasta arreglar la '
               'configuracion (git checkout -- backlog/%s, o resolver el conflicto). Comentar si se puede. No se escribio nada.'
               % (a.id, d.get('estado'), aviso_conf or 'columna propia que falta', CONFIG))
         return FRENA
-    if a.accion in ('tomar', 'estado', 'editar', 'cuerpo', 'adjuntar') and modo_equipo(dir_) and congelada(conf, d):   # B3c: adjuntar tambien
+    if a.accion in ('tomar', 'estado', 'editar', 'cuerpo', 'adjuntar', 'vincular-externo', 'desvincular-externo') and \
+            modo_equipo(dir_) and congelada(conf, d):   # B3c: adjuntar tambien; M-103 B: sus relaciones externas tambien
         print('FRENA -- #%d esta congelada (en el sprint %s y en %s, modo equipo): solo admite comentario; lo que haya '
               'que cambiar va como comentario y lo aplica una persona. No se escribio nada.' % (a.id, d.get('iteracion'), d.get('estado')))
         return FRENA
@@ -1171,6 +1794,37 @@ def _main(pila):
         guardar(p, d, cuerpo)
         salida(a, {'id': a.id, 'otro': a.otro, 'relacion': a.relacion}, '#%d %s #%d' % (a.id, a.relacion, a.otro))
         return OK
+    if a.accion in ('vincular-externo', 'desvincular-externo'):
+        # M-103 B: se escribe SOLO en esta tarjeta (del paraguas); la del otro tablero solo se lee
+        ref = a.ref.strip()
+        if not REF_EXTERNA.fullmatch(ref):
+            print('FRENA -- la referencia "%s" no vale: <tablero>#<numero> (p. ej. tablero-a#9). No se escribio nada.' % ref[:60])
+            return FRENA
+        actuales = [str(r) for r in d.get('vinculos_externos') or []]
+        if a.accion == 'desvincular-externo':
+            if ref not in actuales:
+                print('SIN DATOS -- #%d no esta vinculada a %s.' % (a.id, ref))
+                return SIN_DATOS
+            if not a.confirmado:
+                print('FRENA -- desvincular #%d de %s saca una relacion: exige --confirmado. No se escribio nada.\n'
+                      'ANTES:   %s\nDESPUES: %s' % (a.id, ref, ', '.join(actuales), ', '.join(r for r in actuales if r != ref) or '(ninguna)'))
+                return FRENA
+            d['vinculos_externos'] = [r for r in actuales if r != ref]
+        else:
+            if not [x for x in conf.get('tableros_vinculados', []) if x['nombre'] == ref.split('#')[0]]:
+                print('FRENA -- el tablero "%s" no esta vinculado (config vinculado-agregar). No se escribio nada.' % ref.split('#')[0])
+                return FRENA
+            ext = tarjeta_externa(conf, dir_, ref)
+            if ext.get('sin_datos'):
+                print('SIN DATOS -- %s: %s. No se escribio nada.' % (ref, ext['sin_datos']))
+                return SIN_DATOS
+            if ref not in actuales:
+                actuales.append(ref)
+            d['vinculos_externos'] = actuales
+        guardar(p, d, cuerpo)
+        salida(a, {'id': a.id, 'vinculos_externos': d['vinculos_externos']},
+               '#%d vinculos externos: %s' % (a.id, ', '.join(d['vinculos_externos']) or '(ninguno)'))
+        return OK
     if a.accion == 'adjuntar':
         if a.desde == '-':
             datos_ = sys.stdin.buffer.read(TOPE_ADJUNTO + 1)
@@ -1237,6 +1891,24 @@ def _main(pila):
         salida(a, {'id': a.id, 'cuerpo': 'actualizado'}, '#%d: descripcion actualizada' % a.id)
         return OK
     if a.accion == 'editar':
+        if a.campo == 'asignado' and a.valor.strip() and str(d.get('asignado', '') or '').strip() and \
+                d['asignado'] != a.valor and grupo_de(conf, d.get('estado', '')) != 'inicial' and not a.confirmado:
+            # ronda 4 MEDIO 1: como tomar, "coordinar, no reasignar": fuera del inicial, sacarsela a otro pide el "si"
+            print('FRENA -- #%d ya la tiene %s y esta en %s: reasignarla es edicion destructiva (coordinar, no reasignar); '
+                  'exige --confirmado. No se escribio nada.\nANTES:   %s\nDESPUES: %s'
+                  % (a.id, d['asignado'], d.get('estado'), d['asignado'], a.valor))
+            return FRENA
+        if a.campo == 'ejecuta':
+            viejo_q = str(d.get('ejecuta', '') or '').strip()
+            nuevo_q = (ejecutor(conf, a.valor) or {}).get('id', a.valor) if a.valor.strip() else ''
+            cambia = normalizar(nuevo_q) != normalizar(viejo_q)
+            # auditoria final M1 + ronda 4 ALTO: cambiar QUIEN lo hace es edicion destructiva si ya tenia valor, o si la
+            # tarjeta ya no esta en el inicial o ya tiene asignado (aunque estuviera vacio)
+            en_marcha = grupo_de(conf, d.get('estado', '')) != 'inicial' or str(d.get('asignado', '') or '').strip()
+            if cambia and nuevo_q and (viejo_q or en_marcha) and not a.confirmado:
+                print('FRENA -- cambiar quien hace #%d es edicion destructiva: exige --confirmado. No se escribio nada.\n'
+                      'ANTES:   %s\nDESPUES: %s' % (a.id, viejo_q or '(sin decidir)', nuevo_q))
+                return FRENA
         if not a.valor.strip() and str(d.get(a.campo, '') or '').strip() and not a.confirmado:
             print('FRENA -- vaciar %s de #%d (hoy "%s") es edicion destructiva: exige --confirmado. No se escribio nada.'
                   % (a.campo, a.id, d.get(a.campo)))
@@ -1244,6 +1916,20 @@ def _main(pila):
         if a.campo == 'puntos' and a.valor.strip() and a.valor not in PUNTOS:
             print('FRENA -- puntos fuera de la escala (%s). No se escribio nada.' % ', '.join(PUNTOS))
             return FRENA
+        if a.campo == 'proyecto' and a.valor.strip():   # M-103: solo uno de la configuracion, con su nombre canonico
+            x = proyecto(conf, a.valor)
+            if not x:
+                print('FRENA -- no hay un proyecto "%s" en el tablero (%s). No se escribio nada.'
+                      % (a.valor, ', '.join(y['nombre'] for y in conf.get('proyectos', [])) or 'ninguno'))
+                return FRENA
+            a.valor = x['nombre']
+        if a.campo == 'ejecuta' and a.valor.strip():   # M-103 A: solo uno de la lista, con su id canonico
+            x = ejecutor(conf, a.valor)
+            if not x:
+                print('FRENA -- no hay un ejecutor "%s" (%s). No se escribio nada.'
+                      % (a.valor, ', '.join(y['id'] for y in conf.get('ejecutores', []))))
+                return FRENA
+            a.valor = x['id']
         anterior = d.get(a.campo, '')
         d[a.campo] = a.valor
         guardar(p, d, cuerpo)

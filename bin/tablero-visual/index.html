@@ -28,6 +28,8 @@
   <div class="herramientas">
     <input id="filtro" type="search" placeholder="Buscar por texto o #id" aria-label="Buscar">
     <select id="filtro-tipo" aria-label="Tipo"><option value="">Todos los tipos</option></select>
+    <select id="filtro-proyecto" aria-label="Proyecto" hidden><option value="">Todos los proyectos</option></select>
+    <select id="filtro-quien" aria-label="Quién lo hace" hidden><option value="">Quién: todos</option></select>
     <div id="personas" class="personas" aria-label="Filtrar por persona"></div>
     <nav class="vistas" aria-label="Vista">
       <button id="ver-tablero" class="boton activo" type="button">Tablero</button>
@@ -104,6 +106,10 @@
         <div class="campo"><strong>Relaciones</strong><div id="p-relaciones" class="enlaces"></div>
           <div class="acciones"><input id="p-relacionar" type="number" min="1" placeholder="#id" aria-label="Relacionar con">
             <button type="button" id="p-vincular" class="boton">Relacionar</button></div></div>
+        <div class="campo"><strong>Vinculadas en otros tableros</strong><div id="p-externos" class="enlaces"></div>
+          <div id="p-ext-form" class="acciones" hidden><select id="p-ext-tablero" aria-label="Tablero vinculado"></select>
+            <input id="p-ext-id" type="number" min="1" placeholder="#id" aria-label="Número de la tarjeta en el otro tablero">
+            <button type="button" id="p-ext-vincular" class="boton">Vincular</button></div></div>
         <div class="campo fechas-tarjeta" id="p-fechas"></div>
       </aside>
     </div>
@@ -147,6 +153,30 @@
         <p class="nota">El grupo decide las barreras: <strong>inicial</strong> (uno solo), <strong>en curso</strong>,
           <strong>terminal</strong> (cerrar pide confirmación) y <strong>eliminado</strong> (no se muestra). Al pasar a Azure,
           cada columna va como su grupo: New, Active, Closed o Removed.</p>
+      </section>
+      <section>
+        <h3>Proyectos</h3>
+        <p id="config-proyectos-nota" class="nota"></p>
+        <ul id="config-proyectos" class="config-proyectos"></ul>
+        <form id="config-agregar-proyecto" class="acciones agregar-columna">
+          <input id="config-proy-nombre" maxlength="40" placeholder="Proyecto nuevo" aria-label="Nombre del proyecto nuevo" required>
+          <select id="config-proy-color" aria-label="Color del proyecto nuevo"></select>
+          <button type="submit" class="boton primario">Agregar</button>
+        </form>
+        <p class="nota">El color sale de una paleta fija, legible en tema claro y oscuro. Renombrar un proyecto lleva sus
+          tarjetas; sacarlo con tarjetas pide adónde moverlas.</p>
+      </section>
+      <section>
+        <h3>Quién lo hace</h3>
+        <p id="config-ejecutores-nota" class="nota"></p>
+        <ul id="config-ejecutores" class="config-proyectos"></ul>
+        <form id="config-agregar-ejecutor" class="acciones agregar-columna">
+          <input id="config-ej-id" maxlength="64" placeholder="agente-datos" aria-label="Id del ejecutor nuevo" required>
+          <input id="config-ej-rotulo" maxlength="40" placeholder="Rótulo" aria-label="Rótulo del ejecutor nuevo" required>
+          <button type="submit" class="boton primario">Agregar</button>
+        </form>
+        <p class="nota">El id empieza con <strong>persona</strong> (lo hace una persona) o con <strong>agente</strong> (lo
+          hace un agente). Un agente toma solo las tarjetas de su función y nunca las de una persona.</p>
       </section>
     </div>
   </dialog>

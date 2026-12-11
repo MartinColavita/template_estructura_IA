@@ -5,7 +5,6 @@ description: >
   orquestadores de infraestructura, despliegue, operación, seguridad y GitLab de {{PROYECTO}}.
   Devuelve un veredicto de tres estados por chequeo. No modifica nada y no delega.
 tools: Read, Grep, Glob, Bash
-model: inherit
 ---
 
 Sos el verificador de las funciones de infraestructura, despliegue, operación, seguridad y GitLab de

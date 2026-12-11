@@ -90,7 +90,22 @@ const TRAZOS = {
   hijos: "M4 3v9h4M4 7.5h4M10 6h3M10 11.5h3",
   sol: "M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 1v1.5M8 13.5V15M1 8h1.5M13.5 8H15M3 3l1 1M12 12l1 1M3 13l1-1M12 4l1-1",
   luna: "M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z",
+  robot: "M4 6h8v6.5H4zM8 6V3.5M8 3.2a.6.6 0 1 0 0 .01M6.2 8.6v.6M9.8 8.6v.6M6.3 10.8h3.4M2.5 8.5v2M13.5 8.5v2",
+  enlace: "M7 9a2.5 2.5 0 0 0 3.5 0l2-2A2.5 2.5 0 0 0 9 3.5l-.8.8M9 7a2.5 2.5 0 0 0-3.5 0l-2 2A2.5 2.5 0 0 0 7 12.5l.8-.8",
 };
+// M-103 A: quien lo hace. El tipo (persona o agente) lo manda el servidor por el prefijo del id.
+// B6: un ejecuta que no es de la lista (escrito a mano) es «desconocido»: ni persona ni agente, con aviso.
+function chipEjecuta(id, tipo, rotulo) {
+  if (tipo !== "agente" && tipo !== "persona") {
+    const s = el("span", "ejecuta ejecuta-desconocido", "? " + id);
+    s.title = "«" + id + "» no es de la lista de ejecutores: corregilo en Detalles";
+    return s;
+  }
+  const s = el("span", "ejecuta " + (tipo === "agente" ? "ejecuta-agente" : "ejecuta-persona"));
+  s.title = (tipo === "agente" ? "Lo hace un agente: " : "Lo hace una persona: ") + (rotulo || id);
+  s.append(iconoSvg(tipo === "agente" ? "robot" : "persona"), document.createTextNode(rotulo || id));
+  return s;
+}
 function iconoSvg(nombre) {
   const s = document.createElementNS(SVG, "svg");
   s.setAttribute("viewBox", "0 0 16 16");
@@ -146,6 +161,15 @@ function contador(icono_, texto, titulo) {
   s.append(iconoSvg(icono_), document.createTextNode(texto));
   return s;
 }
+// M-103: el color de un proyecto es un NOMBRE de esta paleta; se traduce a una clase CSS (styles.css trae su valor en
+// cada tema). Cualquier otra cosa que venga del servidor cae en gris: nunca se usa como valor de estilo.
+const PALETA = ["azul", "verde", "naranja", "violeta", "rojo", "turquesa", "rosa", "amarillo", "gris"];
+const claseColor = (c) => "proyecto-c-" + (PALETA.includes(c) ? c : "gris");
+function chipProyecto(nombre, color) {
+  const s = el("span", "chip-proyecto " + claseColor(color), nombre);
+  s.title = "Proyecto: " + nombre;
+  return s;
+}
 const etiquetas = (t) => String(t || "").split(/[,;]/).map((x) => x.trim()).filter(Boolean);
 const bloqueada = (c) => c.bloqueada || etiquetas(c.etiqueta).some((x) => /bloque/i.test(x));
 const compartido = () => !!(estado.datos && estado.datos.compartido);
@@ -154,8 +178,13 @@ const compartido = () => !!(estado.datos && estado.datos.compartido);
 function filtradas() {
   const t = $("filtro").value.trim().toLowerCase();
   const tipo = $("filtro-tipo").value;
+  const proy = $("filtro-proyecto").value;   // "" todos, "\u0000" sin proyecto, o el nombre
+  const quien = $("filtro-quien").value;     // "" todos, @persona, @agente, @nadie, o el id de un ejecutor
   return (estado.datos?.tarjetas || []).filter((c) =>
     (!tipo || c.tipo === tipo) &&
+    (!proy || (proy === "\u0000" ? !c.proyecto : c.proyecto === proy)) &&
+    (!quien || (quien === "@persona" ? c.ejecuta_tipo === "persona" : quien === "@agente" ? c.ejecuta_tipo === "agente"
+      : quien === "@nadie" ? !c.ejecuta : c.ejecuta === quien)) &&
     (!estado.persona || c.asignado === estado.persona) &&
     (!t || ("#" + c.id + " " + c.titulo + " " + (c.asignado || "") + " " + (c.etiqueta || "") + " " + (c.extracto || "")).toLowerCase().includes(t)));
 }
@@ -182,7 +211,9 @@ function tarjeta(c, escribe) {
   e.dataset.id = c.id;
   e.tabIndex = 0;
   e.draggable = !!escribe && !c.congelada && c.grupo !== "desconocido";   // M2c: «Sin columna» es de solo lectura
+  if (c.proyecto) e.classList.add("con-proyecto", claseColor(c.color));   // franja izquierda del color del proyecto
   e.append(el("p", "titulo", c.titulo));
+  if (c.proyecto) e.append(chipProyecto(c.proyecto, c.color));
   if (c.extracto) e.append(el("p", "extracto", c.extracto));
   const et = etiquetas(c.etiqueta);
   if (et.length) {
@@ -205,6 +236,8 @@ function tarjeta(c, escribe) {
   if (c.hijos_total) pie.append(contador("hijos", c.hijos_hechos + "/" + c.hijos_total, "Hijos hechos / total"));
   if (c.adjuntos) pie.append(contador("clip", String(c.adjuntos), "Adjuntos"));
   if (c.comentarios) pie.append(contador("comentario", String(c.comentarios), "Comentarios"));
+  if (c.externos) pie.append(contador("enlace", String(c.externos), "Vinculadas en otros tableros"));
+  if (c.ejecuta) pie.append(chipEjecuta(c.ejecuta, c.ejecuta_tipo, c.ejecuta_rotulo));
   if (escribe && !local()) {
     // tablero vinculado: el panel completo no esta; un comentario rapido sin abrir la tarjeta
     const b = el("button", "icono-boton boton mini");
@@ -318,6 +351,28 @@ function pintar() {
   sel.firstChild.value = "";
   for (const t of tipos) sel.append(el("option", "", t));
   sel.value = tipos.includes(previo) ? previo : "";
+  // M-103: filtro por proyecto (los de la configuracion y los que traen las tarjetas aunque falten en ella)
+  const fp = $("filtro-proyecto");
+  const previoP = fp.value;
+  const proys = [...new Set([...(d.proyectos || []).map((p) => p.nombre), ...(d.tarjetas || []).map((t) => t.proyecto).filter(Boolean)])];
+  fp.replaceChildren(el("option", "", "Todos los proyectos"));
+  fp.firstChild.value = "";
+  for (const p of proys) fp.append(el("option", "", p));
+  const sinP = el("option", "", "Sin proyecto");
+  sinP.value = "\u0000";
+  fp.append(sinP);
+  fp.value = proys.includes(previoP) || previoP === "\u0000" ? previoP : "";
+  fp.hidden = !proys.length;
+  // M-103 A: filtro «Quién»: yo (personas) / agentes / cada ejecutor
+  const fq = $("filtro-quien");
+  const previoQ = fq.value;
+  fq.replaceChildren();
+  for (const [v, t] of [["", "Quién: todos"], ["@persona", "Yo (personas)"], ["@agente", "Agentes"], ["@nadie", "Sin decidir"]]) {
+    const o = el("option", "", t); o.value = v; fq.append(o);
+  }
+  for (const x of d.ejecutores || []) { const o = el("option", "", x.rotulo); o.title = x.id; o.value = x.id; fq.append(o); }
+  fq.value = [...fq.options].some((o) => o.value === previoQ) ? previoQ : "";
+  fq.hidden = !(d.ejecutores || []).length;
   const vacio = !(d.tarjetas || []).length;
   $("vacio").hidden = !vacio;
   $("vacio").textContent = vacio ? (d.vacio || "").replace("«Nueva tarjeta» (arriba)", "«+ Crear»") : "";
@@ -425,6 +480,47 @@ function enlaces(cont, items) {
   }
 }
 
+// M-103 B: las vinculadas en otros tableros, leidas en vivo por el servidor (solo lectura). Si no se pueden leer,
+// SIN DATOS a la vista. Desvincular pide confirmacion; vincular escribe solo en esta tarjeta.
+function pintarExternos(d) {
+  const cont = $("p-externos");
+  cont.replaceChildren();
+  if (d.compartido) { cont.append(el("span", "nada", "En la vista compartida no se leen otros tableros.")); }
+  else if (!(d.externos || []).length) cont.append(el("span", "nada", "—"));
+  for (const x of d.externos || []) {
+    const fila = el("div", "enlace-tarjeta externa");
+    if (x.sin_datos) {
+      fila.append(el("span", "id", x.ref), el("span", "texto sin-datos", "SIN DATOS: " + x.sin_datos));
+    } else {
+      const est = el("span", "estado", x.estado);
+      est.dataset.grupo = x.grupo || "";
+      fila.append(icono(x.tipo), el("span", "id", x.ref), el("span", "texto", x.titulo), est);
+    }
+    if (d.escribe) {
+      const b = el("button", "boton icono-boton mini", "✕");
+      b.type = "button";
+      b.title = "Desvincular " + x.ref;
+      b.setAttribute("aria-label", b.title);
+      b.addEventListener("click", seguro(async () => {
+        let r = await api("/api/desvincular-externo", { id: d.campos.id, ref: x.ref });
+        if (r.status === 409 && r.d.requiere_confirmacion) {
+          if (!(await confirmarAntesDespues(r.d.error, r.d.antes, r.d.despues))) return;
+          r = await api("/api/desvincular-externo", { id: d.campos.id, ref: x.ref, confirmado: true });
+        }
+        await abrir(d.campos.id);
+        avisar(r.ok ? "" : (r.d.error || "error " + r.status));
+        if (!PAGINA) await cargar();
+      }));
+      fila.append(b);
+    }
+    cont.append(fila);
+  }
+  const sel = $("p-ext-tablero");
+  sel.replaceChildren();
+  for (const n of d.tableros_vinculados || []) sel.append(el("option", "", n));
+  $("p-ext-form").hidden = !d.escribe || !(d.tableros_vinculados || []).length;
+}
+
 function pintarDescripcion() {
   const d = estado.abierta;
   const texto = window.sinEncabezadoTitulo(d.descripcion, d.campos.titulo).trim();
@@ -492,6 +588,11 @@ function filaDetalle(dl, etiqueta, campo, valor, opciones) {
       const box = el("span", "etiquetas");
       for (const x of etiquetas(valor)) box.append(el("span", "", x));
       dd.append(box);
+    } else if (campo === "proyecto" && valor) {
+      dd.append(chipProyecto(valor + (d.proyecto_desconocido ? " (desconocido)" : ""), d.color));
+    } else if (campo === "ejecuta" && valor) {
+      const x = (d.ejecutores || []).find((e) => e.id === valor);
+      dd.append(chipEjecuta(valor, x ? x.tipo : (d.ejecuta_tipo || "desconocido"), x ? x.rotulo : valor));
     } else if (campo === "padre" && valor) {
       const p = (estado.datos?.tarjetas || []).find((x) => String(x.id) === String(valor));
       dd.append(el("span", "", "#" + valor + (p ? " " + p.titulo : "")));
@@ -612,6 +713,8 @@ async function abrir(id) {
   marcarEstado(est, c.estado);
   const dl = $("p-detalles");
   dl.replaceChildren();
+  filaDetalle(dl, "Proyecto", "proyecto", c.proyecto, (d.proyectos || []).map((p) => p.nombre));
+  filaDetalle(dl, "Lo hace", "ejecuta", c.ejecuta, (d.ejecutores || []).map((x) => x.id));
   filaDetalle(dl, "Asignado", "asignado", c.asignado);
   filaDetalle(dl, "Etiquetas", "etiqueta", c.etiqueta);
   filaDetalle(dl, "Sprint", "iteracion", c.iteracion);
@@ -620,6 +723,7 @@ async function abrir(id) {
   modoEdicion(false);
   pintarDescripcion();
   pintarAdjuntos(d.adjuntos || [], d.compartido);
+  pintarExternos(d);
   enlaces($("p-hijos"), d.hijos);
   enlaces($("p-relaciones"), d.relaciones);
   const ul = $("p-comentarios");
@@ -779,6 +883,15 @@ $("p-vincular").addEventListener("click", seguro(async () => {
   $("p-relacionar").value = "";
   await abrir(estado.abierta.campos.id);
 }));
+$("p-ext-vincular").addEventListener("click", seguro(async () => {
+  const n = Number($("p-ext-id").value);
+  if (!(n > 0) || !estado.abierta || !$("p-ext-tablero").value) return;
+  const r = await api("/api/vincular-externo", { id: estado.abierta.campos.id, ref: $("p-ext-tablero").value + "#" + n });
+  if (!r.ok) return avisar(r.d.error || "error " + r.status);
+  $("p-ext-id").value = "";
+  await abrir(estado.abierta.campos.id);
+  if (!PAGINA) await cargar();
+}));
 $("p-copiar").addEventListener("click", async () => {
   if (!estado.abierta) return;
   const url = location.origin + "/tarjeta/" + estado.abierta.campos.id;
@@ -893,6 +1006,93 @@ function filaColumna(c, i, total, escribe) {
   return li;
 }
 
+// M-103: un proyecto en la configuracion: nombre (renombrar), color de la paleta y sacar
+function opcionesColor(sel, actual) {
+  sel.replaceChildren();
+  for (const c of PALETA) { const o = el("option", "", c); o.value = c; sel.append(o); }
+  sel.value = PALETA.includes(actual) ? actual : PALETA[0];
+}
+function filaProyecto(p, escribe) {
+  const li = el("li", "fila-proyecto " + claseColor(p.color));
+  const nombre = el("input");
+  nombre.value = p.nombre;
+  nombre.maxLength = 40;
+  nombre.disabled = !escribe;
+  nombre.setAttribute("aria-label", "Nombre del proyecto " + p.nombre);
+  nombre.addEventListener("change", () => {
+    const nuevo = nombre.value.normalize("NFC").trim();
+    if (!nuevo || nuevo === p.nombre) { nombre.value = p.nombre; return; }
+    seguro(accionConfig)({ accion: "proyecto-renombrar", nombre: p.nombre, nuevo }, "Proyecto renombrado; sus tarjetas fueron con él.");
+  });
+  const color = el("select");
+  opcionesColor(color, p.color);
+  color.disabled = !escribe;
+  color.setAttribute("aria-label", "Color de " + p.nombre);
+  color.addEventListener("change", () => seguro(accionConfig)({ accion: "proyecto-color", nombre: p.nombre, color: color.value }, "Color guardado."));
+  li.append(el("span", "muestra-color"), nombre, color);
+  if (escribe) {
+    const b = el("button", "boton icono-boton", "✕");
+    b.type = "button";
+    b.title = "Sacar " + p.nombre;
+    b.setAttribute("aria-label", b.title);
+    b.addEventListener("click", seguro(async () => {
+      const cuerpo = { accion: "proyecto-sacar", nombre: p.nombre };
+      if (p.tarjetas) {
+        const SIN = "(sin proyecto)";
+        const otras = (conf.proyectos || []).filter((x) => x.nombre !== p.nombre).map((x) => x.nombre);
+        const destino = await elegir("«" + p.nombre + "» tiene " + p.tarjetas + " tarjeta(s). ¿A qué proyecto van?", [...otras, SIN]);
+        if (!destino) return;
+        if (destino === SIN) cuerpo.sin_proyecto = true; else cuerpo.mover_a = destino;
+      } else if (!(await confirmar("¿Saco el proyecto «" + p.nombre + "»? (no tiene tarjetas)", "Sí, sacar"))) {
+        return;
+      }
+      await accionConfig(cuerpo, "Proyecto sacado.");
+    }));
+    li.append(b);
+  }
+  li.append(el("span", "nota", (p.tarjetas || 0) + " tarj."));
+  return li;
+}
+
+// M-103 A: un ejecutor en la configuracion: rotulo (editable) y sacar (persona no se saca)
+function filaEjecutor(x, escribe) {
+  const li = el("li", "fila-proyecto proyecto-c-gris");
+  li.append(chipEjecuta(x.id, x.tipo, x.id));
+  const rotulo = el("input");
+  rotulo.value = x.rotulo;
+  rotulo.maxLength = 40;
+  rotulo.disabled = !escribe;
+  rotulo.setAttribute("aria-label", "Rótulo de " + x.id);
+  rotulo.addEventListener("change", () => {
+    const nuevo = rotulo.value.normalize("NFC").trim();
+    if (!nuevo || nuevo === x.rotulo) { rotulo.value = x.rotulo; return; }
+    seguro(accionConfig)({ accion: "ejecutor-rotulo", id: x.id, rotulo: nuevo }, "Rótulo guardado.");
+  });
+  li.append(rotulo);
+  if (escribe && x.id !== "persona") {
+    const b = el("button", "boton icono-boton", "✕");
+    b.type = "button";
+    b.title = "Sacar " + x.id;
+    b.setAttribute("aria-label", b.title);
+    b.addEventListener("click", seguro(async () => {
+      const cuerpo = { accion: "ejecutor-sacar", id: x.id };
+      if (x.tarjetas) {
+        const SIN = "(sin decidir)";
+        const otros = (conf.ejecutores || []).filter((y) => y.id !== x.id).map((y) => y.id);
+        const destino = await elegir("«" + x.id + "» tiene " + x.tarjetas + " tarjeta(s). ¿Quién las hace?", [...otros, SIN]);
+        if (!destino) return;
+        if (destino === SIN) cuerpo.sin_ejecutor = true; else cuerpo.mover_a = destino;
+      } else if (!(await confirmar("¿Saco «" + x.id + "»? (no tiene tarjetas)", "Sí, sacar"))) {
+        return;
+      }
+      await accionConfig(cuerpo, "Sacado.");
+    }));
+    li.append(b);
+  }
+  li.append(el("span", "nota", (x.tarjetas || 0) + " tarj."));
+  return li;
+}
+
 async function abrirConfig() {
   const r = await api("/api/config");
   if (!r.ok) return avisar(r.d.error || "error " + r.status);
@@ -911,6 +1111,19 @@ async function abrirConfig() {
   $("config-columnas-nota").textContent = conf.escribe_columnas
     ? "Renombrá escribiendo sobre el nombre (Enter). Sacar una columna con tarjetas pide adónde moverlas."
     : (conf.modo === "azure" ? "Tablero vinculado: las columnas son las de la plataforma y no se cambian desde acá." : "Sólo lectura.");
+  const lp = $("config-proyectos");
+  lp.replaceChildren();
+  for (const p of conf.proyectos || []) lp.append(filaProyecto(p, conf.escribe_proyectos));
+  if (!(conf.proyectos || []).length) lp.append(el("li", "nota", "Sin proyectos."));
+  $("config-agregar-proyecto").hidden = !conf.escribe_proyectos;
+  $("config-proyectos-nota").textContent = conf.escribe_proyectos ? "Renombrá escribiendo sobre el nombre (Enter)."
+    : (conf.modo === "azure" ? "Los proyectos son del tablero local." : "Sólo lectura.");
+  if (!$("config-proy-color").options.length) opcionesColor($("config-proy-color"), "azul");
+  const le = $("config-ejecutores");
+  le.replaceChildren();
+  for (const x of conf.ejecutores || []) le.append(filaEjecutor(x, conf.escribe_ejecutores));
+  $("config-agregar-ejecutor").hidden = !conf.escribe_ejecutores;
+  $("config-ejecutores-nota").textContent = conf.escribe_ejecutores ? "Cambiá el rótulo escribiendo encima (Enter)." : "Sólo lectura.";
   const g = $("config-col-grupo");
   if (!g.options.length) for (const [v, t] of GRUPOS.slice(1)) { const o = el("option", "", t); o.value = v; g.append(o); }
   avisoConfig(conf.aviso || "");
@@ -943,6 +1156,21 @@ $("config-agregar").addEventListener("submit", seguro(async (ev) => {
   if (ok) { $("config-col-nombre").value = ""; $("config-col-motivo").checked = false; }
 }));
 
+$("config-agregar-proyecto").addEventListener("submit", seguro(async (ev) => {
+  ev.preventDefault();
+  const nombre = $("config-proy-nombre").value.normalize("NFC").trim();
+  if (!nombre) return;
+  if (await accionConfig({ accion: "proyecto-agregar", nombre, color: $("config-proy-color").value }, "Proyecto agregado.")) $("config-proy-nombre").value = "";
+}));
+
+$("config-agregar-ejecutor").addEventListener("submit", seguro(async (ev) => {
+  ev.preventDefault();
+  const id = $("config-ej-id").value.trim().toLowerCase();
+  const rotulo = $("config-ej-rotulo").value.normalize("NFC").trim();
+  if (!id || !rotulo) return;
+  if (await accionConfig({ accion: "ejecutor-agregar", id, rotulo }, "Agregado.")) { $("config-ej-id").value = ""; $("config-ej-rotulo").value = ""; }
+}));
+
 // ---- crear: un boton que abre un dialogo chico
 $("crear").addEventListener("click", () => { $("nueva-titulo").value = ""; $("nueva-dialogo").showModal(); $("nueva-titulo").focus(); });
 $("nueva-cancelar").addEventListener("click", () => $("nueva-dialogo").close());
@@ -970,6 +1198,8 @@ for (const [b, v] of [["ver-tablero", "tablero"], ["ver-arbol", "arbol"]]) {
 }
 $("filtro").addEventListener("input", pintar);
 $("filtro-tipo").addEventListener("change", pintar);
+$("filtro-proyecto").addEventListener("change", pintar);
+$("filtro-quien").addEventListener("change", pintar);
 $("recargar").addEventListener("click", seguro(cargar));
 $("sprint").addEventListener("change", seguro(cargar));
 $("compartir").addEventListener("click", seguro(compartir));

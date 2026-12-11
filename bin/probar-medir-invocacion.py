@@ -150,6 +150,31 @@ def main():
     caso('registrar agrega la fila con fecha y porcentaje', '| 2026-12-02 |' in txt and '1/2' in txt, txt[-400:])
     caso('salida ASCII del resumen', all(ord(c) < 128 for c in m.resumen(res)))
 
+    # M-114: sin cuota (o sin autenticacion) se corta: ese caso y los que faltan quedan SIN DATOS y no se piden
+    limite = '\n'.join([INIT, json.dumps({'type': 'result', 'subtype': 'success', 'is_error': True,
+                                            'result': 'Claude AI usage limit reached|1760000000', 'api_error_status': 429})])
+    pedidos = []
+
+    def ej(p):
+        pedidos.append(p)
+        return limite
+    res = m.medir([('uno', 'seguridad'), ('dos', 'tickets'), ('tres', 'tickets')], SECS, ej)
+    caso('sin cuota en el 1er caso: corta, una sola llamada y los tres SIN DATOS con la causa',
+         pedidos == ['uno'] and [r['estado'] for r in res] == ['SIN DATOS'] * 3 and 'sin_cuota' in res[0]['nota']
+         and 'se corto' in res[2]['nota'], str(res))
+    pedidos[:] = []
+    res = m.medir([('uno', 'seguridad'), ('dos', 'tickets')], SECS, lambda p: pedidos.append(p) or FIN)
+    caso('un result de error que no es cuota ni autenticacion (max turns) no corta', pedidos == ['uno', 'dos'], str(res))
+    pedidos[:] = []
+    res = m.medir([('uno', 'seguridad'), ('dos', 'tickets')], SECS,
+                  lambda p: pedidos.append(p) or ('', 'Invalid API key \u00b7 Please run /login'))
+    caso('salida vacia y el aviso solo por stderr (sin login): corta por autenticacion',
+         pedidos == ['uno'] and 'autenticacion' in res[0]['nota'] and [r['estado'] for r in res] == ['SIN DATOS'] * 2, str(res))
+    pedidos[:] = []
+    res = m.medir([('uno', 'seguridad'), ('dos', 'tickets')], SECS, lambda p: pedidos.append(p) or ('', 'algo raro'))
+    caso('salida vacia con un stderr sin causa conocida: SIN DATOS (fallo el proceso) y no corta',
+         pedidos == ['uno', 'dos'] and res[0]['nota'] == 'fallo el proceso', str(res))
+
     # Una opcion desconocida o --help nunca lanza una medicion (gasta cuota).
     import subprocess
     for args, esperado in ((['--bogus'], 2), (['--help'], 0), (['--seco', '-x'], 2), (['--caso'], 2), (['--turnos'], 2),

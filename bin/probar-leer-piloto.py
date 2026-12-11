@@ -75,7 +75,7 @@ def main():
         caso('--json lista la pendiente', ok, 'rc=%s %s%s' % (rc, o, e))
 
         escribir(os.path.join(tpl, 'cerebro-digital', 'configuracion-ia', 'historial', 'mejoras-archivo.md'),
-                 '# Archivo\n\n' + CAB + '| M-002 | 2026-12-03 | piloto Sintel, M-003 del piloto | Falta X | traba | bajo | aplicada |\n')
+                 '# Archivo\n\n' + CAB + '| M-002 | 2026-12-03 | proyecto piloto, M-003 del piloto | Falta X | traba | bajo | aplicada |\n')
         antes = sorted(os.listdir(piloto))
         rc, o, e = _prueba.lanzar(SCRIPT, ['--ruta', piloto, '--template', tpl])
         caso('propuesta ya traida (en el archivo del template): OK (0)', rc == 0, 'rc=%s %s%s' % (rc, o, e))

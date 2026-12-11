@@ -19,8 +19,8 @@ def caso(nombre, ok, detalle=''):
     print('  %s %s%s' % ('ok  ' if ok else 'FALLA', nombre, ('  -- ' + detalle) if (detalle and not ok) else ''))
 
 
-def correr(*args, stdin=None):
-    r = subprocess.run([sys.executable, '-I', SCRIPT] + list(args), capture_output=True, text=True, encoding='utf-8', errors='replace', input=stdin)
+def correr(*args, stdin=None, env=None):
+    r = subprocess.run([sys.executable, '-I', SCRIPT] + list(args), capture_output=True, text=True, encoding='utf-8', errors='replace', input=stdin, env=env)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -55,6 +55,11 @@ def main():
     hook = json.dumps({'session_id': 'hook-7', 'transcript_path': tr, 'cwd': tmp, 'hook_event_name': 'SessionEnd'})
     rc, out = correr('--salida', salida, stdin=hook)
     caso('desde el hook (JSON por stdin): usa transcript_path y session_id', rc == 0 and 'hook-7' in open(salida, encoding='utf-8').read(), out[:300])
+    antes = open(salida, encoding='utf-8').read()
+    hook = json.dumps({'session_id': 'medicion-9', 'transcript_path': tr, 'cwd': tmp, 'hook_event_name': 'SessionEnd'})
+    rc, out = correr('--salida', salida, stdin=hook, env=dict(os.environ, CEREBRO_MEDICION='1'))
+    caso('sesion de medicion (CEREBRO_MEDICION=1, M-111): OK (0) y no escribe la linea',
+         rc == 0 and open(salida, encoding='utf-8').read() == antes and 'medicion-9' not in antes, out[:300])
     rc, out = correr('--transcripcion', os.path.join(tmp, 'no.jsonl'), '--salida', salida)
     caso('sin transcripcion: SIN DATOS (2)', rc == 2)
     vacia = os.path.join(tmp, 'vacia.jsonl'); open(vacia, 'w').close()

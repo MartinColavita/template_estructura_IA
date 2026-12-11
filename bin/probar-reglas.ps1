@@ -4,6 +4,11 @@
 #   .\bin\probar-reglas.ps1 --herramienta claude     (Claude Code)
 #   .\bin\probar-reglas.ps1 --modelo <modelo>        (el que acepte la herramienta)
 #   .\bin\probar-reglas.ps1 --casos 3,6              (solo esos casos)
+#   .\bin\probar-reglas.ps1 --repetir 3              (3 corridas: cuantas de 3 paso cada chequeo)
+#   .\bin\probar-reglas.ps1 --recalificar <carpeta>  (los chequeos de hoy sobre respuestas guardadas: SIN cuota)
+#   .\bin\probar-reglas.ps1 --autoprueba             (cada chequeo contra respuestas buenas y malas: SIN modelos)
+#
+# Gasta cuota (llama a los modelos) salvo --recalificar y --autoprueba: se corre solo a pedido.
 #
 # Gemelo de probar-reglas.sh: mismos codigos de salida.
 #   0 = todos los chequeos OK   1 = alguno FALLA   2 = SIN DATOS

@@ -13,6 +13,9 @@ veredictos hubo y con cuantos bloqueantes y SIN DATOS de cada clase, cuantas fri
 Tareas terminaron o fallaron, cuantas preguntas frenaron, cuantos scripts dieron error, cuanto duro. Nunca texto de
 la conversacion, nunca datos de personas. bin/tendencia.py compara estas lineas y contesta en una frase.
 
+Una sesion lanzada por una medicion (CEREBRO_MEDICION=1 en el entorno, la pone bin/medir-arranque.py) no se registra:
+no es trabajo y torceria la tendencia.
+
 QUE NO HACE. No escribe en el Cerebro mas que esta linea; no modifica skills; no juzga. Solo biblioteca estandar.
 """
 
@@ -129,6 +132,10 @@ def main():
     ap.add_argument('--sesion', default='', help='id de la sesion (por defecto el del hook o el nombre del archivo)')
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args()
+    if os.environ.get('CEREBRO_MEDICION') == '1' and not a.transcripcion:
+        # Una sesion lanzada por una medicion (bin/medir-arranque.py) no es trabajo: contarla torceria bin/tendencia.py.
+        print('OK -- sesion de medicion (CEREBRO_MEDICION=1): no se registra')
+        return OK
     ruta, sesion, cwd = a.transcripcion, a.sesion, ''
     if not ruta and not sys.stdin.isatty():
         try:

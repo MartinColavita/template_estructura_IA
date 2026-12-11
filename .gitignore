@@ -125,3 +125,6 @@ scratch/
 /.trash/
 # y si alguien abre una subcarpeta como boveda (no se recomienda), nada de su .obsidian/ entra al commit
 /*/**/.obsidian/
+
+# Portafolio (M-106): huellas del cerebro de cada proyecto seguido, estado local (no se versiona)
+cerebro-digital/configuracion-ia/portafolio-huellas.json

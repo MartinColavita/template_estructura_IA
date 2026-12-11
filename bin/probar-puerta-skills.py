@@ -106,6 +106,209 @@ def codigos(ps, raiz):
     return sorted(set(c for c, _ in ps.problemas(raiz)))
 
 
+def skill2(raiz, n, seccion, sub=None, rol=None, desc='x', cuerpo=''):
+    """Una skill con metadata.seccion y, opcional, metadata.subseccion y metadata.rol."""
+    d = os.path.join(raiz, 'cerebro-digital', 'configuracion-ia', 'skills', n)
+    os.makedirs(d, exist_ok=True)
+    meta = 'metadata:\n  seccion: %s\n' % seccion + ('  subseccion: %s\n' % sub if sub else '') + \
+           ('  rol: %s\n' % rol if rol else '')
+    with open(os.path.join(d, 'SKILL.md'), 'w', encoding='utf-8', newline='\n') as h:
+        h.write('---\nname: %s\ndescription: %s\n%s---\n\n# %s\n\n%s' % (n, desc, meta, n, cuerpo))
+
+
+def armar_niveles(base, nombre):
+    """Un repo de mentira con la Puerta en dos niveles: el rol `analista` (puerta rol-an) con las subsecciones tickets
+    (subpuerta tk, dos skills mas) y tablero (una sola skill, sin subpuerta); el rol `dev` (puerta rol-dev) con una sola
+    subseccion; y `orq`, un rol de una sola skill."""
+    raiz = os.path.join(base, nombre)
+    skill2(raiz, 'rol-an', 'analista', None, 'puerta', 'Rol analista. Tickets y tablero.', PUNTERO)
+    skill2(raiz, 'tk', 'analista', 'tickets', 'subpuerta', 'Subseccion tickets. Redactar y auditar.', PUNTERO)
+    skill2(raiz, 'tk-redactar', 'analista', 'tickets', None, 'Redacta el texto de un ticket. Mas.')
+    skill2(raiz, 'tk-auditar', 'analista', 'tickets', None, 'Audita un ticket. Mas.')
+    skill2(raiz, 'tab-leer', 'analista', 'tablero', None, 'Lee la tarjeta del tablero. Mas.')
+    skill2(raiz, 'rol-dev', 'desarrollo', None, 'puerta', 'Rol desarrollo.', PUNTERO)
+    skill2(raiz, 'dev-codigo', 'desarrollo', 'codigo', None, 'Programa el back. Mas.')
+    skill2(raiz, 'orq', 'orquestador', None, 'puerta', 'Coordina.')
+    escribir_settings(raiz, SETTINGS)
+    return raiz
+
+
+def fase_niveles(ps, tmp):
+    print('== puerta-skills: dos niveles, rol y subseccion')
+    raiz = armar_niveles(tmp, 'niveles')
+    subs = ps.subsecciones(raiz)
+    caso('subsecciones(): la subpuerta y las skills de cada (rol, subseccion)',
+         subs == {('analista', 'tickets'): {'subpuerta': 'tk', 'subpuertas': ['tk'],
+                                            'skills': ['tk', 'tk-auditar', 'tk-redactar']},
+                  ('analista', 'tablero'): {'subpuerta': None, 'subpuertas': [], 'skills': ['tab-leer']},
+                  ('desarrollo', 'codigo'): {'subpuerta': None, 'subpuertas': [], 'skills': ['dev-codigo']}}, str(subs))
+    datos = ps._datos(raiz)
+    caso('la etiqueta de acierto es rol/subseccion, o el rol solo si no tiene subseccion',
+         datos['tk-redactar']['grupo'] == 'analista/tickets' and datos['rol-an']['grupo'] == 'analista'
+         and datos['orq']['grupo'] == 'orquestador', str({n: d['grupo'] for n, d in datos.items()}))
+    secs = ps.secciones(raiz)
+    con = ps._con_indice(datos, secs, ps.subsecciones(raiz))
+    caso('llevan indice la puerta del rol (varias skills) y la subpuerta con skills a su cargo; no la de un rol de una '
+         'sola skill ni una subseccion sin subpuerta',
+         con == {'rol-an': ('seccion', 'analista'), 'rol-dev': ('seccion', 'desarrollo'), 'tk': ('sub', 'analista', 'tickets')},
+         str(con))
+    indice = ps.indice_esperado(raiz, 'analista')
+    caso('el indice del rol agrupa por subseccion, la subpuerta primero y el resto por nombre',
+         indice is not None and indice.index('## tablero') < indice.index('## tickets')
+         and indice.index('`tk`') < indice.index('`tk-auditar`') < indice.index('`tk-redactar`'), str(indice))
+    caso('el indice del rol lleva la nota de los grupos y no repite la puerta del rol',
+         indice is not None and ps.INTRO_SUBS in indice and '`rol-an`' not in indice, str(indice))
+    caso('sin subsecciones el indice del rol sigue siendo la lista plana de siempre',
+         '## ' not in ps.indice_esperado(armar(tmp, 'plano'), 'conocimiento'))
+    caso('overrides: todo lo que no es puerta del rol va name-only, subpuertas incluidas (y las ASIGNADAS, como siempre)',
+         ps.overrides_esperados(raiz) == {n: 'name-only' for n in ('dev-codigo', 'tab-leer', 'tk', 'tk-auditar', 'tk-redactar')
+                                          + tuple(ps.ASIGNADAS)},
+         str(ps.overrides_esperados(raiz)))
+    caso('sin generar, faltan los indices: HALLAZGO indice', 'indice' in codigos(ps, raiz), str(ps.problemas(raiz)))
+    ps.generar(raiz)
+    caso('despues de --generar no queda ningun problema', ps.problemas(raiz) == [], str(ps.problemas(raiz)))
+    sub_ruta = os.path.join(raiz, ps.SKILLS, 'tk', ps.INDICE)
+    texto = open(sub_ruta, encoding='utf-8').read() if os.path.isfile(sub_ruta) else ''
+    caso('la subpuerta tiene su propio indice, con sus dos skills y sin los de otras subsecciones',
+         '`tk-redactar`' in texto and '`tk-auditar`' in texto and '`tab-leer`' not in texto and '`tk`' not in texto, texto)
+    for n in ('tab-leer', 'dev-codigo'):
+        caso('%s (una sola skill en su subseccion, sin subpuerta) no lleva indice' % n,
+             not os.path.isfile(os.path.join(raiz, ps.SKILLS, n, ps.INDICE)))
+    antes = leer_bytes(raiz, indice_rel('tk'))
+    ps.generar(raiz)
+    caso('--generar es idempotente', leer_bytes(raiz, indice_rel('tk')) == antes)
+
+    print('== puerta-skills: los HALLAZGOS nuevos de los dos niveles')
+    r2 = armar_niveles(tmp, 'niveles-sin-sub')
+    ps.generar(r2)
+    skill2(r2, 'suelta', 'analista', None, None, 'Sin subseccion.')
+    caso('una skill de un rol con subsecciones sin metadata.subseccion: HALLAZGO sin-subseccion',
+         'sin-subseccion' in codigos(ps, r2), str(ps.problemas(r2)))
+    r3 = armar_niveles(tmp, 'niveles-subpuerta')
+    ps.generar(r3)
+    skill2(r3, 'otra-tk', 'analista', 'tickets', 'subpuerta', 'Otra subpuerta.', PUNTERO)
+    caso('dos subpuertas en la misma subseccion: HALLAZGO varias-subpuertas',
+         'varias-subpuertas' in codigos(ps, r3), str(ps.problemas(r3)))
+    r4 = armar_niveles(tmp, 'niveles-sp-sin-sub')
+    ps.generar(r4)
+    skill2(r4, 'sp', 'analista', None, 'subpuerta', 'Subpuerta sin subseccion.')
+    caso('una subpuerta sin metadata.subseccion: HALLAZGO subpuerta-sin-subseccion',
+         'subpuerta-sin-subseccion' in codigos(ps, r4), str(ps.problemas(r4)))
+    r5 = armar_niveles(tmp, 'niveles-sin-puntero')
+    ps.generar(r5)
+    ruta = os.path.join(r5, ps.SKILLS, 'tk', 'SKILL.md')
+    with open(ruta, encoding='utf-8') as h:
+        t = h.read()
+    with open(ruta, 'w', encoding='utf-8', newline='\n') as h:
+        h.write(t.replace(PUNTERO, ''))
+    caso('la subpuerta que no nombra su indice: HALLAZGO puerta-sin-indice',
+         'puerta-sin-indice' in codigos(ps, r5), str(ps.problemas(r5)))
+    r6 = armar_niveles(tmp, 'niveles-rol-invalido')
+    skill2(r6, 'rara', 'analista', 'tickets', 'subporton', 'Rol raro.')
+    caso('metadata.rol fuera de puerta/subpuerta: HALLAZGO rol-invalido', 'rol-invalido' in codigos(ps, r6), str(ps.problemas(r6)))
+
+    print('== puerta-skills: skills.disabled de .gemini/settings.json')
+    r7 = armar_niveles(tmp, 'niveles-gemini')
+    ps.generar(r7)
+    caso('sin .gemini/settings.json no hay hallazgo de gemini (lo avisa verificar-skills) ni se crea', 'gemini' not in codigos(ps, r7)
+         and not os.path.exists(os.path.join(r7, ps.GEMINI)))
+    os.makedirs(os.path.join(r7, '.gemini'))
+    with open(os.path.join(r7, ps.GEMINI), 'w', encoding='utf-8', newline='\n') as h:
+        h.write(json.dumps({'general': {'x': 1}, 'skills': {'enabled': True, 'disabled': ['vieja']}}, indent=2) + '\n')
+    caso('skills.disabled distinto del esperado: HALLAZGO gemini', 'gemini' in codigos(ps, r7), str(ps.problemas(r7)))
+    ps.generar(r7)
+    g = json.loads(open(os.path.join(r7, ps.GEMINI), encoding='utf-8').read())
+    caso('--generar escribe skills.disabled: las que no son puerta ni subpuerta, ordenadas, y respeta el resto del archivo',
+         g['skills']['disabled'] == ps.gemini_esperado(r7) and g['general'] == {'x': 1} and g['skills'].get('enabled') is True
+         and 'tk-redactar' in g['skills']['disabled'] and 'rol-an' not in g['skills']['disabled'], str(g))
+    caso('la subpuerta queda activa en Gemini (no esta en skills.disabled)', 'tk' not in g['skills']['disabled'], str(g))
+    caso('con skills.disabled al dia no queda ningun hallazgo', ps.problemas(r7) == [], str(ps.problemas(r7)))
+    with open(os.path.join(r7, ps.GEMINI), 'w', encoding='utf-8') as h:
+        h.write('{ esto no es json')
+    caso('.gemini/settings.json que no es JSON: HALLAZGO gemini', 'gemini' in codigos(ps, r7), str(ps.problemas(r7)))
+    os.remove(os.path.join(r7, ps.SKILLS, 'tk', ps.INDICE))
+    ajustes_antes = leer_bytes(r7, ps.SETTINGS)
+    bloqueos, cambios = ps.generar(r7)
+    caso('--generar con .gemini/settings.json ilegible no escribe NADA (ni indices ni skillOverrides) y lo dice (M-111)',
+         [c for c, _t in bloqueos] == ['gemini'] and cambios == []
+         and not os.path.isfile(os.path.join(r7, ps.SKILLS, 'tk', ps.INDICE)) and leer_bytes(r7, ps.SETTINGS) == ajustes_antes,
+         str((bloqueos, [c[0] for c in cambios])))
+
+    print('== puerta-skills: el lector de gemini -p stream-json y --motor')
+    flujo = '\n'.join(('Warning: True color (24-bit) support not detected.',
+                       '{"type":"init","model":"gemini-3.1-pro-preview"}',
+                       '{"type":"message","role":"user","content":"el pedido"}',
+                       '{"type":"tool_use","tool_name":"read_file","parameters":{"file_path":"a.md"}}',
+                       '{"type":"tool_result","output":"texto leido"}',
+                       '{"type":"message","role":"assistant","content":"{\\"1\\": ","delta":true}',
+                       '{"type":"message","role":"assistant","content":"\\"tk\\"}","delta":true}',
+                       'linea suelta que no es JSON',
+                       '{"type":"result","status":"success"}'))
+    resultado, usos, salidas = ps.leer_stream_gemini(flujo)
+    caso('leer_stream_gemini junta los pedazos del asistente, no el mensaje del usuario', resultado == '{"1": "tk"}', repr(resultado))
+    caso('leer_stream_gemini devuelve el uso de herramientas y sus salidas',
+         usos == [{'name': 'read_file', 'input': {'file_path': 'a.md'}}] and salidas == ['texto leido'], str((usos, salidas)))
+    caso('leer_stream_gemini sobre texto vacio no se cae', ps.leer_stream_gemini('') == ('', [], []))
+    rc, o = correr('--probar-modelo', '--motor', 'otro')
+    caso('--motor desconocido: SIN DATOS (2), no corre nada', rc == 2 and 'claude o gemini' in o, '%s %s' % (rc, o))
+    caso('los motores son claude y gemini', ps.MOTORES == ('claude', 'gemini'))
+    esperas, llamadas = [], []
+
+    class _Vacia(object):
+        stdout, stderr, returncode = '', '', 1
+
+    def _run_falso(cmd, **kw):
+        llamadas.append(cmd)
+        return _Vacia()
+    _sleep, _run = ps.time.sleep, ps.subprocess.run
+    ps.time.sleep, ps.subprocess.run = esperas.append, _run_falso
+    try:
+        ps._ejecutor_gemini(tmp, os.path.join(tmp, 'gemini'))('un pedido')
+    finally:
+        ps.time.sleep, ps.subprocess.run = _sleep, _run
+    caso('--motor gemini sin respuesta: %d intentos y no espera despues del ultimo (M-111)' % ps.GEMINI_INTENTOS,
+         len(llamadas) == ps.GEMINI_INTENTOS and len(esperas) == ps.GEMINI_INTENTOS - 1, str((len(llamadas), esperas)))
+
+    class _SinCuota(object):
+        stdout, stderr, returncode = '', '[API Error: 429 Too Many Requests] RESOURCE_EXHAUSTED', 1
+    esperas[:], llamadas[:] = [], []
+    ps.time.sleep, ps.subprocess.run = esperas.append, lambda cmd, **kw: llamadas.append(cmd) or _SinCuota()
+    try:
+        ps._ejecutor_gemini(tmp, os.path.join(tmp, 'gemini'))('un pedido')
+        cortada = None
+    except ps.CorteDeCorrida as e:
+        cortada = e.clase
+    finally:
+        ps.time.sleep, ps.subprocess.run = _sleep, _run
+    caso('--motor gemini sin cuota: CorteDeCorrida en el primer intento, sin reintentar ni esperar (M-114)',
+         cortada == 'sin_cuota' and len(llamadas) == 1 and esperas == [], str((cortada, len(llamadas), esperas)))
+    caso('los juegos son frases y frases-control (el control, escrito a ciegas por otro agente)',
+         [n for n, _r in ps.JUEGOS] == ['frases', 'frases-control'], str(ps.JUEGOS))
+    extra = os.path.join(tmp, 'juegos-extra')
+    os.makedirs(os.path.join(extra, ps.PUERTA_DIR))
+    for f in ('frases-control-2.md', 'frases-control-10.md', 'frases-control-x.md', 'frases-control-3.txt'):
+        open(os.path.join(extra, ps.PUERTA_DIR, f), 'w').close()
+    caso('M-116: un juego de control extra (frases-control-<n>.md) se suma si existe, en orden; otros nombres no',
+         [n for n, _r in ps.juegos_de(extra)] == ['frases', 'frases-control', 'frases-control-2', 'frases-control-10'],
+         str(ps.juegos_de(extra)))
+    caso('M-116: --juego acepta el control extra que existe y rechaza uno que no',
+         ps._juego_arg(['--juego', 'frases-control-2'], extra) == ('frases-control-2', None)
+         and ps._juego_arg(['--juego', 'frases-control-3'], extra)[1] is not None)
+    caso('M-116: sin juegos extra, quedan los dos de siempre', [n for n, _r in ps.juegos_de(os.path.join(tmp, 'no-existe'))]
+         == ['frases', 'frases-control'])
+    caso('el comando de gemini es el ejecutable tal cual si no es un .cmd de npm',
+         ps._comando_gemini(os.path.join(tmp, 'gemini')) == [os.path.join(tmp, 'gemini')])
+    caso('un .cmd sin su gemini.js al lado se deja como esta (no inventa la ruta)',
+         ps._comando_gemini(os.path.join(tmp, 'gemini.cmd')) == [os.path.join(tmp, 'gemini.cmd')])
+    if os.name == 'nt' and shutil.which('node'):
+        js = os.path.join(tmp, 'node_modules', '@google', 'gemini-cli', 'bundle')
+        os.makedirs(js)
+        open(os.path.join(js, 'gemini.js'), 'w').close()
+        c = ps._comando_gemini(os.path.join(tmp, 'gemini.cmd'))
+        caso('en Windows el .cmd de npm se reemplaza por node + gemini.js (cmd.exe corta el pedido en el primer salto de '
+             'linea)', len(c) == 2 and c[1].endswith('gemini.js'), str(c))
+
+
 def fase1(ps, tmp):
     print('== puerta-skills: secciones, indices y overrides (fase 1)')
     caso('archify es una skill ASIGNADA a arquitectura (vendida: no se edita)', ps.ASIGNADAS.get('archify') == 'arquitectura')
@@ -875,6 +1078,11 @@ def fase3(ps, tmp):
     caso('registrar: la fila lleva paso 1 (seccion, skill, a la puerta) y paso 2 (se quedo / eligio adentro)',
          '| 12/12 (100.0%) | 8/12 (66.7%) | 8 | 4/5 (80.0%) | 3/3 (100.0%) |' in txt
          and 'quiero pelar 0 -> pera / manzana' in txt, txt[-600:])
+    ps.registrar(r7, dict(rep, modelo='claude-opus-5-5'), '2026-11-30')
+    ps.registrar(r7, dict(rep, motor='gemini', modelo='gemini-3.1-pro-preview'), '2026-11-30')
+    txt = open(os.path.join(r7, PUERTA_DIR, 'corridas.md'), encoding='utf-8').read()
+    caso('registrar: con --modelo la columna Juego dice el modelo (claude) o el motor y el modelo (gemini)',
+         '| frases (claude-opus-5-5) |' in txt and '| frases (gemini, gemini-3.1-pro-preview) |' in txt, txt[-900:])
     rep = ps.probar_modelo(r7, juego='frases', ejecutar=Claude(m7, mapa2=p2, omitir2=('quiero pelar 0',)))
     j = rep['juegos']['frases']
     caso('paso 2: un numero que falta en su respuesta es error (no se toma la puerta del paso 1)',
@@ -977,6 +1185,7 @@ def main():
         caso('las puertas salen de metadata.rol', ps.puertas(tmp) == {'a'}, str(ps.puertas(tmp)))
 
         fase1(ps, tmp)
+        fase_niveles(ps, tmp)
         fase2(ps, tmp)
         fase3(ps, tmp)
     finally:

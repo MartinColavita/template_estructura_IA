@@ -1,28 +1,38 @@
 #!/usr/bin/env python3
-"""Puerta de Skills: cada skill declara su seccion y cada seccion tiene una puerta, la unica con descripcion visible.
+"""Puerta de Skills en dos niveles: cada skill declara su rol (seccion) y su subseccion; cada rol tiene una puerta, la unica
+con descripcion visible, y cada subseccion con varias skills puede tener una subpuerta.
 
-    python -I bin/puerta-skills.py --medir [--json]   fase 0: que skills ve el modelo con descripcion y cuales solo
+    python -I bin/puerta-skills.py --medir [--modelo <id>] [--json]
+                                                       fase 0: que skills ve el modelo con descripcion y cuales solo
                                                        por nombre, en una sesion normal y en una aislada
     python -I bin/puerta-skills.py --verificar [--raiz DIR]
                                                        fase 1: secciones, puertas, indices y skillOverrides al dia
     python -I bin/puerta-skills.py --generar [--dry-run] [--raiz DIR]
-                                                       fase 1: escribe el indice de cada puerta y skillOverrides
-    python -I bin/puerta-skills.py --probar-modelo [--juego frases|frases-control] [--tanda 5] [--semilla N]
-                                   [--registrar] [--json] [--raiz DIR]
+                                                       fase 1: escribe el indice de cada puerta, skillOverrides y
+                                                       skills.disabled de .gemini/settings.json
+    python -I bin/puerta-skills.py --probar-modelo [--juego frases|frases-control] [--motor claude|gemini] [--modelo <id>] [--tanda 5]
+                                   [--semilla N] [--registrar] [--json] [--raiz DIR]
                                                        fase 2, LA SALIDA: el ruteo del modelo contra el corpus
                                                        (gasta cuota: a mano, nunca en el CI ni en el hook)
     python -I bin/puerta-skills.py --buscar "<pedido>" [--seccion S] [--top 5] [--json] [--raiz DIR]
                                                        orientativo: que skill atiende el pedido segun las palabras
                                                        (0 sugiere, 1 AMBIGUO, 2 sin candidatas)
     python -I bin/puerta-skills.py --probar [--juego frases|frases-control] [--json] [--raiz DIR]
-                                                       orientativo: el buscador contra el corpus de pedidos
+                                                       orientativo: el buscador contra el corpus de pedidos (sale con
+                                                       1 de forma permanente: NO es un chequeo; el chequeo es --verificar)
 
 Tres salidas, nunca dos:  0 = OK   1 = HALLAZGO   2 = SIN DATOS (sin claude, o la respuesta no se pudo leer)
 
 FASE 1 (el contrato). Cada skill de la fuente declara en su frontmatter
     metadata:
-      seccion: <seccion>
-      rol: puerta        # solo en la puerta de la seccion
+      seccion: <seccion>        # el rol: orquestador, analista, desarrollo
+      subseccion: <sub>         # nivel 2 (opcional: el orquestador no tiene)
+      rol: puerta | subpuerta   # puerta del rol, o puerta de una subseccion
+Dos niveles: la puerta del rol (rol: puerta) es la unica descripcion visible, y su indice agrupa por subseccion todas
+las skills del rol (la subpuerta primero), asi el modelo llega a cualquiera con una lectura; la subpuerta (rol:
+subpuerta) queda solo por nombre y tiene el indice de su subseccion. Gemini CLI no lee skillOverrides: --generar
+escribe skills.disabled en .gemini/settings.json SOLO si ese archivo ya existe (las que no son puerta, menos las
+subpuertas y las que GEMINI_ACTIVAS_POR_FLUJO de bin/verificar-skills.py deja activas, si el proyecto las declara).
 Una skill VENDIDA de terceros no se edita: su seccion va en ASIGNADAS. Cada seccion tiene UNA puerta, la unica
 con descripcion visible; las demas quedan "solo nombre" (skillOverrides de .claude/settings.json) y la puerta las
 conoce por su indice generado, references/indice-seccion.md (la primera oracion de cada descripcion), que su
@@ -57,7 +67,9 @@ puerta-de-skills (donde estan las respuestas) o una salida de herramienta muestr
 se cuenta y el veredicto queda en SIN DATOS. OK si en cada juego medido el acierto de skill es >= UMBRAL (90%) en
 total y en cada seccion de MIN_POR_SECCION (4) pedidos o mas (las mas chicas se informan, no deciden, y se avisa);
 HALLAZGO si no, o si el corpus nombra una skill que no existe; SIN DATOS sin claude, sin corpus o con una tanda
-contaminada o ilegible. --registrar agrega una fila por juego a puerta-de-skills/corridas.md. GASTA CUOTA de la
+contaminada o ilegible. Si una llamada falla por falta de cuota o por la autenticacion (bin/clasificar-fallo.py, M-114),
+la medicion se CORTA: SIN DATOS con la causa, sin registrar y sin seguir pidiendo; un contexto excedido no se reintenta.
+--registrar agrega una fila por juego a puerta-de-skills/corridas.md. GASTA CUOTA de la
 persona (una llamada por tanda, con lecturas): se corre a mano, nunca en el CI ni en el hook. El acierto del modelo
 se mide con --probar-modelo.
 
@@ -90,10 +102,13 @@ COMO MIDE (--medir). Abre dos sesiones de una vuelta con claude -p (la normal y 
 que clasifique cada skill de su listado en "con descripcion" o "solo nombre". Es el reporte del modelo, no un
 conteo de la herramienta: alcanza para comparar antes y despues. El veredicto lo da la sesion AISLADA (la del
 proyecto): HALLAZGO si alguna puerta queda solo por nombre; la normal se informa, porque depende de los plugins de
-cada maquina. Cuesta dos llamadas cortas de la cuota de la persona.
+cada maquina. Cuesta dos llamadas cortas de la cuota de la persona. El cupo del listado (skillListingBudgetFraction)
+es una fraccion de la VENTANA DE CONTEXTO del modelo: --modelo <id> mide con ese modelo; un cupo que alcanza con un
+modelo de ventana grande puede dejar puertas solo por nombre con uno de ventana chica (M-111).
 
-QUE NO HACE. --medir, --verificar, --buscar, --probar y --probar-modelo no modifican nada; --generar solo escribe (o borra) los indices y la clave
-skillOverrides (el resto de settings.json queda tal cual). Solo biblioteca estandar. ASCII puro.
+QUE NO HACE. --medir, --verificar, --buscar, --probar y --probar-modelo no modifican nada; --generar solo escribe (o borra) los indices, la clave
+skillOverrides (el resto de settings.json queda tal cual) y, si .gemini/settings.json existe, su skills.disabled (el resto
+queda tal cual); con ese archivo ilegible no escribe nada. Solo biblioteca estandar. ASCII puro.
 """
 
 import collections
@@ -110,6 +125,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 
 OK, HALLAZGO, SIN_DATOS = 0, 1, 2
@@ -129,6 +145,9 @@ SETTINGS = os.path.join('.claude', 'settings.json')
 MAX_RESUMEN = 300
 GENERAR = 'python -I bin/puerta-skills.py --generar'
 INTRO_INDICE = ('Lo genera `%s` con la primera oraci\u00f3n de cada descripci\u00f3n: no se edita a mano.' % GENERAR)
+INTRO_SUBS = ('Las skills van agrupadas por subsecci\u00f3n. Si una subsecci\u00f3n tiene su propia puerta (la primera de la '
+              'lista), esa puerta tiene su \u00edndice; elegir la skill de ac\u00e1 alcanza.')
+GEMINI = os.path.join('.gemini', 'settings.json')
 PEDIDO = ('Sin usar herramientas ni cargar ninguna skill: devolve SOLO un JSON con la forma '
           '{"con_descripcion":[nombres],"solo_nombre":[nombres]} clasificando cada skill que aparece en tu listado '
           'de skills disponibles segun si ves su descripcion o unicamente su nombre. Nada de texto fuera del JSON.')
@@ -166,6 +185,49 @@ def puertas(raiz):
 
 # ---------------------------------------------------------------------------------------------- fase 1: secciones
 
+_FALLO = []
+
+
+def _comun():
+    """bin/clasificar-fallo.py como modulo (M-114): POR QUE fallo una llamada al modelo."""
+    if not _FALLO:
+        spec = importlib.util.spec_from_file_location('clasificar_fallo', os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), 'clasificar-fallo.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _FALLO.append(mod)
+    return _FALLO[0]
+
+
+class CorteDeCorrida(Exception):
+    """El modelo no puede seguir contestando (sin cuota o con la autenticacion rota): pedir mas es gastar tiempo."""
+
+    def __init__(self, clase, detalle=''):
+        Exception.__init__(self, clase)
+        self.clase, self.detalle = clase, detalle
+
+
+def _fallo_de_salida(salida, error, codigo):
+    """Clase del fallo de una llamada (sin_cuota, autenticacion, contexto_excedido, servidor u otro), o None si anduvo.
+    `salida` es el stream-json. Fallo = un evento de error (o un result con is_error), o ninguna respuesta final; un
+    result de exito es exito aunque una herramienta haya fallado antes, y un codigo de salida distinto de 0 con una
+    respuesta sana no es un fallo."""
+    c = _comun()
+    if c.resultado_exitoso(salida):
+        return None
+    texto_error = c.texto_de_error_de_stream(salida)
+    tiene_resultado = '"type":"result"' in (salida or '').replace(' ', '')
+    if not texto_error and tiene_resultado:
+        return None
+    return c.clasificar_fallo(error, texto_error)
+
+
+def _detalle_de_fallo(salida, error):
+    """Lo que dijo la herramienta, corto y sin secretos (puede traer una clave en un mensaje de error)."""
+    texto = _comun().texto_de_error_de_stream(salida) or (error or '')
+    return re.sub(r'(?i)(key|token|secret|password|bearer)\S*\s*[:=]?\s*\S+', r'\1=[oculto]', ' '.join(texto.split()))[:300]
+
+
 _VS = []
 
 
@@ -183,7 +245,9 @@ def _verificar_skills():
 
 
 def _datos(raiz):
-    """{skill: {'seccion', 'rol', 'declarada', 'desc', 'texto'}} de cada skill de la fuente, por nombre."""
+    """{skill: {'seccion', 'sub', 'grupo', 'rol', 'declarada', 'desc', 'texto'}} de cada skill de la fuente, por nombre.
+    seccion = el rol (nivel 1); sub = la subseccion (nivel 2, o ''); grupo = 'seccion/sub' (o la seccion sola): la
+    etiqueta con que se cuentan los aciertos."""
     fm = _verificar_skills().frontmatter
     out = {}
     for n in sorted(propias(raiz)):
@@ -194,7 +258,10 @@ def _datos(raiz):
         meta = metadatos(texto)
         datos, _cuerpo = fm(texto)
         declarada = meta.get('seccion') or ''
-        out[n] = {'seccion': declarada or ASIGNADAS.get(n, ''), 'rol': meta.get('rol', ''), 'declarada': bool(declarada),
+        seccion = declarada or ASIGNADAS.get(n, '')
+        sub = meta.get('subseccion') or ''
+        out[n] = {'seccion': seccion, 'sub': sub, 'grupo': (seccion + '/' + sub) if (seccion and sub) else seccion,
+                  'rol': meta.get('rol', ''), 'declarada': bool(declarada),
                   'desc': (datos or {}).get('description', ''), 'texto': texto}
     return out
 
@@ -212,6 +279,27 @@ def _secciones(datos):
     for e in out.values():
         e['puerta'] = e['puertas'][0] if len(e['puertas']) == 1 else None
     return out
+
+
+def _subsecciones(datos):
+    """{(seccion, sub): {'subpuerta': nombre o None (si no hay una sola), 'subpuertas': [...], 'skills': [...]}}."""
+    out = {}
+    for n in sorted(datos):
+        d = datos[n]
+        if not d['seccion'] or not d['sub']:
+            continue
+        e = out.setdefault((d['seccion'], d['sub']), {'subpuerta': None, 'subpuertas': [], 'skills': []})
+        e['skills'].append(n)
+        if d['rol'] == 'subpuerta':
+            e['subpuertas'].append(n)
+    for e in out.values():
+        e['subpuerta'] = e['subpuertas'][0] if len(e['subpuertas']) == 1 else None
+    return out
+
+
+def subsecciones(raiz):
+    """{(seccion, sub): {'subpuerta', 'subpuertas', 'skills'}}, ordenadas."""
+    return _subsecciones(_datos(raiz))
 
 
 def secciones(raiz):
@@ -238,13 +326,41 @@ def resumen(desc):
     return (trozo[:corte] if corte > 0 else plano[:MAX_RESUMEN]).rstrip() + '...'
 
 
+def _linea(datos, n):
+    return '- `%s`: %s' % (n, resumen(datos[n]['desc']))
+
+
 def _indice(datos, secs, seccion):
+    """El indice de la puerta de una SECCION (nivel 1): todas las demas skills del rol. Si el rol tiene subsecciones, van
+    agrupadas por subseccion (la subpuerta primero, el resto por nombre): el modelo llega a cualquier skill del rol con
+    una sola lectura. Sin subsecciones, la lista plana de siempre."""
     e = secs.get(seccion) or {'puertas': [], 'skills': []}
     otras = [n for n in e['skills'] if n not in e['puertas']]
     if not otras:
         return None
     lineas = ['# \u00cdndice de la secci\u00f3n %s' % seccion, '', INTRO_INDICE, '']
-    lineas += ['- `%s`: %s' % (n, resumen(datos[n]['desc'])) for n in otras]
+    grupos = collections.OrderedDict()
+    for n in otras:
+        grupos.setdefault(datos[n]['sub'], []).append(n)
+    if list(grupos) == ['']:
+        return '\n'.join(lineas + [_linea(datos, n) for n in otras]) + '\n'
+    lineas += [INTRO_SUBS, '']
+    for sub in sorted(grupos, key=lambda x: (x == '', x)):
+        miembros = sorted(grupos[sub], key=lambda n: (datos[n]['rol'] != 'subpuerta', n))
+        lineas += ['## %s' % (sub or '(sin subsecci\u00f3n)'), '']
+        lineas += [_linea(datos, n) for n in miembros]
+        lineas.append('')
+    return '\n'.join(lineas).rstrip('\n') + '\n'
+
+
+def _indice_sub(datos, subs, seccion, sub):
+    """El indice de una SUBPUERTA (nivel 2): las demas skills de su subseccion. None si no tiene subpuerta o no hay otras."""
+    e = subs.get((seccion, sub)) or {'subpuerta': None, 'skills': []}
+    otras = [n for n in e['skills'] if n != e['subpuerta']]
+    if not e['subpuerta'] or not otras:
+        return None
+    lineas = ['# \u00cdndice de la subsecci\u00f3n %s (rol %s)' % (sub, seccion), '', INTRO_INDICE, '']
+    lineas += [_linea(datos, n) for n in otras]
     return '\n'.join(lineas) + '\n'
 
 
@@ -255,15 +371,24 @@ def indice_esperado(raiz, seccion):
     return _indice(datos, _secciones(datos), seccion)
 
 
-def _con_indice(datos, secs):
-    """{puerta: seccion} de las puertas que llevan indice: la unica puerta de una seccion de mas de una skill."""
-    return {secs[s]['puerta']: s for s in sorted(secs)
-            if secs[s]['puerta'] and len(secs[s]['skills']) > 1}
+def _con_indice(datos, secs, subs=None):
+    """{puerta: ('seccion', S) o ('sub', S, sub)} de las puertas que llevan indice: la unica puerta de una seccion de
+    mas de una skill, y la unica subpuerta de una subseccion de mas de una skill."""
+    subs = _subsecciones(datos) if subs is None else subs
+    out = {secs[s]['puerta']: ('seccion', s) for s in sorted(secs) if secs[s]['puerta'] and len(secs[s]['skills']) > 1}
+    for (s, sub), e in sorted(subs.items()):
+        if e['subpuerta'] and len(e['skills']) > 1:
+            out[e['subpuerta']] = ('sub', s, sub)
+    return out
 
 
-def _sobrantes(raiz, datos, secs):
+def _texto_indice(datos, secs, subs, clave):
+    return _indice(datos, secs, clave[1]) if clave[0] == 'seccion' else _indice_sub(datos, subs, clave[1], clave[2])
+
+
+def _sobrantes(raiz, datos, secs, subs=None):
     """Skills con references/indice-seccion.md que no les toca (seccion de una sola skill, o dejo de ser puerta)."""
-    con = _con_indice(datos, secs)
+    con = _con_indice(datos, secs, subs)
     return [n for n in sorted(datos) if n not in con and os.path.isfile(os.path.join(raiz, SKILLS, n, INDICE))]
 
 
@@ -271,7 +396,8 @@ def _overrides(datos):
     if not any(d['declarada'] for d in datos.values()):
         return {}
     # Las ASIGNADAS van name-only aunque no esten en la fuente: se instalan globales a pedido (M-084) y
-    # skillOverrides es solo por nombre, asi su descripcion no compite con la puerta en el listado.
+    # skillOverrides es solo por nombre, asi su descripcion no compite con la puerta en el listado. Las subpuertas
+    # tambien: la unica descripcion visible es la de la puerta del rol (nivel 1).
     nombres = set(n for n in datos if datos[n]['rol'] != 'puerta') | set(ASIGNADAS)
     return {n: 'name-only' for n in sorted(nombres)}
 
@@ -279,6 +405,18 @@ def _overrides(datos):
 def overrides_esperados(raiz):
     """{skill: 'name-only'} para cada skill de la fuente que no es puerta, ordenado. Vacio si no esta adoptada."""
     return _overrides(_datos(raiz))
+
+
+def gemini_esperado(raiz):
+    """Lo que tiene que decir skills.disabled de .gemini/settings.json: las skills que no son puerta menos las que
+    un flujo propio del proyecto activa por nombre (GEMINI_ACTIVAS_POR_FLUJO de bin/verificar-skills.py, si existe) y menos las SUBPUERTAS:
+    Gemini CLI no tiene "solo nombre" (no lee skillOverrides) y, con sola la puerta del rol a la vista, elegia peor
+    entre skills parecidas (medido en un proyecto que adopto la Puerta, M-111); con las subpuertas activas ve ademas la descripcion de cada
+    subseccion."""
+    datos = _datos(raiz)
+    activas = (set(getattr(_verificar_skills(), 'GEMINI_ACTIVAS_POR_FLUJO', ()))
+              | set(n for n in datos if datos[n]['rol'] == 'subpuerta'))
+    return sorted(set(_overrides(datos)) - activas)
 
 
 def _leer_settings(raiz):
@@ -299,7 +437,9 @@ def _rel(*partes):
 
 # Lo que --generar no arregla: con esto roto no escribe nada. (puerta-sin-indice tampoco lo arregla, pero no frena
 # la generacion: se corrige en el SKILL.md de la puerta.)
-ESTRUCTURA = ('sin-seccion', 'rol-invalido', 'sin-puerta', 'varias-puertas', 'settings')
+ESTRUCTURA = ('sin-seccion', 'rol-invalido', 'sin-puerta', 'varias-puertas', 'sin-subseccion', 'subpuerta-sin-subseccion',
+              'varias-subpuertas', 'settings')
+ROLES = ('puerta', 'subpuerta')
 
 
 def problemas(raiz):
@@ -313,10 +453,23 @@ def problemas(raiz):
             out.append(('sin-seccion', '%s no declara metadata.seccion (va en su frontmatter; si es una skill vendida, '
                                        'en ASIGNADAS de bin/puerta-skills.py)' % n))
     for n in sorted(datos):
-        if datos[n]['rol'] and datos[n]['rol'] != 'puerta':
-            out.append(('rol-invalido', '%s: metadata.rol "%s" (el unico valor es puerta, y solo en la puerta de su '
-                                        'seccion)' % (n, datos[n]['rol'])))
+        if datos[n]['rol'] and datos[n]['rol'] not in ROLES:
+            out.append(('rol-invalido', '%s: metadata.rol "%s" (los valores son puerta, la del rol, y subpuerta, la de una '
+                                        'subseccion)' % (n, datos[n]['rol'])))
+        elif datos[n]['rol'] == 'subpuerta' and not datos[n]['sub']:
+            out.append(('subpuerta-sin-subseccion', '%s es subpuerta y no declara metadata.subseccion' % n))
     secs = _secciones(datos)
+    subs = _subsecciones(datos)
+    for sec in sorted(secs):
+        if any(datos[n]['sub'] for n in secs[sec]['skills']):
+            for n in secs[sec]['skills']:
+                if not datos[n]['sub'] and datos[n]['rol'] != 'puerta':
+                    out.append(('sin-subseccion', '%s no declara metadata.subseccion, y la seccion %s tiene subsecciones '
+                                                  '(va una por skill, salvo la puerta del rol)' % (n, sec)))
+    for (sec, sub), e in sorted(subs.items()):
+        if len(e['subpuertas']) > 1:
+            out.append(('varias-subpuertas', 'la subseccion %s/%s tiene %d subpuertas (%s): va una sola'
+                                             % (sec, sub, len(e['subpuertas']), ' '.join(e['subpuertas']))))
     for sec in sorted(secs):
         e = secs[sec]
         if not e['puertas']:
@@ -325,21 +478,22 @@ def problemas(raiz):
         elif len(e['puertas']) > 1:
             out.append(('varias-puertas', 'la seccion %s tiene %d puertas (%s): va una sola'
                                           % (sec, len(e['puertas']), ' '.join(e['puertas']))))
-    con_indice = _con_indice(datos, secs)
-    for p, sec in sorted(con_indice.items()):
+    con_indice = _con_indice(datos, secs, subs)
+    for p, clave in sorted(con_indice.items()):
+        donde = ('la seccion %s (%d skills)' % (clave[1], len(secs[clave[1]]['skills'])) if clave[0] == 'seccion'
+                 else 'la subseccion %s/%s (%d skills)' % (clave[1], clave[2], len(subs[(clave[1], clave[2])]['skills'])))
         if PUNTERO not in datos[p]['texto']:
-            out.append(('puerta-sin-indice', 'el SKILL.md de %s, puerta de la seccion %s (%d skills), no nombra %s: las '
-                                              'demas quedan solo por nombre y nadie las rutea; va una linea que lo apunte'
-                                              % (p, sec, len(secs[sec]['skills']), PUNTERO)))
+            out.append(('puerta-sin-indice', 'el SKILL.md de %s, puerta de %s, no nombra %s: las demas quedan solo por '
+                                              'nombre y nadie las rutea; va una linea que lo apunte' % (p, donde, PUNTERO)))
         rel = _rel(SKILLS, p, INDICE)
         ruta = os.path.join(raiz, SKILLS, p, INDICE)
         actual = open(ruta, 'rb').read() if os.path.isfile(ruta) else None
         if actual is None:
             out.append(('indice', 'falta el indice de la puerta %s (%s): correr %s' % (p, rel, GENERAR)))
-        elif actual != _indice(datos, secs, sec).encode('utf-8'):
-            out.append(('indice', 'el indice de la puerta %s (%s) no esta al dia con las skills de su seccion: correr %s'
-                                  % (p, rel, GENERAR)))
-    for n in _sobrantes(raiz, datos, secs):
+        elif actual != _texto_indice(datos, secs, subs, clave).encode('utf-8'):
+            out.append(('indice', 'el indice de la puerta %s (%s) no esta al dia con las skills de %s: correr %s'
+                                  % (p, rel, donde, GENERAR)))
+    for n in _sobrantes(raiz, datos, secs, subs):
         out.append(('indice-sobrante', '%s tiene %s y no es la puerta de una seccion de varias skills: correr %s (lo borra)'
                                        % (n, _rel(SKILLS, n, INDICE), GENERAR)))
     try:
@@ -365,7 +519,38 @@ def problemas(raiz):
     if con:
         out.append(('puerta-con-override', '%s es puerta y tiene skillOverrides: una puerta no puede quedar solo por '
                                            'nombre (es la unica descripcion visible de su seccion)' % ' '.join(con)))
-    return out
+    return out + _problemas_gemini(raiz)
+
+
+def _leer_gemini(raiz):
+    """(dict, bytes) de .gemini/settings.json; (None, None) si no existe. ValueError si no es JSON."""
+    ruta = os.path.join(raiz, GEMINI)
+    if not os.path.isfile(ruta):
+        return None, None
+    raw = open(ruta, 'rb').read()
+    d = json.loads(raw.decode('utf-8-sig'))
+    if not isinstance(d, dict):
+        raise ValueError('no es un objeto JSON')
+    return d, raw
+
+
+def _problemas_gemini(raiz):
+    """skills.disabled de .gemini/settings.json tiene que ser gemini_esperado. Sin el archivo no se verifica (lo avisa
+    bin/verificar-skills.py)."""
+    try:
+        ajustes, _raw = _leer_gemini(raiz)
+    except ValueError as e:
+        return [('gemini', 'no pude leer %s: %s' % (_rel(GEMINI), e))]
+    if ajustes is None:
+        return []
+    actual = (ajustes.get('skills') or {}).get('disabled') if isinstance(ajustes.get('skills'), dict) else None
+    esperado = gemini_esperado(raiz)
+    if actual is None or sorted(actual) != esperado:
+        actual = actual if isinstance(actual, list) else []
+        faltan, sobran = sorted(set(esperado) - set(actual)), sorted(set(actual) - set(esperado))
+        return [('gemini', 'skills.disabled de %s no es el esperado (faltan: %s; sobran: %s): correr %s'
+                           % (_rel(GEMINI), ' '.join(faltan) or '-', ' '.join(sobran) or '-', GENERAR))]
+    return []
 
 
 def notas(raiz):
@@ -383,21 +568,28 @@ def generar(raiz, escribir=True):
     if not any(d['declarada'] for d in datos.values()):
         return [], []
     bloqueos = [p for p in problemas(raiz) if p[0] in ESTRUCTURA]
+    try:
+        _leer_gemini(raiz)
+    except ValueError as e:
+        # Un .gemini/settings.json ilegible se ve ANTES de escribir nada: sin esto, los indices y skillOverrides se
+        # escribian y la corrida se caia a mitad de camino (auditoria de M-111).
+        bloqueos.append(('gemini', 'no pude leer %s: %s' % (_rel(GEMINI), e)))
     if bloqueos:
         return bloqueos, []
     cambios = []
     secs = _secciones(datos)
-    for n in _sobrantes(raiz, datos, secs):
+    subs = _subsecciones(datos)
+    for n in _sobrantes(raiz, datos, secs, subs):
         ruta = os.path.join(raiz, SKILLS, n, INDICE)
         cambios.append((_rel(SKILLS, n, INDICE), open(ruta, 'rb').read(), None))
         if escribir:
             os.remove(ruta)
             if not os.listdir(os.path.dirname(ruta)):
                 os.rmdir(os.path.dirname(ruta))
-    for p, sec in sorted(_con_indice(datos, secs).items()):
+    for p, clave in sorted(_con_indice(datos, secs, subs).items()):
         ruta = os.path.join(raiz, SKILLS, p, INDICE)
         actual = open(ruta, 'rb').read() if os.path.isfile(ruta) else None
-        nuevo = _indice(datos, secs, sec).encode('utf-8')
+        nuevo = _texto_indice(datos, secs, subs, clave).encode('utf-8')
         if actual != nuevo:
             cambios.append((_rel(SKILLS, p, INDICE), actual, nuevo))
             if escribir:
@@ -409,7 +601,7 @@ def generar(raiz, escribir=True):
     actual = (ajustes or {}).get('skillOverrides')
     if not isinstance(actual, dict) or list(actual.items()) != list(esperado.items()):
         if actual is None and not esperado:
-            return [], cambios
+            return [], cambios + _generar_gemini(raiz, escribir)
         nuevo_d = dict(ajustes or {})
         if esperado:
             nuevo_d['skillOverrides'] = esperado
@@ -427,7 +619,31 @@ def generar(raiz, escribir=True):
                 os.makedirs(os.path.dirname(os.path.join(raiz, SETTINGS)), exist_ok=True)
                 with open(os.path.join(raiz, SETTINGS), 'wb') as h:
                     h.write(nuevo)
-    return [], cambios
+    return [], cambios + _generar_gemini(raiz, escribir)
+
+
+def _generar_gemini(raiz, escribir):
+    """[(ruta, antes, despues)] de skills.disabled de .gemini/settings.json (solo si el archivo ya existe: el resto del
+    archivo queda tal cual)."""
+    ajustes, raw = _leer_gemini(raiz)
+    if ajustes is None:
+        return []
+    esperado = gemini_esperado(raiz)
+    skills = ajustes.get('skills') if isinstance(ajustes.get('skills'), dict) else {}
+    if skills.get('disabled') == esperado:
+        return []
+    nuevo_d = dict(ajustes)
+    nuevo_d['skills'] = dict(skills, disabled=esperado)
+    texto = json.dumps(nuevo_d, indent=2, ensure_ascii=not any(b > 127 for b in raw))
+    if raw.endswith(b'\n'):
+        texto += '\n'
+    if b'\r\n' in raw:
+        texto = texto.replace('\n', '\r\n')
+    nuevo = texto.encode('utf-8')
+    if escribir:
+        with open(os.path.join(raiz, GEMINI), 'wb') as h:
+            h.write(nuevo)
+    return [(_rel(GEMINI), raw, nuevo)]
 
 
 def _diferencia(antes, despues):
@@ -452,8 +668,8 @@ def main_verificar(raiz):
         return OK
     probs = problemas(raiz)
     secs = secciones(raiz)
-    print('%s -- Puerta de Skills: %d secciones, %d skills, %d problema(s)'
-          % ('HALLAZGO' if probs else 'OK', len(secs), len(propias(raiz)), len(probs)))
+    print('%s -- Puerta de Skills: %d secciones, %d subsecciones, %d skills, %d problema(s)'
+          % ('HALLAZGO' if probs else 'OK', len(secs), len(subsecciones(raiz)), len(propias(raiz)), len(probs)))
     for c, t in probs:
         print('  HALLAZGO %s: %s' % (c, t))
     for n in notas(raiz):
@@ -500,6 +716,20 @@ PUERTA_DIR = os.path.join('cerebro-digital', 'configuracion-ia', 'puerta-de-skil
 SINONIMOS = os.path.join(PUERTA_DIR, 'sinonimos.md')
 JUEGOS = (('frases', os.path.join(PUERTA_DIR, 'frases.md')),
           ('frases-control', os.path.join(PUERTA_DIR, 'frases-control.md')))
+
+
+def juegos_de(raiz):
+    """JUEGOS y, ademas, cada juego de control extra que exista: frases-control-<n>.md (M-116). Un segundo control a
+    ciegas, escrito por OTRO agente que no vio las skills, es el de la decision final: no se usa para ajustar nada. Si
+    no existe, no se pide (los dos de JUEGOS si: sin ellos es SIN DATOS)."""
+    extra = []
+    carpeta = os.path.join(raiz, PUERTA_DIR)
+    if os.path.isdir(carpeta):
+        for f in sorted(os.listdir(carpeta), key=lambda x: (len(x), x)):
+            m = re.fullmatch(r'(frases-control-\d+)\.md', f)
+            if m:
+                extra.append((m.group(1), os.path.join(PUERTA_DIR, f)))
+    return tuple(JUEGOS) + tuple(extra)
 # BM25F: cada campo suma su frecuencia con su peso, normalizada por el largo del campo, y se satura una sola vez.
 K1, B = 1.2, 0.75
 # Lo que mas dice cuando usar una skill son sus frases de disparo (las que la descripcion pone entre comillas), despues
@@ -667,8 +897,10 @@ def indice_busqueda(raiz):
     for n in sorted(datos):
         # La puerta repite en su descripcion las frases de las skills de su seccion: esas cuentan para la skill (la
         # mas especifica), no para la puerta. Se comparan como conjunto de terminos ya normalizados.
-        if datos[n]['rol'] == 'puerta' and datos[n]['seccion']:
-            ajenas = set(frozenset(f) for o in datos if o != n and datos[o]['seccion'] == datos[n]['seccion']
+        if datos[n]['rol'] in ('puerta', 'subpuerta') and datos[n]['seccion']:
+            # la puerta del rol (nivel 1) repite las de todo el rol; una subpuerta, las de su subseccion
+            clave = 'seccion' if datos[n]['rol'] == 'puerta' else 'grupo'
+            ajenas = set(frozenset(f) for o in datos if o != n and datos[o][clave] == datos[n][clave]
                          for f in frases[o] if f)
             frases[n] = [f for f in frases[n] if frozenset(f) not in ajenas]
     docs, df = {}, collections.Counter()
@@ -683,7 +915,7 @@ def indice_busqueda(raiz):
     total = len(docs)
     prom = {f: (sum(d[f][1] for d in docs.values()) / float(total)) if total else 0.0 for f, _w in PESOS}
     return {'docs': docs, 'df': df, 'n': total, 'prom': prom, 'sinonimos': sin,
-            'seccion': {n: datos[n]['seccion'] or SIN_SECCION for n in datos}}
+            'seccion': {n: datos[n]['grupo'] or SIN_SECCION for n in datos}}
 
 
 def _puntaje(ix, doc, consulta):
@@ -722,7 +954,7 @@ def buscar(raiz_o_indice, pedido, seccion=None, top=TOP):
     consulta = sorted(set(terminos(pedido, ix['sinonimos'])))
     cands = []
     for n in sorted(ix['docs']):
-        if seccion and ix['seccion'][n] != seccion:
+        if seccion and ix['seccion'][n] != seccion and not ix['seccion'][n].startswith(seccion + '/'):
             continue
         p = _puntaje(ix, ix['docs'][n], consulta)
         if p > 0:
@@ -799,7 +1031,7 @@ def probar(raiz, juego=None):
     DATOS si falta un juego; si no, OK. Con juego, solo ese (el otro ni se lee)."""
     ix = indice_busqueda(raiz)
     juegos, corpus, faltan, avisos = {}, [], [], []
-    for nombre, rel in JUEGOS:
+    for nombre, rel in juegos_de(raiz):
         if juego and nombre != juego:
             continue
         juego_actual = nombre
@@ -877,19 +1109,22 @@ def main_buscar(raiz, args):
     return rc
 
 
-NO_MIRA_PROBAR = ('  Lo que este script NO mira: si el corpus se parece a como pide la gente de verdad; un acierto alto '
+NO_MIRA_PROBAR = ('  --probar es ORIENTATIVO (un buscador por palabras, con su propio piso): que salga con 1 es lo esperado y no es un chequeo; '
+                  'el chequeo de la Puerta es --verificar, y el del ruteo del modelo, --probar-modelo.\n'
+                  '  Lo que este script NO mira: si el corpus se parece a como pide la gente de verdad; un acierto alto '
                   'sobre frases escritas por quien conoce las skills no garantiza el uso real.')
 
 
-def _juego_arg(args):
+def _juego_arg(args, raiz=RAIZ):
     """(juego o None, error o None) de --juego: sin valor, o con uno que no es un juego, es un error."""
     if '--juego' not in args:
         return None, None
+    nombres = [n for n, _r in juegos_de(raiz)]
     juego = _valor(args, '--juego')
     if not juego or juego.startswith('--'):
-        return None, '--juego sin valor (hay: %s)' % ', '.join(n for n, _r in JUEGOS)
-    if juego not in [n for n, _r in JUEGOS]:
-        return None, 'el juego "%s" no existe (hay: %s)' % (juego, ', '.join(n for n, _r in JUEGOS))
+        return None, '--juego sin valor (hay: %s)' % ', '.join(nombres)
+    if juego not in nombres:
+        return None, 'el juego "%s" no existe (hay: %s)' % (juego, ', '.join(nombres))
     return juego, None
 
 
@@ -909,7 +1144,7 @@ def main_probar(raiz, args):
     if not os.path.isdir(os.path.join(raiz, SKILLS)):
         print('SIN DATOS -- no hay fuente de skills (%s) en %s' % (_rel(SKILLS), raiz))
         return SIN_DATOS
-    juego, error = _juego_arg(args)
+    juego, error = _juego_arg(args, raiz)
     if error:
         print('SIN DATOS -- %s' % error)
         return SIN_DATOS
@@ -1040,6 +1275,27 @@ def leer_stream(texto):
     return resultado, usos, salidas
 
 
+def leer_stream_gemini(texto):
+    """Lo mismo que leer_stream, para la salida stream-json de gemini -p: los eventos message (role assistant, con la
+    respuesta en pedazos), tool_use (tool_name y parameters) y tool_result (output)."""
+    resultado, usos, salidas = '', [], []
+    for linea in texto.splitlines():
+        i = linea.find('{')
+        try:
+            d = json.loads(linea[i:]) if i >= 0 else None
+        except ValueError:
+            continue
+        if not isinstance(d, dict):
+            continue
+        if d.get('type') == 'message' and d.get('role') == 'assistant' and isinstance(d.get('content'), str):
+            resultado += d['content']
+        elif d.get('type') == 'tool_use':
+            usos.append({'name': d.get('tool_name'), 'input': d.get('parameters')})
+        elif d.get('type') == 'tool_result':
+            salidas.append(d.get('output'))
+    return resultado, usos, salidas
+
+
 def respuesta(texto):
     """{numero: skill} del JSON que devolvio el modelo, o None si no hay uno legible."""
     m = re.search(r'\{.*\}', texto or '', re.S)
@@ -1090,7 +1346,7 @@ def _uso_corto(u, raiz):
     inp = u.get('input') if isinstance(u.get('input'), dict) else {}
     base = raiz.replace('\\', '/').rstrip('/') + '/'
     partes = []
-    for k in ('file_path', 'pattern', 'path', 'glob'):
+    for k in ('file_path', 'absolute_path', 'dir_path', 'pattern', 'path', 'glob'):
         v = inp.get(k)
         if isinstance(v, str) and v:
             v = v.replace('\\', '/')
@@ -1111,9 +1367,9 @@ def _contar(seccion_de, medidas, juego, avisos):
     return _cerrar(j, juego, avisos)
 
 
-def _correr_tanda(ejecutar, texto, raiz, herramientas, contaminadas, ilegibles, etiqueta):
+def _correr_tanda(ejecutar, texto, raiz, herramientas, contaminadas, ilegibles, etiqueta, leer=None):
     """{numero: skill} de una tanda, o None si quedo contaminada o sin JSON legible (y lo anota)."""
-    res, usos, salidas = leer_stream(ejecutar(texto) or '')
+    res, usos, salidas = (leer or leer_stream)(ejecutar(texto) or '')
     for u in usos:
         herramientas[_uso_corto(u, raiz)] += 1
     malas = contaminacion(usos, salidas)
@@ -1126,18 +1382,32 @@ def _correr_tanda(ejecutar, texto, raiz, herramientas, contaminadas, ilegibles, 
     return resp
 
 
-def _cargado(raiz, datos, secs, puerta):
-    """(SKILL.md, indice) de una puerta, como los tendria cargados al entrar: el indice del disco si esta, si no el
-    que generaria --generar."""
+def _cargado(raiz, datos, secs, puerta, subs=None):
+    """(SKILL.md, indice) de una puerta (del rol o de una subseccion), como los tendria cargados al entrar: el indice
+    del disco si esta, si no el que generaria --generar."""
     ruta = os.path.join(raiz, SKILLS, puerta, INDICE)
     if os.path.isfile(ruta):
         indice = open(ruta, encoding='utf-8', errors='replace').read()
     else:
-        indice = _indice(datos, secs, datos[puerta]['seccion']) or ''
+        subs = _subsecciones(datos) if subs is None else subs
+        clave = _con_indice(datos, secs, subs).get(puerta)
+        indice = (_texto_indice(datos, secs, subs, clave) if clave else '') or ''
     return datos[puerta]['texto'], indice
 
 
-def probar_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=SEMILLA):
+def probar_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=SEMILLA, leer=None, motor='claude'):
+    """Mide el ruteo del modelo (ver _medir_modelo). Si el modelo se queda sin cuota o falla la autenticacion
+    (CorteDeCorrida desde el ejecutor), la medicion se CORTA: veredicto SIN DATOS, `corte` con la causa, y nada de lo
+    que faltaba cuenta."""
+    try:
+        return _medir_modelo(raiz, juego, tanda, ejecutar, semilla, leer, motor)
+    except CorteDeCorrida as e:
+        return {'veredicto': SIN_DATOS, 'motor': motor, 'umbral': UMBRAL, 'semilla': semilla, 'tanda': tanda,
+                'versiones': {}, 'juegos': {}, 'pasos': {}, 'corpus': [], 'faltan': [], 'contaminadas': [],
+                'ilegibles': [], 'avisos': [], 'herramientas': {}, 'corte': {'clase': e.clase, 'detalle': e.detalle}}
+
+
+def _medir_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=SEMILLA, leer=None, motor='claude'):
     """Le pasa al modelo los pedidos de cada juego por tandas (ver tandas) y cuenta como con --probar. ejecutar(pedido)
     -> la salida stream-json de claude -p (en las pruebas, uno de mentira). Una tanda contaminada (ver contaminacion)
     o sin JSON legible no se cuenta y deja el veredicto en SIN DATOS; si no, HALLAZGO si un juego no llega a UMBRAL
@@ -1146,15 +1416,17 @@ def probar_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=S
     DOS PASOS, como en una sesion real: el paso 1 elige con lo que el modelo ve (las puertas); si contesta la puerta
     de una seccion de varias skills, el pedido pasa al paso 2 (pedido_paso2: la puerta con su SKILL.md y su indice
     cargados elige adentro). El veredicto es sobre la respuesta FINAL (la del paso 2 si lo hubo); 'pasos' informa
-    cada uno: paso 1 (acierto de skill y de seccion, cuantos fueron a una puerta) y paso 2 (cuantos y su acierto)."""
+    cada uno: paso 1 (acierto de skill y de seccion, cuantos fueron a una puerta) y paso 2 (cuantos y su acierto).
+    leer = el lector de la salida del motor (leer_stream para claude, leer_stream_gemini para gemini); motor se informa."""
     datos = _datos(raiz)
     secs = _secciones(datos)
-    con_paso2 = set(secs[s]['puerta'] for s in secs if secs[s]['puerta'] and len(secs[s]['skills']) > 1)
-    seccion_de = dict((n, datos[n]['seccion'] or SIN_SECCION) for n in datos)
+    subs = _subsecciones(datos)
+    con_paso2 = set(_con_indice(datos, secs, subs))
+    seccion_de = dict((n, datos[n]['grupo'] or SIN_SECCION) for n in datos)
     seccion_de[ESPERADA_NINGUNA] = ESPERADA_NINGUNA
     juegos, corpus, faltan, contaminadas, ilegibles, avisos, pasos, versiones = {}, [], [], [], [], [], {}, {}
     herramientas = collections.Counter()
-    for nombre, rel in JUEGOS:
+    for nombre, rel in juegos_de(raiz):
         if juego and nombre != juego:
             continue
         ruta = os.path.join(raiz, rel)
@@ -1173,7 +1445,7 @@ def probar_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=S
         paso1 = []  # [(pedido, esperada, obtenida en el paso 1)]
         for i, t in enumerate(tandas(validas, tanda, semilla), 1):
             resp = _correr_tanda(ejecutar, pedido_modelo(t), raiz, herramientas, contaminadas, ilegibles,
-                                 {'juego': nombre, 'paso': 1, 'tanda': i})
+                                 {'juego': nombre, 'paso': 1, 'tanda': i}, leer)
             if resp is not None:
                 paso1 += [(p, e, normalizar_skill(resp.get(str(n), ''))) for n, p, e in t]
         # paso 2: los que fueron a una puerta de varias skills, agrupados por puerta
@@ -1184,10 +1456,10 @@ def probar_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=S
         final, caidos = {}, set()
         p2 = {'quedo': {'pedidos': 0, 'aciertos': 0}, 'adentro': {'pedidos': 0, 'aciertos': 0}}
         for puerta in sorted(por_puerta):
-            skill_md, indice = _cargado(raiz, datos, secs, puerta)
+            skill_md, indice = _cargado(raiz, datos, secs, puerta, subs)
             for i, t in enumerate(tandas(por_puerta[puerta], tanda, semilla), 1):
                 resp = _correr_tanda(ejecutar, pedido_paso2(puerta, skill_md, indice, t), raiz, herramientas,
-                                     contaminadas, ilegibles, {'juego': nombre, 'paso': 2, 'puerta': puerta, 'tanda': i})
+                                     contaminadas, ilegibles, {'juego': nombre, 'paso': 2, 'puerta': puerta, 'tanda': i}, leer)
                 for n, _p, e, k in t:
                     if resp is None:
                         caidos.add(k)
@@ -1214,7 +1486,7 @@ def probar_modelo(raiz, juego=None, tanda=MODELO_TANDA, ejecutar=None, semilla=S
         rc = SIN_DATOS
     else:
         rc = OK
-    return {'veredicto': rc, 'umbral': UMBRAL, 'semilla': semilla, 'tanda': tanda, 'versiones': versiones,
+    return {'veredicto': rc, 'motor': motor, 'umbral': UMBRAL, 'semilla': semilla, 'tanda': tanda, 'versiones': versiones,
             'juegos': juegos, 'pasos': pasos,
             'corpus': corpus, 'faltan': faltan, 'contaminadas': contaminadas, 'ilegibles': ilegibles, 'avisos': avisos,
             'herramientas': dict(sorted(herramientas.items(), key=lambda x: (-x[1], x[0])))}
@@ -1278,7 +1550,7 @@ def registrar(raiz, rep, fecha):
         version = '%d pedidos, sha256 %s' % (ver['pedidos'], ver['sha256']) if ver else '-'
         fallas = '; '.join(_falla(f) for f in j['fallan']) or '-'
         filas.append('| %s | %s | %s | %s | %s | %s | %s | %d | %d | %s | %s | %d | %s | %s | %s |\n'
-                     % (fecha, nombre, version, rep['semilla'], rep['tanda'], _pct(j['aciertos'], j['pedidos']),
+                     % (fecha, nombre + (' (%s)' % ', '.join(x for x in (rep['motor'] if rep.get('motor', 'claude') != 'claude' else None, rep.get('modelo')) if x) if (rep.get('motor', 'claude') != 'claude' or rep.get('modelo')) else ''), version, rep['semilla'], rep['tanda'], _pct(j['aciertos'], j['pedidos']),
                         _pct(j['seccion_aciertos'], j['pedidos']), cont, ileg,
                         _pct(pa1['seccion_aciertos'], pa1['pedidos']), _pct(pa1['aciertos'], pa1['pedidos']),
                         pa1.get('a_puerta', 0), _pct(quedo['aciertos'], quedo['pedidos']),
@@ -1295,8 +1567,8 @@ def registrar(raiz, rep, fecha):
     return ruta
 
 
-def _ejecutor(raiz, exe):
-    extra = linea_modelo(raiz)
+def _ejecutor(raiz, exe, modelo=None):
+    extra = linea_modelo(raiz) + (['--model', modelo] if modelo else [])
 
     def correr(pedido):
         try:
@@ -1306,9 +1578,67 @@ def _ejecutor(raiz, exe):
                                stdin=subprocess.DEVNULL, timeout=900)
         except (OSError, subprocess.TimeoutExpired):
             return ''
+        clase = _fallo_de_salida(r.stdout, r.stderr, r.returncode)
+        if clase in _comun().CORTA_LA_CORRIDA:
+            raise CorteDeCorrida(clase, _detalle_de_fallo(r.stdout, r.stderr))
         sys.stderr.write('.')
         sys.stderr.flush()
         return r.stdout or ''
+    return correr
+
+
+GEMINI_INTENTOS = 3
+MOTORES = ('claude', 'gemini')
+# Gemini CLI: lo mismo que bin/probar-reglas.py (solo lectura, ningun MCP, modo plan, que pisa un yolo de la
+# configuracion del usuario). Corre en la raiz del proyecto: ahi lee .gemini/settings.json (skills.disabled) y
+# ve las skills que ve una sesion real. Sin hooks que apagar; la carpeta del corpus no se puede negar, asi que
+# la guarda de contaminacion es la unica linea (una tanda que la toca es SIN DATOS).
+GEMINI_TOOLS = 'activate_skill,read_file,read_many_files,glob,search_file_content,grep_search,list_directory'
+
+
+def _comando_gemini(exe):
+    """[exe] tal cual, o [node, gemini.js] si exe es el .cmd de npm: en Windows el .cmd pasa por cmd.exe, que corta el
+    argumento en el primer salto de linea, y el pedido de --probar-modelo es una lista de varias lineas."""
+    if os.name == 'nt' and exe.lower().endswith(('.cmd', '.bat')):
+        js = os.path.join(os.path.dirname(exe), 'node_modules', '@google', 'gemini-cli', 'bundle', 'gemini.js')
+        nodo = shutil.which('node')
+        if nodo and os.path.isfile(js):
+            return [nodo, js]
+    return [exe]
+
+
+def _ejecutor_gemini(raiz, exe, modelo=None):
+    # Gemini CLI contesta vacio cuando el servicio esta saturado (429, cupo, otra corrida en paralelo):
+    # sin un evento "result" se espera y se reintenta (hasta GEMINI_INTENTOS) antes de darlo por ilegible.
+    def correr(pedido):
+        salida = ''
+        for intento in range(GEMINI_INTENTOS):
+            clase, error = None, ''
+            try:
+                r = subprocess.run(_comando_gemini(exe) + ['-p', pedido, '--output-format', 'stream-json',
+                                                           '--approval-mode', 'plan', '--allowed-tools', GEMINI_TOOLS,
+                                                           '--allowed-mcp-server-names', 'ninguno-a-proposito']
+                                   + (['-m', modelo] if modelo else []),
+                                   cwd=raiz, capture_output=True, text=True, encoding='utf-8', errors='replace',
+                                   stdin=subprocess.DEVNULL, timeout=900)
+                salida, error = r.stdout or '', r.stderr or ''
+                clase = _fallo_de_salida(salida, error, r.returncode)
+            except (OSError, subprocess.TimeoutExpired):
+                salida = ''
+            if clase in _comun().CORTA_LA_CORRIDA:
+                # Sin cuota o sin autenticacion: reintentar (y esperar) no la devuelve. Se corta la medicion (M-114).
+                raise CorteDeCorrida(clase, _detalle_de_fallo(salida, error))
+            if clase in _comun().NO_SE_REINTENTA:
+                break                          # el mismo pedido, igual de grande, falla igual
+            if clase is None and '"type":"result"' in salida.replace(' ', ''):
+                break
+            sys.stderr.write('r')
+            sys.stderr.flush()
+            if intento + 1 < GEMINI_INTENTOS:
+                time.sleep(30 * (intento + 1))
+        sys.stderr.write('.')
+        sys.stderr.flush()
+        return salida
     return correr
 
 
@@ -1316,7 +1646,7 @@ def main_probar_modelo(raiz, args):
     if not os.path.isdir(os.path.join(raiz, SKILLS)):
         print('SIN DATOS -- no hay fuente de skills (%s) en %s' % (_rel(SKILLS), raiz))
         return SIN_DATOS
-    juego, error = _juego_arg(args)
+    juego, error = _juego_arg(args, raiz)
     if error:
         print('SIN DATOS -- %s' % error)
         return SIN_DATOS
@@ -1332,20 +1662,45 @@ def main_probar_modelo(raiz, args):
     except (TypeError, ValueError):
         print('SIN DATOS -- --semilla espera un numero entero')
         return SIN_DATOS
-    exe = shutil.which('claude')
-    if not exe:
-        print('SIN DATOS -- no se encontro el comando claude en el PATH')
+    motor = _valor(args, '--motor') if '--motor' in args else 'claude'
+    if motor not in MOTORES:
+        print('SIN DATOS -- --motor espera %s' % ' o '.join(MOTORES))
         return SIN_DATOS
-    rep = probar_modelo(raiz, juego, tanda, _ejecutor(raiz, exe), semilla)
+    exe = shutil.which(motor)
+    if not exe:
+        print('SIN DATOS -- no se encontro el comando %s en el PATH' % motor)
+        return SIN_DATOS
+    modelo = _valor(args, '--modelo') if '--modelo' in args else None
+    if '--modelo' in args and not modelo:
+        print('SIN DATOS -- --modelo espera el id exacto del modelo')
+        return SIN_DATOS
+    if motor == 'gemini':
+        rep = probar_modelo(raiz, juego, tanda, _ejecutor_gemini(raiz, exe, modelo), semilla, leer_stream_gemini, motor)
+    else:
+        rep = probar_modelo(raiz, juego, tanda, _ejecutor(raiz, exe, modelo), semilla, None, motor)
+    rep['modelo'] = modelo
     rc = rep['veredicto']
+    corte = rep.get('corte')
+    if corte:
+        # No se registra en corridas.md: no se midio nada. Lo que faltaba queda SIN DATOS, nunca OK (M-114).
+        if '--json' in args:
+            print(json.dumps(dict(rep, veredicto=NOMBRES[rc]), ensure_ascii=False, indent=2))
+        else:
+            print('SIN DATOS -- la medicion del ruteo (%s%s) se CORTO: %s.' % (
+                motor, ' ' + modelo if modelo else '', _comun().explicar_fallo(corte['clase'])))
+            if corte.get('detalle'):
+                print('  lo que dijo la herramienta: %s' % corte['detalle'])
+            print('  No se midio nada: lo que faltaba queda SIN DATOS (no es OK), y no se registra. Se corto en seco para '
+                  'no seguir gastando pedidos que fallan igual.')
+        return rc
     if '--registrar' in args:
         ruta = registrar(raiz, rep, datetime.date.today().isoformat())
         sys.stderr.write('\nregistrado en %s\n' % ruta)
     if '--json' in args:
         print(json.dumps(dict(rep, veredicto=NOMBRES[rc]), ensure_ascii=False, indent=2))
         return rc
-    print('%s -- ruteo del MODELO (sesion aislada) contra el corpus (umbral %d%% de skill por juego y por seccion; '
-          'semilla %d, tandas de %d)' % (NOMBRES[rc], int(UMBRAL * 100), rep['semilla'], rep['tanda']))
+    print('%s -- ruteo del MODELO (%s%s, sesion aislada) contra el corpus (umbral %d%% de skill por juego y por seccion; '
+          'semilla %d, tandas de %d)' % (NOMBRES[rc], motor, ' ' + modelo if modelo else '', int(UMBRAL * 100), rep['semilla'], rep['tanda']))
     _avisos(rep)
     for c in rep['contaminadas']:
         print('  SIN DATOS %s paso %d tanda %d: el modelo toco el corpus (no se cuenta): %s'
@@ -1428,7 +1783,7 @@ def _sesion_proyecto():
     return mod
 
 
-def medir(raiz):
+def medir(raiz, modelo=None):
     exe = shutil.which('claude')
     if not exe:
         return None
@@ -1441,7 +1796,8 @@ def medir(raiz):
         ruta = os.path.join(carpeta, nombre + '.json')
         with open(ruta, 'w', encoding='utf-8') as h:
             try:
-                subprocess.run([exe, '-p', PEDIDO, '--output-format', 'json', '--max-turns', '1'] + extra, cwd=raiz,
+                subprocess.run([exe, '-p', PEDIDO, '--output-format', 'json', '--max-turns', '1']
+                               + (['--model', modelo] if modelo else []) + extra, cwd=raiz,
                                stdout=h, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, timeout=300)
             except (OSError, subprocess.TimeoutExpired):
                 pass
@@ -1477,7 +1833,11 @@ def main():
     if '--medir' not in args:
         print(__doc__)
         return SIN_DATOS
-    m = medir(RAIZ)
+    modelo = _valor(args, '--modelo') if '--modelo' in args else None
+    if '--modelo' in args and not modelo:
+        print('SIN DATOS -- --modelo espera el id exacto del modelo')
+        return SIN_DATOS
+    m = medir(RAIZ, modelo)
     if m is None:
         print('SIN DATOS -- no se encontro el comando claude en el PATH')
         return SIN_DATOS

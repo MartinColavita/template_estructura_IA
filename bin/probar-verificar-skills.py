@@ -85,6 +85,80 @@ def main():
     skill(solo_bien, 'bien', '---\nname: bien\ndescription: "Hace algo util."\n---\n')
     rc, out = correr(solo_bien)
     caso('solo skills bien formadas: 0 y OK', rc == 0 and out.startswith('OK'), out[:200])
+    caso('sin AGENTS.md el nucleo dice que no se verifico (no lo da por al dia) (M-111)',
+         'nucleo: no se verifico (no hay AGENTS.md)' in out, out[:300])
+    with open(os.path.join(solo_bien, 'AGENTS.md'), 'w', encoding='utf-8', newline='\n') as h:
+        h.write('# Nucleo\n\n' + 'x' * (23 * 1024))
+    rc, out = correr(solo_bien)
+    caso('AGENTS.md sobre su techo: HALLAZGO (1) del nucleo (M-111)', rc == 1 and 'HALLAZGO nucleo nucleo-grande' in out, out[:400])
+    os.remove(os.path.join(solo_bien, 'AGENTS.md'))
+    # M-114: ningun modelo fijo en una skill ni en un agente
+    fijo = tempfile.mkdtemp(prefix='probar-skills-modelo-')
+    skill(fijo, 'bien', '---\nname: bien\ndescription: "Hace algo."\n---\n\nSe lanza con `gemini -p "x" -m gemini-2.5-pro`.\n'
+                        'Con --modelo <id> se elige otro (texto, no un modelo fijo).\n')
+    rc, out = correr(fijo)
+    caso('una skill con -m gemini-2.5-pro: HALLAZGO modelo, con el archivo y la linea',
+         rc == 1 and 'HALLAZGO modelo' in out and 'bien/SKILL.md:6' in out and 'gemini-2.5-pro' in out, out[:500])
+    skill(fijo, 'bien', '---\nname: bien\ndescription: "Hace algo."\n---\n\nCon --modelo <id> o -m <el que elija la persona>.\n')
+    os.makedirs(os.path.join(fijo, 'cerebro-digital', 'configuracion-ia', 'agentes'))
+    with open(os.path.join(fijo, 'cerebro-digital', 'configuracion-ia', 'agentes', 'a.md'), 'w', encoding='utf-8') as h:
+        h.write('---\nname: a\nmodel: opus\n---\nAgente.\n')
+    rc, out = correr(fijo)
+    caso('un agente con model: opus (no inherit): HALLAZGO; "--modelo <id>" no es un modelo fijo',
+         rc == 1 and 'model: opus' in out and 'SKILL.md' not in out.split('HALLAZGO modelo')[-1].split('\n')[0], out[:500])
+    with open(os.path.join(fijo, 'cerebro-digital', 'configuracion-ia', 'agentes', 'a.md'), 'w', encoding='utf-8') as h:
+        h.write('---\nname: a\nmodel: inherit\n---\nAgente.\n')
+    rc, out = correr(fijo)
+    caso('agente con model: inherit y skill sin modelo: modelos ninguno fijo', 'modelos: ninguno fijo' in out, out[:300])
+    # M-115: el default del equipo (tabla de CLAUDE.md y .claude/settings.json) tiene que decir lo mismo
+    tabla = ('# CLAUDE\n\n## Modelos por tipo de trabajo (Claude Code)\n\n| Trabajo | Qui\u00e9n | Modelo | Esfuerzo |\n|---|---|---|---|\n'
+             '| An\u00e1lisis | Sesi\u00f3n principal | `claude-opus-5-5` | medio (alto a mano) |\n'
+             '| Programar | Worker | `claude-sonnet-5-5` | alto |\n'
+             '| Sub-agente sin modelo asignado | \u2014 | `claude-sonnet-5-5` (`CLAUDE_CODE_SUBAGENT_MODEL`) | \u2014 |\n\n## Otra\n')
+    with open(os.path.join(fijo, 'CLAUDE.md'), 'w', encoding='utf-8') as h:
+        h.write(tabla)
+    os.makedirs(os.path.join(fijo, '.claude'), exist_ok=True)
+
+    def ajustes(d):
+        with open(os.path.join(fijo, '.claude', 'settings.json'), 'w', encoding='utf-8') as h:
+            json.dump(d, h)
+        return correr(fijo)
+    bien = {'model': 'opus', 'effortLevel': 'medium', 'modelSettings': {'claude-opus-5-5': {'effortLevel': 'medium'}},
+            'env': {'CLAUDE_CODE_SUBAGENT_MODEL': 'sonnet'}}
+    rc, out = ajustes(bien)
+    caso('settings.json igual a la tabla: modelos al dia', 'modelos: al dia' in out and 'HALLAZGO modelo' not in out, out[:400])
+    for nombre, cambio, palabra in (('otro modelo de sesion', {'model': 'sonnet'}, 'sesion principal'),
+                                    ('otro esfuerzo', {'effortLevel': 'high'}, 'esfuerzo de la sesion'),
+                                    ('modelSettings con otro esfuerzo', {'modelSettings': {'claude-opus-5-5': {'effortLevel': 'low'}}}, 'modelSettings'),
+                                    ('otro sub-agente por defecto', {'env': {'CLAUDE_CODE_SUBAGENT_MODEL': 'haiku'}}, 'sub-agente sin modelo')):
+        rc, out = ajustes(dict(bien, **cambio))
+        caso('settings.json con %s que la tabla: HALLAZGO (M-115)' % nombre, rc == 1 and palabra in out, out[:500])
+    rc, out = ajustes(dict(bien, modelSettings={'claude-opus-5-5': {'effortLevel': 'medium'}, 'claude-opus-4-1': {'effortLevel': 'low'}}))
+    caso('modelSettings de otra version de la misma familia no es una diferencia', 'modelos: al dia' in out, out[:400])
+    for nombre, valor in (('una lista', []), ('un texto', 'x')):
+        rc, out = ajustes(valor)
+        caso('settings.json que es %s (JSON valido, no un objeto): HALLAZGO, no un error del script' % nombre,
+             rc == 1 and 'no es un objeto JSON' in out, out[:400])
+    rc, out = ajustes(dict(bien, env='sonnet'))
+    caso('env que no es un objeto: HALLAZGO del sub-agente, no un error del script', rc == 1 and 'sub-agente sin modelo' in out, out[:400])
+    with open(os.path.join(fijo, 'CLAUDE.md'), 'w', encoding='utf-8') as h:
+        h.write(tabla.replace('| `claude-sonnet-5-5` (`CLAUDE_CODE_SUBAGENT_MODEL`) |', '| (el de la variable) |'))
+    rc, out = ajustes({'model': 'opus', 'effortLevel': 'medium'})
+    caso('la fila del sub-agente sin un modelo entre acentos graves: HALLAZGO, no un OK por None == None',
+         rc == 1 and 'no dice, entre acentos graves' in out, out[:400])
+    with open(os.path.join(fijo, 'CLAUDE.md'), 'w', encoding='utf-8') as h:
+        h.write(tabla.replace('Sesi\u00f3n principal', 'Sesion principal'))
+    rc, out = ajustes(bien)
+    caso('"Sesion principal" sin tilde tambien se reconoce', 'modelos: al dia' in out, out[:400])
+    with open(os.path.join(fijo, 'CLAUDE.md'), 'w', encoding='utf-8') as h:
+        h.write(tabla)
+    os.remove(os.path.join(fijo, '.claude', 'settings.json'))
+    rc, out = correr(fijo)
+    caso('tabla en CLAUDE.md sin settings.json legible: HALLAZGO', rc == 1 and 'no se pudo leer' in out, out[:400])
+    os.remove(os.path.join(fijo, 'CLAUDE.md'))
+    rc, out = correr(fijo)
+    caso('sin tabla en CLAUDE.md no se exige un default', 'modelos: ninguno fijo' in out, out[:300])
+    shutil.rmtree(fijo, ignore_errors=True)
 
     vacio = tempfile.mkdtemp(prefix='probar-skills-vacio-')
     rc, out = correr(vacio)
@@ -262,7 +336,7 @@ def main():
     # tambien en este script. La marca de template tiene que sobrevivir a ese reemplazo (auditoria de M-090).
     os.makedirs(os.path.join(mp, 'cerebro-digital', 'reservas'))
     inst = tempfile.mkdtemp(prefix='probar-skills-instanciado-')
-    for nombre in ('verificar-skills.py', 'puerta-skills.py'):
+    for nombre in ('verificar-skills.py', 'puerta-skills.py', 'verificar-reglas-divididas.py'):
         with open(os.path.join(AQUI, nombre), encoding='utf-8') as h:
             t_ = h.read().replace('modulo-' + 'ejemplo', 'reservas')
         with open(os.path.join(inst, nombre), 'w', encoding='utf-8', newline='\n') as h:
