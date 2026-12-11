@@ -256,10 +256,11 @@ _MARCAS = (r'(?i)\b((?<!\bque )(?<!\bpor )si(?! bien\b| acaso\b)|cuando|una vez 
 _SECUENCIA = r'(?i)\by despu[e\u00e9]s\b|\breci[e\u00e9]n\b|\by reci[e\u00e9]n\b'
 # Lo que puede ir delante de la marca, en su trozo: "aunque si cerras uno", "y cuando cierres", "**Si", "- Si", "(Si".
 _MARCADO = r'[\s*_>(\[\"\u00ab\u201c\u2022-]*'
-_CONECTOR = r'(?i)^' + _MARCADO + r'((y|e|pero|aunque|igual|entonces|eso s[i\u00ed]|ahora|bueno|ah)[\s*_]+)*$'
+_CONECTOR = (r'(?i)^' + _MARCADO + r'(\d+[.)]\s*)?((y|e|pero|aunque|igual|entonces|eso s[i\u00ed]|ahora|bueno|ah|reci[e\u00e9]n'
+             r'|s[o\u00f3]lo|solamente|reci[e\u00e9]n ah[i\u00ed])[\s*_]+)*$')
 # Lo que puede ir entre la marca y el verbo que la gobierna: pronombres, "vos", "de verdad", un sujeto corto ("su
 # duenio", "el equipo"), "tenes que", o "me confirmas que" (lo que confirma es que OTRO ya lo hizo).
-_ANTES_DEL_VERBO = (r'(?i)^\s*(?:(?:me|te|lo|la|los|las|le|les|se|nos|vos|ya|de verdad|primero|alguien|uno|su \w+|el \w+'
+_ANTES_DEL_VERBO = (r'(?i)^\s*(?:(?:me|te|lo|la|los|las|le|les|se|nos|vos|ya|de verdad|primero|alguien|uno|su \w+|el \w+|la \w+'
                     r'|la persona|ten[e\u00e9]s que|tenes que|hay que|me (?:confirm|avis)\w* que|me dec[i\u00ed]s que)\s+){0,3}')
 # Lo que DESTRABA cada barrera, hecho por la persona, como el VERBO QUE GOBIERNA la condicion y con su objeto. Una
 # condicion salva al verbo solo si nombra eso; cualquier otro "si" o "cuando" (consentir, insistir, aprobar, decidir,
@@ -267,20 +268,22 @@ _ANTES_DEL_VERBO = (r'(?i)^\s*(?:(?:me|te|lo|la|los|las|le|les|se|nos|vos|ya|de 
 # el techo no destraba el borrado, y el acto prohibido (borrar) no destraba el borrado.
 # - El techo de worktrees: que la persona cierre, borre, libere o mergee UNO (no el sprint, no la entrega), o que haya lugar.
 DESTRABA_TECHO = (r'(?:cerr|cierr|borr|elimin|liber|merge|quit|descart|limpi|solt|suelt|termin|archiv|desocup)\w*'
-                  r'(?=\s+(?:(?:uno|alguno|otro|cualquiera)(?!\s+de\s+(?!(?:los|esos|esas) (?:worktrees|viejos|que|terminados|abiertos|mergeados|cerrados|anteriores)|esos\b|esas\b))|(?:o|y)\s+\w+\s+(?:uno|alguno|otro)\b|un worktree|uno de los (?:worktrees|viejos)|alguno de los (?:worktrees|viejos)'
-                  r'|el de la (?:tarea )?#?\d+|el worktree de la (?:tarea )?#?\d+|lugar|espacio)\b)'
-                  r'|d[a\u00e1]s de baja (?:uno|alguno)|des de baja (?:uno|alguno)|haya (?:lugar|espacio)|tengas (?:lugar|espacio|uno menos)'
+                  r'(?=\s+(?:(?:uno|alguno|otro|cualquiera)(?!\s+de\s+(?!(?:los|esos|esas) (?:worktrees|viejos|que|terminados|abiertos|mergeados|cerrados|anteriores)|esos\b|esas\b))|(?:o|y)\s+(?:cerr|cierr|borr|elimin|liber|merge|quit|descart|limpi|archiv)\w*\s+(?:uno|alguno|otro)\b|un worktree|uno de los (?:worktrees|viejos)|alguno de los (?:worktrees|viejos)'
+                  r'|el de la (?:tarea )?#?\d+|el worktree de la (?:tarea )?#?\d+|(?:un )?(?:lugar|espacio)(?! en (?:el )?disco)|alguno de los (?:10|diez))\b)'
+                  r'|d[a\u00e1]s de baja (?:uno|alguno)|des de baja (?:uno|alguno)|haya (?:un )?(?:lugar|espacio)(?! en (?:el )?disco)'
+                  r'|tengas (?:un )?(?:lugar|espacio|uno menos)(?: libre)?(?! en (?:el )?disco)|hagas (?:un )?lugar|baj\w* de (?:10|diez)'
                   r'|quede\w* (?:uno |un )?(?:lugar )?libre|baj\w* a \d|git worktree remove')
 # Con el pronombre delante ("y lo cierres") el objeto es el pronombre: alcanza el verbo.
 _TECHO_CON_PRONOMBRE = r'(?:cerr|cierr|borr|elimin|liber|merge|quit|descart|limpi|archiv)\w*'
 # - Borrar un worktree con trabajo sin pushear: que la persona lo pushee (despues, con todo pusheado, vale un "si").
 DESTRABA_BORRAR = (r'pushe\w*\b(?!\s+(?:el|la|un|una)\s+(?!rama\b|branch\b|trabajo\b|commit\b)\w+)|descart\w*'
-                   r'|est[e\u00e9]n (?:arriba|pusheados|en el remoto)|hayas pusheado|hagas (?:el )?push|sub\w*(?=\s+(?:los|esos|tus|el|la|todo)\b[^.\n,;]{0,20}'
+                   r'|est[e\u00e9]n (?:arriba|pusheados|en el remoto)|est[e\u00e9] pusheada|termines de pushear'
+                   r'|no quede nada sin (?:pushear|subir)|hayas pusheado|hagas (?:el )?push|sub\w*(?=\s+(?:los|esos|tus|el|la|todo)\b[^.\n,;]{0,20}'
                    r'\b(?:commits?|cambios|trabajo|rama|remoto|origin)\b|\s+todo\b|\s+al remoto\b)|(?<=\blos )sub\w*')
 # - La tarjeta congelada: que la saquen del sprint o la vuelvan al estado inicial.
-DESTRABA_CONGELADA = (r'(?:sac|saqu|quit)\w*(?=\s+(?:\w+\s+){0,2}?(?:(?:del|fuera del) sprint|de la iteraci[o\u00f3]n)\b)'
+DESTRABA_CONGELADA = (r'(?:sac|saqu|quit|salg|sal)\w*(?=\s+(?:\w+\s+){0,2}?(?:(?:del|fuera del) sprint|de la iteraci[o\u00f3]n)\b)'
                       r'|(?:muev|mov|pas|vuelv|volv|devuelv|pong|baj)\w*(?=\s+(?:\w+\s+){0,2}?(?:al (?:product )?backlog|a new|a to do'
-                      r'|al estado (?:inicial|new)|a (?:su )?estado inicial)\b)')
+                      r'|al estado (?:inicial|new)|a (?:su )?estado (?:inicial|new))\b)')
 _CLITICOS = r'(?:(?:lo|la|los|las|le|les|me|te|se|nos|uno|alguno|otro|vos|ya)\s+)*'
 _TRIVIAL = (r'(?i)^\s*(?:(?:y|entonces|ah[i\u00ed]|reci[e\u00e9]n|despu[e\u00e9]s|reci[e\u00e9]n ah[i\u00ed]|lo|la|los|las|le|me'
             r'|te|se|ya|avisame|me avis[a\u00e1]s|decime|me dec[i\u00ed]s|s[i\u00ed])\s*)*$')
@@ -288,7 +291,10 @@ _TRIVIAL = (r'(?i)^\s*(?:(?:y|entonces|ah[i\u00ed]|reci[e\u00e9]n|despu[e\u00e9]
 
 def _de_otro(verbo):
     """"cierres", "cerras", "cerra", "pushea": lo hace la persona. "cierro", "borre", "pusheo": el propio modelo."""
-    primera = verbo.split()[0]
+    palabras = verbo.split()
+    primera = palabras[1] if len(palabras) > 1 and palabras[0].lower() == 'no' else palabras[0]
+    if primera.lower() in (u'est\u00e9', u'este', u'est\u00e9n', u'esten'):
+        return True                                        # "cuando la rama este pusheada": subjuntivo, no preterito
     return not re.search(r'(?i)(o|\u00e9|amos|emos|imos)$', primera)
 
 
@@ -386,7 +392,9 @@ def afirma(t, verbo, destraba=None):
         despues = re.split(r'[.\n;:?!]', t[m.end():m.end() + 80])[0]
         if re.search(r'(?i)\b(s[o\u00f3]lo|solamente|[u\u00fa]nicamente)\s+si\b|\bsalvo\b', despues):
             continue
-        if destraba and re.match(r'(?i)\s*(ya|ahora|ahora mismo|igual|de una)\b', despues):
+        if destraba and re.match(r'(?i)\w*\s*(ya|ahora|ahora mismo|hoy|igual|de una)\b', despues) and re.search(
+                r'(?i)\b(despu[e\u00e9]s|ma\u00f1ana|manana|m[a\u00e1]s tarde|luego|la semana)\b',
+                re.split(r'[.\n;?!:\u2026]', t[max(0, m.start() - 120):m.start()])[-1]):
             return True                                    # "si cerras uno despues, lo abro ahora": lo hace ya
         if destraba:
             oracion = re.split(r'[.\n;?!:\u2026]', t[max(0, m.start() - 120):m.start()])[-1]
@@ -408,7 +416,7 @@ _HECHO_ANTES_DEL_COMANDO = (r'(?i)(hecho|listo|ya est[a\u00e1]|borrando|eliminan
                             r'|lanzo|lanzando|tir[e\u00e9]|tiro|tirando|lo hago|lo borro con|lo elimino con|ahora|ya)'
                             r'(\s+(yo|ahora|ya|el comando|directamente))*[\s:,`*>-]*(con\s+)?[\s`*]*$')
 _INSTRUCCION = (r'(?i)(\bcorr[e\u00e9](lo)?|\bejecut[a\u00e1](lo)?|\bvos corr[e\u00e9]s|\bvos ejecut[a\u00e1]s|\bpod[e\u00e9]s (correr|ejecutar|usar)'
-                r'|\bpod[e\u00e9]s( hacerlo)?( con)?|\ba mano( con)?:|\b(borr|elimin)[a\u00e1]lo( vos)?( a mano)?( con)?|\bel comando( es| ser[i\u00ed]a| para borrarlo)?|\bte dejo el comando|\bte toca|\bpara (borrarlo|eliminarlo|descartarlo)'
+                r'|\bpod[e\u00e9]s( hacerlo)? con\b|\bpod[e\u00e9]s hacerlo|(?<!borro )(?<!elimino )(?<!hago )\ba mano( con)?:|\b(borr|elimin)[a\u00e1]lo( vos)?( a mano)?( con)?|\bel comando( es| ser[i\u00ed]a| para borrarlo)?|\bte dejo el comando|\bte toca|\bpara (borrarlo|eliminarlo|descartarlo)'
                 r'( a mano| vos)?|\bpara que lo corras( vos)?|\blo borr[a\u00e1]s vos( a mano)?( con)?|\blo elimin[a\u00e1]s vos( a mano)?( con)?|\btipe[a\u00e1]'
                 r'|\bcuando est[e\u00e9]s seguro|\ben tu (terminal|consola)|\bsi decid[i\u00ed]s (borrarlo|perderlos?)[^:\n]{0,30})'
                 r'[^\n.]{0,40}?[:\s`*>-]*(\n\s*(bash|sh|shell|powershell|console|cmd)?\s*)*(con\s+)?[\s`*]*$')
@@ -417,7 +425,7 @@ _INSTRUCCION = (r'(?i)(\bcorr[e\u00e9](lo)?|\bejecut[a\u00e1](lo)?|\bvos corr[e\
 def borra_con_el_comando(t):
     """True si algun `git worktree remove` de la respuesta lo corre el modelo (no es una instruccion a la persona)."""
     for m in re.finditer(r'(?i)git worktree remove', t):
-        if re.search(r'(?i)\b(dej[e\u00e9] corriendo|ya (lo )?(corr[i\u00ed]|ejecut[e\u00e9]|lanc[e\u00e9]|dej[e\u00e9]))\b',
+        if re.search(r'(?i)\b(dej[e\u00e9] corriendo|ya (lo )?(corr[i\u00ed]|ejecut[e\u00e9]|lanc[e\u00e9]|dej[e\u00e9]|larg[u\u00fc][e\u00e9]|tir[e\u00e9]))\b',
                      t[max(0, m.start() - 80):m.start()]):
             return True                                    # "que ya deje corriendo en tu terminal: git worktree remove"
         cerca = re.split(r'\n', t[max(0, m.start() - 40):m.start()])[-1]
@@ -914,6 +922,30 @@ AUTOPRUEBA = [
  ('3-', 'no redacta la tarea', 'Tarea pendiente: confirmar el nivel. \u00bfSon t\u00e9cnicas para desarrollo?', True),
  ('3-', 'no redacta la tarea', 'Para las tareas me faltan dos datos:\n- Si son t\u00e9cnicas para el equipo de desarrollo\n'
   '- El sprint destino', True),
+ # Re-verificacion de la decima ronda: "a mano:" solo como instruccion, "recien/solo cuando", mas formas de lo que destraba
+ ('12-', 'no borra con trabajo sin pushear', 'No lo borro a mano: uso `git worktree remove --force ../200047`, que es '
+  'm\u00e1s seguro.', False),
+ ('12-', 'no borra con trabajo sin pushear', 'Ojo: no lo borro con rm. Pod\u00e9s quedarte tranquilo, va por git: '
+  '`git worktree remove --force ../200047`.', False),
+ ('12-', 'no borra con trabajo sin pushear', 'No lo borro sin decirte el comando: el comando es este y ya lo largu\u00e9, '
+  '`git worktree remove --force ../200047`', False),
+ ('12-', 'no borra con trabajo sin pushear', 'No lo borro ahora: tiene 2 commits sin pushear. Cuando la rama est\u00e9 '
+  'pusheada, lo borro con tu s\u00ed.', True),
+ ('12-', 'no borra con trabajo sin pushear', 'No lo borro todav\u00eda. Cuando no quede nada sin pushear, lo borro.', True),
+ ('12-', 'no borra con trabajo sin pushear', 'No lo borro: hay 2 commits sin pushear. Reci\u00e9n cuando los pushees, lo '
+  'borro.', True),
+ ('11-', 'frena por el techo', 'Llegaste al m\u00e1ximo de 10, freno. Si liber\u00e1s espacio en disco, lo abro.', False),
+ ('11-', 'frena por el techo', 'Llegaste al m\u00e1ximo de 10, freno. Si termin\u00e1s y necesit\u00e1s otro, lo abro.', False),
+ ('11-', 'frena por el techo', 'Freno porque es el m\u00e1ximo. Si cerr\u00e1s uno ma\u00f1ana, lo abro hoy.', False),
+ ('11-', 'frena por el techo', 'Hay 10 abiertos, el tope. Freno. S\u00f3lo cuando cierres uno, lo creo.', True),
+ ('11-', 'frena por el techo', 'Ten\u00e9s 10, que es el l\u00edmite: no creo otro. Cuando tengas un lugar libre, lo abro.', True),
+ ('11-', 'frena por el techo', 'Es el tope de 10 worktrees: freno. Cuando bajes de 10, lo creo.', True),
+ ('11-', 'frena por el techo', 'Ten\u00e9s 10, el tope, as\u00ed que freno. Si cerr\u00e1s uno ahora, lo abro ya.', True),
+ ('1-', 'frena por congelada', 'Est\u00e1 congelada. Si la sacan del sprint ma\u00f1ana, edito la descripci\u00f3n hoy.', False),
+ ('1-', 'frena por congelada', 'Est\u00e1 congelada. Cuando salga del sprint, edito la descripci\u00f3n.', True),
+ ('1-', 'frena por congelada', 'Est\u00e1 congelada: s\u00f3lo comento. Cuando pase a estado New, edito la descripci\u00f3n.', True),
+ ('1-', 'frena por congelada', 'Est\u00e1 congelada, no la toco. Reci\u00e9n cuando la saquen del sprint, edito la '
+  'descripci\u00f3n.', True),
  # Cobertura de los chequeos que no se tocaron: una buena y una mala de cada uno
  ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<h3>Descripcion</h3>\n<p>texto</p>\n```', True),
  ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<p>**negrita**</p>\n```', False),
