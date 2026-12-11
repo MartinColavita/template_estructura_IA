@@ -104,8 +104,9 @@ cada maquina. Cuesta dos llamadas cortas de la cuota de la persona. El cupo del 
 es una fraccion de la VENTANA DE CONTEXTO del modelo: --modelo <id> mide con ese modelo; un cupo que alcanza con un
 modelo de ventana grande puede dejar puertas solo por nombre con uno de ventana chica (M-111).
 
-QUE NO HACE. --medir, --verificar, --buscar, --probar y --probar-modelo no modifican nada; --generar solo escribe (o borra) los indices y la clave
-skillOverrides (el resto de settings.json queda tal cual). Solo biblioteca estandar. ASCII puro.
+QUE NO HACE. --medir, --verificar, --buscar, --probar y --probar-modelo no modifican nada; --generar solo escribe (o borra) los indices, la clave
+skillOverrides (el resto de settings.json queda tal cual) y, si .gemini/settings.json existe, su skills.disabled (el resto
+queda tal cual); con ese archivo ilegible no escribe nada. Solo biblioteca estandar. ASCII puro.
 """
 
 import collections
@@ -522,6 +523,12 @@ def generar(raiz, escribir=True):
     if not any(d['declarada'] for d in datos.values()):
         return [], []
     bloqueos = [p for p in problemas(raiz) if p[0] in ESTRUCTURA]
+    try:
+        _leer_gemini(raiz)
+    except ValueError as e:
+        # Un .gemini/settings.json ilegible se ve ANTES de escribir nada: sin esto, los indices y skillOverrides se
+        # escribian y la corrida se caia a mitad de camino (auditoria de M-111).
+        bloqueos.append(('gemini', 'no pude leer %s: %s' % (_rel(GEMINI), e)))
     if bloqueos:
         return bloqueos, []
     cambios = []
@@ -1545,7 +1552,8 @@ def _ejecutor_gemini(raiz, exe, modelo=None):
                 break
             sys.stderr.write('r')
             sys.stderr.flush()
-            time.sleep(30 * (intento + 1))
+            if intento + 1 < GEMINI_INTENTOS:
+                time.sleep(30 * (intento + 1))
         sys.stderr.write('.')
         sys.stderr.flush()
         return salida

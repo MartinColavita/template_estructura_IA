@@ -85,6 +85,13 @@ def main():
     skill(solo_bien, 'bien', '---\nname: bien\ndescription: "Hace algo util."\n---\n')
     rc, out = correr(solo_bien)
     caso('solo skills bien formadas: 0 y OK', rc == 0 and out.startswith('OK'), out[:200])
+    caso('sin AGENTS.md el nucleo dice que no se verifico (no lo da por al dia) (M-111)',
+         'nucleo: no se verifico (no hay AGENTS.md)' in out, out[:300])
+    with open(os.path.join(solo_bien, 'AGENTS.md'), 'w', encoding='utf-8', newline='\n') as h:
+        h.write('# Nucleo\n\n' + 'x' * (23 * 1024))
+    rc, out = correr(solo_bien)
+    caso('AGENTS.md sobre su techo: HALLAZGO (1) del nucleo (M-111)', rc == 1 and 'HALLAZGO nucleo nucleo-grande' in out, out[:400])
+    os.remove(os.path.join(solo_bien, 'AGENTS.md'))
 
     vacio = tempfile.mkdtemp(prefix='probar-skills-vacio-')
     rc, out = correr(vacio)

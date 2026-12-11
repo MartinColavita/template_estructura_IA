@@ -226,6 +226,13 @@ def fase_niveles(ps, tmp):
     with open(os.path.join(r7, ps.GEMINI), 'w', encoding='utf-8') as h:
         h.write('{ esto no es json')
     caso('.gemini/settings.json que no es JSON: HALLAZGO gemini', 'gemini' in codigos(ps, r7), str(ps.problemas(r7)))
+    os.remove(os.path.join(r7, ps.SKILLS, 'tk', ps.INDICE))
+    ajustes_antes = leer_bytes(r7, ps.SETTINGS)
+    bloqueos, cambios = ps.generar(r7)
+    caso('--generar con .gemini/settings.json ilegible no escribe NADA (ni indices ni skillOverrides) y lo dice (M-111)',
+         [c for c, _t in bloqueos] == ['gemini'] and cambios == []
+         and not os.path.isfile(os.path.join(r7, ps.SKILLS, 'tk', ps.INDICE)) and leer_bytes(r7, ps.SETTINGS) == ajustes_antes,
+         str((bloqueos, [c[0] for c in cambios])))
 
     print('== puerta-skills: el lector de gemini -p stream-json y --motor')
     flujo = '\n'.join(('Warning: True color (24-bit) support not detected.',

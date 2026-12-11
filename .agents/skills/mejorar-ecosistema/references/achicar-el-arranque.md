@@ -40,7 +40,7 @@ cuenta el modelo no vale: cuenta un script.
    `DISABLE_FEEDBACK_COMMAND` (apaga `/feedback`, `/bug` y `/share`) y `DISABLE_ERROR_REPORTING`.
 3. **Núcleo chico + reglas por tema** (*progressive disclosure*): un `AGENTS.md` que se carga siempre, con cada barrera
    en un renglón y un índice «antes de X, leé Y», y el detalle en archivos que la skill lee como **primer paso**. Allá:
-   58 KB → 15 KB (−73 %), con el mismo cumplimiento de reglas medido antes y después. Se corta **moviendo, no
+   58.169 → 15.434 bytes (−73 %), con el mismo cumplimiento de reglas medido antes y después. Se corta **moviendo, no
    reescribiendo**, y `bin/verificar-reglas-divididas.py --perdidas --base <ref>` prueba que ninguna línea se perdió;
    el techo del núcleo lo controla el mismo script en cada commit. **En este template no se aplicó**: las barreras van
    enteras en `AGENTS.md` porque valen aunque no se cargue ninguna skill (M-087), y el método de cada tema ya vive

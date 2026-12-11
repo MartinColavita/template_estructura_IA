@@ -108,6 +108,31 @@ def main():
         rc = m.main(['--raiz', raiz, '--registrar'], ejecutar=ej)
         caso('SIN DATOS no se registra', rc == m.SIN_DATOS and open(reg, 'rb').read() == antes)
 
+        vistos = []
+
+        class R(object):
+            stdout = salida(1000)
+
+        def falso(cmd, **kw):
+            vistos.append((cmd, kw))
+            return R()
+        real = m.subprocess.run
+        m.subprocess.run = falso
+        try:
+            m._ejecutor('claude-falso', 'modelo-y', False)(raiz)
+            m._ejecutor('claude-falso', 'modelo-y', True)(raiz)
+        finally:
+            m.subprocess.run = real
+        normal, aislada = vistos[0], vistos[1]
+        caso('el proceso que lanza lleva CEREBRO_MEDICION=1 (registrar-sesion no lo cuenta) y corre en la carpeta pedida',
+             all(v[1]['env'].get('CEREBRO_MEDICION') == '1' and v[1]['cwd'] == raiz for v in vistos), str([v[1].get('cwd') for v in vistos]))
+        caso('el comando es claude -p con el modelo y --output-format json',
+             normal[0][:2] == ['claude-falso', '-p'] and normal[0][normal[0].index('--model') + 1] == 'modelo-y'
+             and normal[0][normal[0].index('--output-format') + 1] == 'json', str(normal[0]))
+        caso('--aislada agrega la linea de la sesion aislada (sin configuracion de usuario ni MCP de la maquina)',
+             '--strict-mcp-config' not in normal[0] and '--strict-mcp-config' in aislada[0]
+             and aislada[0][aislada[0].index('--setting-sources') + 1] == 'project,local', str(aislada[0]))
+
         vacio = tempfile.mkdtemp(prefix='probar-arranque-path-')
         env = dict(os.environ, PATH=vacio)
         r = subprocess.run([sys.executable, '-I', SCRIPT, '--raiz', raiz], capture_output=True, text=True,

@@ -41,7 +41,8 @@ parte es SIN DATOS (2), nunca OK.
 Y el NUCLEO DE REGLAS (bin/verificar-reglas-divididas.py, cargado como modulo, M-111): AGENTS.md se carga en cada
 sesion y no pasa de su techo; si el detalle se partio en reglas por tema (cerebro-digital/configuracion-ia/reglas/), que
 cada archivo este en el indice del nucleo, cada barrera con su renglon y cada skill con su primer paso. Sus problemas
-son HALLAZGO; si el modulo no se puede cargar, esa parte es SIN DATOS (2), nunca OK.
+son HALLAZGO; si el modulo no se puede cargar, esa parte es SIN DATOS (2), nunca OK. Sin AGENTS.md (una carpeta de
+skills suelta) dice "no se verifico", como los conteos sin documentos que los anuncien: no lo da por al dia.
 
 QUE NO HACE. No lee el cuerpo ni juzga si la skill esta bien escrita. No modifica nada. Solo biblioteca
 estandar. ASCII puro.
@@ -213,7 +214,8 @@ def reglas(raiz):
             os.path.join(os.path.dirname(os.path.abspath(__file__)), 'verificar-reglas-divididas.py'))
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        return {'problemas': [list(p) for p in mod.permanente(raiz)], 'tamano': mod.tamano(raiz), 'techo': mod.NUCLEO_MAX}
+        return {'problemas': [list(p) for p in mod.permanente(raiz)], 'tamano': mod.tamano(raiz), 'techo': mod.NUCLEO_MAX,
+                'verificado': mod.tamano(raiz) is not None}
     except Exception as e:  # noqa: BLE001 -- cualquier falla de esta parte es SIN DATOS de esta parte
         return {'error': '%s: %s' % (type(e).__name__, e)}
 
@@ -369,7 +371,8 @@ def main():
              ('%d problema(s)' % len(probs_puerta) if probs_puerta else 'al dia')),
             'SIN DATOS (no se pudo cargar bin/verificar-reglas-divididas.py: %s)' % rg['error'] if 'error' in rg else
             ('%d problema(s)' % len(probs_reglas) if probs_reglas else
-             'al dia (%s de %s bytes)' % (rg.get('tamano'), rg.get('techo'))),
+             ('no se verifico (no hay AGENTS.md)' if not rg.get('verificado') else
+              'al dia (%s de %s bytes)' % (rg.get('tamano'), rg.get('techo')))),
             ('no se verifico (%s)' % mp.get('motivo', '') if not mp['verificado'] else
              ('%d sin fila en el README' % len(mp['faltan']) if mp['faltan'] else 'al dia'))))
         if mp['faltan']:
