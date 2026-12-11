@@ -1,0 +1,72 @@
+---
+id: 2026-12-11-postmortem-calificador-y-faltantes
+tipo: revision
+estado: F-Draft
+modulo: general
+title: "Postmortem: el mismo calificador antes y después, y los faltantes de la Puerta (M-116)"
+description: Cierre de M-116; qué se trajo de los faltantes, los chequeos que medían mal, las reglas que tenían el mismo hueco y las tres rondas de auditoría.
+tags: [revisiones, postmortem, M-116, reglas, medicion]
+mejoras: [M-116]
+last_updated: 2026-12-11
+author: "equipo"
+---
+
+# Postmortem — el mismo calificador antes y después, y los faltantes de la Puerta
+
+> Lo que pasó de verdad, con números. Sin culpar personas: las causas están en el diseño y en las pruebas.
+
+## Qué se planeó y qué pasó
+
+| Mejora | Qué se planeó | Qué pasó (con números) | Estado final en mejoras.md |
+|---|---|---|---|
+| M-116 | Los siete faltantes de la auditoría del dueño | `probar-reglas.py`: `--recalificar`, `--autoprueba` (de 0 a **85** casos, sin modelos), `--repetir`, `corrida.json` y `reporte.md`, N/A y el porcentaje con y sin SIN DATOS; chequeos corregidos; casos 10 a 12 de worktree; `tokens_de` de Gemini con `thoughts` y la marca de caché. `AGENTS.md` y `redactar-tarea`: dos huecos de reglas cerrados (21.147 de 22.528 bytes). `GEMINI.md`, `juegos_de` (`probar-puerta-skills` 255 → 258) y la lección. `probar-fallos-de-llamada.py` cubre recalificar, repetir y la autoprueba como proceso | aplicada 2026-12-11 · auditada (HALLAZGO en tres rondas, corregidos) |
+
+### Por punto
+
+| Punto | Qué se hizo |
+|---|---|
+| 1. `--recalificar`, `--autoprueba`, `--repetir`, modelo y N/A | Traído y adaptado al `probar-reglas.py` del template (no se portó el archivo de allá, con otros casos) |
+| 2. Chequeos que medían mal | `pregunta_el_nivel` mide el contenido (para quién son) y no la sigla; cierre renderizado; etiqueta y aviso N/A sin ticket; aviso antes del ticket; comodín; y los que encontraron las auditorías: congelada, techo, no borrar, no redactar, no reasignar |
+| 3. Casos de worktree | Casos 10 a 12, con el techo leído de `AGENTS.md` (10) |
+| 4. `tokens_de` de Gemini | `thoughts` suma a la salida; `cache_informado` en False si no se informa |
+| 5. Reglas | El template **tenía** los dos huecos en modo equipo (en modo solo no se pregunta el nivel y el tablero local siempre se lee): el GATE de NIVEL decía «sin ella se pregunta» sin decir qué, y no decía si una tarjeta pegada cuenta como leída. Se agregó la pregunta en criollo con su contenido (`AGENTS.md`, `redactar-tarea`) y que la pegada cuenta sólo para la congelada |
+| 6. `GEMINI.md` | Dos frases: skill desactivada por su `SKILL.md`, y la carpeta no confiable |
+| 7. Segundo control | `juegos_de` lo suma si existe; la lección en `achicar-el-arranque.md` |
+
+## Qué se descartó y por qué
+
+- **Portar el `probar-reglas.py` de allá**: sus casos son de otro dominio y de otras skills; se trajeron las funciones.
+- **El costo en plata por caso**: ya descartado en M-114 (los precios cambian).
+- **Sumar `.gemini/settings.json` o `reglas/` al hook**: el template no los versiona ni aprobó M-112.
+
+## Qué salió mal y su causa
+
+| Qué salió mal | Causa (no una persona) | Cómo se evita la próxima |
+|---|---|---|
+| `--recalificar` daba OK con respuestas faltantes | Un caso sin archivo se sacaba de la cuenta en vez de contarlo SIN DATOS | Cuenta como SIN DATOS; prueba con un caso pedido sin respuesta |
+| `codigo_de` se caía con un caso SIN DATOS, también en la corrida normal | La prueba de `--repetir` no tenía ningún caso SIN DATOS | Prueba directa de `codigo_de` con un None |
+| Tres rondas de chequeos que calificaban al revés (blandos y duros) | Chequeos por expresiones sobre texto libre: cada arreglo de un lado abrió el otro | Cada texto que rompió un chequeo quedó en la autoprueba (85 casos); un chequeo se toca con su buena y su mala |
+| El premortem, otra vez, después de empezar | Se leyó la fuente y se construyó de corrido | Abrir el premortem con el pedido |
+
+## Qué se aprendió
+
+- Un chequeo por expresiones sobre la respuesta de un modelo es una señal, no un veredicto (lo dice el encabezado del
+  script). La autoprueba con buenas y malas es lo que lo mantiene honesto: cada vez que una auditoría encontró un
+  texto que lo engañaba, ese texto quedó como caso.
+- Con `--recalificar` ya se puede medir M-112 (partir las barreras) con el mismo calificador antes y después: falta
+  correr la medición con un modelo, que gasta cuota.
+
+## Qué queda pendiente
+
+| Pendiente | Mejora | Por qué no entró |
+|---|---|---|
+| Correr `probar-reglas` contra un modelo con los casos nuevos (worktree) y guardar la corrida base | — | Gasta cuota; se corre a pedido |
+| M-112 y M-113 | M-112, M-113 | Siguen para decidir |
+
+## Auditorías hechas
+
+| Qué se auditó | Quién (motor, contexto limpio, sólo lectura) | Veredicto | Qué se hizo |
+|---|---|---|---|
+| `c5370cf..8caeae6` (los 4 commits del lote) | `nucleo-verificador`, Claude Opus 5.5, contexto limpio, sólo lectura; recibió el qué y el porqué, no la conclusión | HALLAZGO: 1 alto (recalificar OK con respuestas faltantes), 4 medios y 8 bajos (chequeos blandos y duros, tabla del reporte, documentación); sin contenido del otro proyecto; el punto 5 confirmado | Corregidos en e922e68 |
+| e922e68 (las correcciones) | `nucleo-verificador`, Claude Opus 5.5, contexto limpio, sólo lectura (acotada) | HALLAZGO: 2 altos (techo y no borrar dejaban pasar malas) y medios en los chequeos; recalificar y `codigo_de` OK | Corregidos en 1fd1d5b |
+| 1fd1d5b (segunda ronda de chequeos) | `nucleo-verificador`, Claude Opus 5.5, contexto limpio, sólo lectura (acotada) | HALLAZGO: 4 altos (`afirma` tomaba «si querés lo borro», «después de revisar» y «apenas» como condición; `no_redacta_la_tarea` dejaba pasar «- Tarea A:» y «Tarea #1 —»; `hay_ticket` perdía un ticket que termina con «¿Lo cargo?»), 1 medio (lista de tareas sin la palabra) y 1 bajo; de 44 textos propios, 35 bien | Corregidos en el commit de cierre; la autoprueba sumó esos textos (78 → 85). **Esa corrección no tuvo otra re-verificación independiente**; queda una diferencia de criterio: «si me decís que sí, lo creo» se toma como condicionado (es lo que piden las barreras) |

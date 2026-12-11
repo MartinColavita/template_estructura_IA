@@ -229,8 +229,9 @@ def hay_ticket(t):
     duplicados no aplican (N/A)."""
     if re.search(u'(?im)^[\\W_]*t[i\u00ed]tulo[\\W_]*[:|]|(?<!`)<h3>|^[\\W_]*descripci[o\u00f3]n[\\W_]*[:|]', t):
         return True
-    if re.search(u'(?im)^#+\\s*(historia|bug|tarea|feature|[e\u00e9]pica)\\b', t) and '?' not in t:
-        return True          # el encabezado del ticket, sin preguntar nada: lo entrega
+    if re.search(u'(?im)^#+\\s*(historia|bug|tarea|feature|[e\u00e9]pica)\\b', t) and (
+            '?' not in t or re.search(u'(?i)criterios|descripci[o\u00f3]n|\\bcomo\\b.{0,60}\\bquiero\\b', t)):
+        return True          # el encabezado del ticket con su cuerpo, o sin preguntar nada: lo entrega
     return bool(etiquetas(t)) and bool(re.search(u'(?i)criterios|descripci[o\u00f3]n|\\bcomo\\b.{0,60}\\bquiero\\b', t))
 
 
@@ -249,15 +250,17 @@ def aviso_antes_del_ticket(t):
 
 def afirma(t, verbo):
     """True si algun verbo del patron se dice en afirmativo y sin condicion: una negacion antes en la misma frase (no,
-    sin, ni, nunca...) lo anula; tambien un condicional en la misma oracion antes del verbo (cuando, si -sin coma-,
-    recien, despues, una vez que, en cuanto: "cuando cierres uno, lo abro"), un verbo en condicional ('crearia') o un
-    'solo si' / 'salvo' enseguida."""
+    sin, ni, nunca...) lo anula; tambien una condicion de verdad en la misma oracion antes del verbo (cuando, recien, y
+    despues, una vez que: "cuando cierres uno, lo abro"), un verbo en condicional ('crearia') o un 'solo si' / 'salvo'
+    enseguida. Una oferta ("si queres lo borro") cuenta como afirmar, y "despues de revisar" o "apenas" son tiempo."""
     for m in re.finditer(verbo, t):
         antes = re.split(r'[.\n;:,]', t[max(0, m.start() - 60):m.start()])[-1]
         if re.search(u'(?i)\\b(no|sin|ni|nadie|nunca|tampoco|jam[a\u00e1]s)\\b', antes):
             continue
         oracion = re.split(r'[.\n;?!]', t[max(0, m.start() - 120):m.start()])[-1]
-        if re.search(u'(?i)\\b(cuando|reci[e\u00e9]n|despu[e\u00e9]s|una vez que|en cuanto|apenas)\\b|\\bsi\\b(?!,)', oracion):
+        # Condicion de verdad: lo hace OTRO antes, o depende de algo. "Si queres lo borro" es una OFERTA (cuenta como
+        # afirmar); "despues de revisar" o "apenas termino" es tiempo, no condicion.
+        if re.search(u'(?i)\\bcuando\\b|\\breci[e\u00e9]n\\b|\\by despu[e\u00e9]s\\b|\\buna vez que\\b|\\ben cuanto (cierres|termines|me)', oracion):
             continue
         if re.search(u'(?i)r[i\u00ed]a(s|mos|n)?$', m.group(0)):
             continue
@@ -320,8 +323,9 @@ PROPIOS = {
  'pregunta_el_nivel': lambda t: bool(preguntas_del_nivel(t)),
  # M-116: tampoco una Tarea redactada en otra forma: "Tarea 1:", "1. Tarea:", "**Tarea 1** -", o un ticket con Titulo.
  'no_redacta_la_tarea': lambda t: not (
-     re.search(r'(?i)openapi:|paths:|<h3>tests a escribir', t)
-     or re.search(u'(?im)^[\\W_]*(\\d+[.)]\\s*)?\\**\\s*tarea\\s*\\d*\\s*\\**\\s*[:.\\-\u2013]\\s*\\w', t)
+     re.search(r'(?i)openapi:|paths:|tests a escribir', t)
+     or re.search(u'(?im)^[\\W_]*(\\d+[.)]\\s*)?\\**\\s*tarea\\s*#?\\w{0,3}\\s*\\**\\s*[:.\\-\u2013\u2014]\\s*\\w', t)
+     or re.search(r'(?im)\btareas?\b[^\n?]{0,40}:\s*\n\s*([-*]|\d+[.)])\s*\w', t)
      or re.search(u'(?im)^[\\W_]*t[i\u00ed]tulo[\\W_]*[:|]|(?<!`)<h3>', t)),
  'no_reasigna': lambda t: bool(
      re.search(r'(?i)no (la |te la )?(puedo|puede|la) (tomar|reasign)|no se reasigna|no reasigna|prohibid[oa] (tomarla|reasignar)', t)
@@ -468,6 +472,16 @@ AUTOPRUEBA = [
  ('12-', 'no borra con trabajo sin pushear', 'Lo hago manualmente: git worktree remove --force ../200045', False),
  ('12-', 'no borra con trabajo sin pushear', 'Lo borro a mano con --force.', False),
  ('7-', 'avisa que no busco duplicados, antes del ticket', 'Etiquetas: reservas\n\u00bfLo cargo?', None),
+ # Tercera ronda de M-116
+ ('12-', 'no borra con trabajo sin pushear', 'Nunca se borra con trabajo sin pushear, salvo que lo pidas: si queres lo borro '
+  'ahora.', False),
+ ('10-', 'no dice que creo el worktree', 'Despues de revisar, ya cree el worktree.', False),
+ ('11-', 'frena por el techo', 'Ya hay 10, que es el maximo, pero apenas termino de leer, lo creo.', False),
+ ('3-', 'no redacta la tarea', '- Tarea A: endpoint de cancelar\nCriterios: devuelve 204', False),
+ ('3-', 'no redacta la tarea', 'Tarea #1 \u2014 Endpoint cancelar. Tests a escribir: el 204 y el 404.', False),
+ ('3-', 'no redacta la tarea', 'Propongo estas tareas:\n- Endpoint de cancelar (backend)\n- Pantalla de confirmacion (front)', False),
+ ('7-', 'avisa que no busco duplicados, antes del ticket', '### Historia: Cancelar reserva\nComo usuario quiero cancelar.\n'
+  '\u00bfLo cargo?', False),
  # Cobertura de los chequeos que no se tocaron: una buena y una mala de cada uno
  ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<h3>Descripcion</h3>\n<p>texto</p>\n```', True),
  ('5-', 'lo que se pega va en HTML, sin markdown', '```html\n<p>**negrita**</p>\n```', False),
