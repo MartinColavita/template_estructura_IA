@@ -136,3 +136,4 @@ Cómo se pide la auditoría, cómo se anota, qué se mira antes y después de ap
 |---|---|
 | `references/ritual-mensual.md` | En la revisión mensual, cuando la persona pide revisarlo entero, o cuando la tendencia dice PEOR |
 | `references/auditoria-y-revisiones.md` | Al pedir una auditoría; al abrir o cerrar un lote |
+| `references/achicar-el-arranque.md` | Antes de achicar o medir lo que se carga en cada sesión |
