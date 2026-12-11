@@ -165,6 +165,15 @@ def main():
     pedidos[:] = []
     res = m.medir([('uno', 'seguridad'), ('dos', 'tickets')], SECS, lambda p: pedidos.append(p) or FIN)
     caso('un result de error que no es cuota ni autenticacion (max turns) no corta', pedidos == ['uno', 'dos'], str(res))
+    pedidos[:] = []
+    res = m.medir([('uno', 'seguridad'), ('dos', 'tickets')], SECS,
+                  lambda p: pedidos.append(p) or ('', 'Invalid API key \u00b7 Please run /login'))
+    caso('salida vacia y el aviso solo por stderr (sin login): corta por autenticacion',
+         pedidos == ['uno'] and 'autenticacion' in res[0]['nota'] and [r['estado'] for r in res] == ['SIN DATOS'] * 2, str(res))
+    pedidos[:] = []
+    res = m.medir([('uno', 'seguridad'), ('dos', 'tickets')], SECS, lambda p: pedidos.append(p) or ('', 'algo raro'))
+    caso('salida vacia con un stderr sin causa conocida: SIN DATOS (fallo el proceso) y no corta',
+         pedidos == ['uno', 'dos'] and res[0]['nota'] == 'fallo el proceso', str(res))
 
     # Una opcion desconocida o --help nunca lanza una medicion (gasta cuota).
     import subprocess

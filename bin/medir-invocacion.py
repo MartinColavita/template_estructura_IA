@@ -173,6 +173,16 @@ def medir(casos, secs, ejecutar):
                         'nota': 'no se pidio: la corrida se corto (%s)' % corte})
             continue
         salida = ejecutar(pedido)
+        salida, error = salida if isinstance(salida, tuple) else (salida, '')
+        if not salida and error:
+            f = _fallo()
+            clase = f.clasificar_fallo(error)
+            if clase in f.CORTA_LA_CORRIDA:
+                corte = clase
+                res.append({'pedido': pedido, 'seccion': seccion, 'estado': SIN_DATOS, 'invoco': [], 'decisiva': None,
+                            'nota': 'la llamada fallo: %s; se corta la corrida' % clase})
+                continue
+            salida = None
         if salida is None:
             res.append({'pedido': pedido, 'seccion': seccion, 'estado': SIN_DATOS, 'invoco': [], 'decisiva': None,
                         'nota': 'fallo el proceso'})
@@ -181,7 +191,8 @@ def medir(casos, secs, ejecutar):
         if not ev['skills']:
             f = _fallo()
             texto = f.texto_de_error_de_stream(salida)
-            clase = f.clasificar_fallo(texto) if texto and not f.resultado_exitoso(salida) else None
+            clase = (f.clasificar_fallo(error, texto) if (texto or error) and not f.resultado_exitoso(salida)
+                     else None)
             if clase in f.CORTA_LA_CORRIDA:
                 corte = clase
                 res.append({'pedido': pedido, 'seccion': seccion, 'estado': SIN_DATOS, 'invoco': [], 'decisiva': None,
@@ -254,7 +265,7 @@ def _ejecutor(exe, extra, turnos, crudos, seccion_de):
             h.write(_secretos().tapar_todo(r.stdout or ''))   # lo que se guarda sale sin secretos (M-114)
         sys.stderr.write('.')
         sys.stderr.flush()
-        return r.stdout or None
+        return (r.stdout or None, r.stderr or '')   # el stderr, para saber por que fallo (M-114)
     return correr
 
 

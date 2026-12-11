@@ -255,7 +255,7 @@ def fase_niveles(ps, tmp):
     esperas, llamadas = [], []
 
     class _Vacia(object):
-        stdout = ''
+        stdout, stderr, returncode = '', '', 1
 
     def _run_falso(cmd, **kw):
         llamadas.append(cmd)
@@ -268,6 +268,20 @@ def fase_niveles(ps, tmp):
         ps.time.sleep, ps.subprocess.run = _sleep, _run
     caso('--motor gemini sin respuesta: %d intentos y no espera despues del ultimo (M-111)' % ps.GEMINI_INTENTOS,
          len(llamadas) == ps.GEMINI_INTENTOS and len(esperas) == ps.GEMINI_INTENTOS - 1, str((len(llamadas), esperas)))
+
+    class _SinCuota(object):
+        stdout, stderr, returncode = '', '[API Error: 429 Too Many Requests] RESOURCE_EXHAUSTED', 1
+    esperas[:], llamadas[:] = [], []
+    ps.time.sleep, ps.subprocess.run = esperas.append, lambda cmd, **kw: llamadas.append(cmd) or _SinCuota()
+    try:
+        ps._ejecutor_gemini(tmp, os.path.join(tmp, 'gemini'))('un pedido')
+        cortada = None
+    except ps.CorteDeCorrida as e:
+        cortada = e.clase
+    finally:
+        ps.time.sleep, ps.subprocess.run = _sleep, _run
+    caso('--motor gemini sin cuota: CorteDeCorrida en el primer intento, sin reintentar ni esperar (M-114)',
+         cortada == 'sin_cuota' and len(llamadas) == 1 and esperas == [], str((cortada, len(llamadas), esperas)))
     caso('los juegos son frases y frases-control (el control, escrito a ciegas por otro agente)',
          [n for n, _r in ps.JUEGOS] == ['frases', 'frases-control'], str(ps.JUEGOS))
     caso('el comando de gemini es el ejecutable tal cual si no es un .cmd de npm',

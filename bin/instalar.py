@@ -21,7 +21,8 @@ QUE HACE, en orden:
   7. Lo que sigue.
 
 El npx de --con-archify y --con-modern-web baja y corre codigo de terceros: corre con un entorno minimo, sin los tokens
-de quien instala (M-114).
+de quien instala (M-114). Una variable de npm con nombre de secreto (NPM_TOKEN, NPM_CONFIG_..._AUTHTOKEN) tampoco le
+llega: si el registro de npm de la maquina se autentica asi, la credencial va en el .npmrc del usuario, que si lee.
 
 QUE NO HACE. No instala nada en la maquina, no toca el Cerebro ni el codigo, no configura MCP (eso
 lleva tokens y es por persona). Solo biblioteca estandar. ASCII puro.
@@ -77,6 +78,10 @@ def comando_archify():
 
 def comando_modern_web():
     return ['npx', '-y', SKILLS_CLI, 'add', MWG_FUENTE, '-g', '-a', 'claude-code', '-y', '--copy']
+
+
+NOTA_NPX = ('. El npx corrio sin las variables con nombre de secreto (M-114): si tu registro de npm se autentica por '
+            'variable de entorno, pone la credencial en el .npmrc de tu usuario')
 
 
 def entorno_de_terceros():
@@ -272,7 +277,8 @@ def main():
                 aviso('Archify se instala en su ultima version, sin fijar: verificar la deriva contra la 3.2 de referencia '
                       '(version de skill-release.json y `node bin/archify.mjs doctor` en la carpeta instalada)')
             else:
-                hallazgo('la instalacion de Archify no termino bien (codigo %s)' % rc, 'correr a mano: ' + ' '.join(comando_archify()))
+                hallazgo('la instalacion de Archify no termino bien (codigo %s)' % rc, 'correr a mano: ' + ' '.join(comando_archify())
+                         + NOTA_NPX)
 
     if a.con_modern_web:
         print('[6-bis] Modern Web Guidance %s (opcional, global, Apache-2.0)' % MWG_VERSION)
@@ -290,7 +296,8 @@ def main():
                 aviso('su SKILL.md llama a `npx -y modern-web-guidance@latest`: el proyecto usa @%s (skill desarrollo); '
                       'la telemetria se apaga con DISABLE_TELEMETRY=1 y DO_NOT_TRACK=1 (.claude/settings.json; DEPENDENCIAS-EXTERNAS.md)' % MWG_VERSION)
             else:
-                hallazgo('la instalacion de Modern Web Guidance no termino bien (codigo %s)' % rc, 'correr a mano: ' + ' '.join(comando))
+                hallazgo('la instalacion de Modern Web Guidance no termino bien (codigo %s)' % rc, 'correr a mano: ' + ' '.join(comando)
+                         + NOTA_NPX)
 
     # 7. cierre
     print('[7/7] resumen')
