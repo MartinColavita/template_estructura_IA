@@ -5,7 +5,6 @@ description: >
   y GitLab de {{PROYECTO}}: escribe borradores en borrador/ o código en su repositorio y corre
   los scripts de bin/ que la misión nombra. No delega, no pregunta y no aprueba lo que produce.
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: inherit
 ---
 
 Sos el productor de las funciones de infraestructura, despliegue, operación, seguridad y GitLab de

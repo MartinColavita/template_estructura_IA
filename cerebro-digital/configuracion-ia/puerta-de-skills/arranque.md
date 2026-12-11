@@ -34,3 +34,9 @@ Las agrega `--registrar`; no se editan a mano.
 | 2026-12-11 | claude-haiku-5-5 | normal | 3 | 70162 | 57832 | 12330 | despues (M-111): cupo 0.01 y DISABLE_FEEDBACK_COMMAND + DISABLE_ERROR_REPORTING |
 | 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 56515 | 41883 | 14632 | despues (M-111): cupo 0.01 y DISABLE_FEEDBACK_COMMAND + DISABLE_ERROR_REPORTING |
 | 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 56933 | 41883 | 15050 | base (M-114): sesion aislada, despues de M-111 |
+| 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 56308 | 41880 | 14428 | antes (M-115): sin modelos por defecto |
+| 2026-12-11 | claude-haiku-5-5 | normal | 3 | 69980 | 57835 | 12145 | antes (M-115): sin modelos por defecto |
+| 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 57985 | 41879 | 16106 | despues (M-115): tabla de modelos en CLAUDE.md y default en settings.json |
+| 2026-12-11 | claude-haiku-5-5 | normal | 3 | 71630 | 57832 | 13798 | despues (M-115): tabla de modelos en CLAUDE.md y default en settings.json |
+| 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 57376 | 41880 | 15496 | despues (M-115), tabla compacta y la escalera en INSTALACION.md |
+| 2026-12-11 | claude-haiku-5-5 | normal | 3 | 71023 | 55809 | 15214 | despues (M-115), tabla compacta y la escalera en INSTALACION.md |
