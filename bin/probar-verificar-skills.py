@@ -262,7 +262,7 @@ def main():
     # tambien en este script. La marca de template tiene que sobrevivir a ese reemplazo (auditoria de M-090).
     os.makedirs(os.path.join(mp, 'cerebro-digital', 'reservas'))
     inst = tempfile.mkdtemp(prefix='probar-skills-instanciado-')
-    for nombre in ('verificar-skills.py', 'puerta-skills.py'):
+    for nombre in ('verificar-skills.py', 'puerta-skills.py', 'verificar-reglas-divididas.py'):
         with open(os.path.join(AQUI, nombre), encoding='utf-8') as h:
             t_ = h.read().replace('modulo-' + 'ejemplo', 'reservas')
         with open(os.path.join(inst, nombre), 'w', encoding='utf-8', newline='\n') as h:

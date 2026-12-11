@@ -38,6 +38,10 @@ Y la PUERTA DE SKILLS (bin/puerta-skills.py, cargado como modulo): cada skill co
 seccion, el indice de cada puerta y skillOverrides de .claude/settings.json al dia. Sus problemas son HALLAZGO; si
 ninguna skill declara metadata.seccion, la Puerta no esta adoptada y no frena; si el modulo no se puede cargar, esa
 parte es SIN DATOS (2), nunca OK.
+Y el NUCLEO DE REGLAS (bin/verificar-reglas-divididas.py, cargado como modulo, M-111): AGENTS.md se carga en cada
+sesion y no pasa de su techo; si el detalle se partio en reglas por tema (cerebro-digital/configuracion-ia/reglas/), que
+cada archivo este en el indice del nucleo, cada barrera con su renglon y cada skill con su primer paso. Sus problemas
+son HALLAZGO; si el modulo no se puede cargar, esa parte es SIN DATOS (2), nunca OK.
 
 QUE NO HACE. No lee el cuerpo ni juzga si la skill esta bien escrita. No modifica nada. Solo biblioteca
 estandar. ASCII puro.
@@ -199,6 +203,21 @@ def puerta(raiz):
         return {'error': '%s: %s' % (type(e).__name__, e)}
 
 
+def reglas(raiz):
+    """El nucleo de reglas (bin/verificar-reglas-divididas.py, cargado como modulo): {'problemas', 'tamano', 'techo'},
+    o {'error'} si no se pudo cargar o fallo (SIN DATOS, nunca OK)."""
+    try:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            'reglas_divididas_para_verificar',
+            os.path.join(os.path.dirname(os.path.abspath(__file__)), 'verificar-reglas-divididas.py'))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return {'problemas': [list(p) for p in mod.permanente(raiz)], 'tamano': mod.tamano(raiz), 'techo': mod.NUCLEO_MAX}
+    except Exception as e:  # noqa: BLE001 -- cualquier falla de esta parte es SIN DATOS de esta parte
+        return {'error': '%s: %s' % (type(e).__name__, e)}
+
+
 def frontmatter(texto):
     """Devuelve (dict, cuerpo) con un YAML minimo: claves de primer nivel, escalares de una linea o
     bloques > / | con sus lineas indentadas. Alcanza para name y description; lo demas se ignora."""
@@ -327,16 +346,19 @@ def main():
     pu = puerta(raiz)
     sin_ruteo = ruteo(raiz, pu.get('puerta_de'))
     probs_puerta = pu.get('problemas') or []
+    rg = reglas(raiz)
+    probs_reglas = rg.get('problemas') or []
     mp = mapa(raiz)
-    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or (mp['template'] and mp['faltan']))
-    rc = HALLAZGO if hay_hallazgo else (SIN_DATOS if 'error' in pu else OK)
+    hay_hallazgo = bool(con_hallazgo or conteos or sin_ruteo or probs_puerta or probs_reglas or (mp['template'] and mp['faltan']))
+    rc = HALLAZGO if hay_hallazgo else (SIN_DATOS if ('error' in pu or 'error' in rg) else OK)
     veredicto = ['OK', 'HALLAZGO', 'SIN DATOS'][rc]
     if a.json:
         print(json.dumps({'veredicto': veredicto, 'skills': len(resultados), 'resultados': resultados, 'conteo': conteos,
-                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}, 'mapa': mp},
+                          'ruteo': sin_ruteo, 'puerta': {k: v for k, v in pu.items() if k != 'puerta_de'}, 'reglas': rg,
+                          'mapa': mp},
                          ensure_ascii=True, indent=1))
     else:
-        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s; mapa: %s' % (
+        print('%s -- %d SKILL.md revisados, %d con hallazgo, %d con aviso; conteos y listas: %s; ruteo: %s; puerta: %s; nucleo: %s; mapa: %s' % (
             veredicto, len(resultados), len(con_hallazgo), len(con_aviso),
             '%d problema(s)' % len(conteos) if conteos else
             ('al dia' if documentos_de_conteo(raiz) else 'no se verificaron (no hay documentos que los anuncien)'),
@@ -345,6 +367,9 @@ def main():
             'SIN DATOS (no se pudo cargar bin/puerta-skills.py: %s)' % pu['error'] if 'error' in pu else
             ('no adoptada (ninguna skill declara metadata.seccion)' if not pu['adoptada'] else
              ('%d problema(s)' % len(probs_puerta) if probs_puerta else 'al dia')),
+            'SIN DATOS (no se pudo cargar bin/verificar-reglas-divididas.py: %s)' % rg['error'] if 'error' in rg else
+            ('%d problema(s)' % len(probs_reglas) if probs_reglas else
+             'al dia (%s de %s bytes)' % (rg.get('tamano'), rg.get('techo'))),
             ('no se verifico (%s)' % mp.get('motivo', '') if not mp['verificado'] else
              ('%d sin fila en el README' % len(mp['faltan']) if mp['faltan'] else 'al dia'))))
         if mp['faltan']:
@@ -361,6 +386,8 @@ def main():
                   'metadata.seccion).' % (' '.join(sin_ruteo), ORQUESTADOR))
         for codigo, texto in probs_puerta:
             print('  HALLAZGO puerta %s: %s' % (codigo, texto))
+        for codigo, texto in probs_reglas:
+            print('  HALLAZGO nucleo %s: %s' % (codigo, texto))
         for n in pu.get('notas') or []:
             print('  AVISO    puerta: %s' % n)
         for x in con_hallazgo:
