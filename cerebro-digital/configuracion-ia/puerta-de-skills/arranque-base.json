@@ -2,9 +2,9 @@
  "modelo": "claude-haiku-5-5",
  "sesion": "aislada",
  "corridas": 3,
- "del_proyecto": 15050,
- "proyecto": 56933,
+ "del_proyecto": 15092,
+ "proyecto": 56975,
  "vacia": 41883,
  "fecha": "2026-12-11",
- "nota": "base (M-114): sesion aislada, despues de M-111"
+ "nota": "base (M-115): con la tabla de modelos en CLAUDE.md y el default en settings.json"
 }

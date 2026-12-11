@@ -40,3 +40,4 @@ Las agrega `--registrar`; no se editan a mano.
 | 2026-12-11 | claude-haiku-5-5 | normal | 3 | 71630 | 57832 | 13798 | despues (M-115): tabla de modelos en CLAUDE.md y default en settings.json |
 | 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 57376 | 41880 | 15496 | despues (M-115), tabla compacta y la escalera en INSTALACION.md |
 | 2026-12-11 | claude-haiku-5-5 | normal | 3 | 71023 | 55809 | 15214 | despues (M-115), tabla compacta y la escalera en INSTALACION.md |
+| 2026-12-11 | claude-haiku-5-5 | aislada | 3 | 56975 | 41883 | 15092 | base (M-115): con la tabla de modelos en CLAUDE.md y el default en settings.json |

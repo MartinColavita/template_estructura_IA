@@ -133,6 +133,25 @@ def main():
                                     ('otro sub-agente por defecto', {'env': {'CLAUDE_CODE_SUBAGENT_MODEL': 'haiku'}}, 'sub-agente sin modelo')):
         rc, out = ajustes(dict(bien, **cambio))
         caso('settings.json con %s que la tabla: HALLAZGO (M-115)' % nombre, rc == 1 and palabra in out, out[:500])
+    rc, out = ajustes(dict(bien, modelSettings={'claude-opus-5-5': {'effortLevel': 'medium'}, 'claude-opus-4-1': {'effortLevel': 'low'}}))
+    caso('modelSettings de otra version de la misma familia no es una diferencia', 'modelos: al dia' in out, out[:400])
+    for nombre, valor in (('una lista', []), ('un texto', 'x')):
+        rc, out = ajustes(valor)
+        caso('settings.json que es %s (JSON valido, no un objeto): HALLAZGO, no un error del script' % nombre,
+             rc == 1 and 'no es un objeto JSON' in out, out[:400])
+    rc, out = ajustes(dict(bien, env='sonnet'))
+    caso('env que no es un objeto: HALLAZGO del sub-agente, no un error del script', rc == 1 and 'sub-agente sin modelo' in out, out[:400])
+    with open(os.path.join(fijo, 'CLAUDE.md'), 'w', encoding='utf-8') as h:
+        h.write(tabla.replace('| `claude-sonnet-5-5` (`CLAUDE_CODE_SUBAGENT_MODEL`) |', '| (el de la variable) |'))
+    rc, out = ajustes({'model': 'opus', 'effortLevel': 'medium'})
+    caso('la fila del sub-agente sin un modelo entre acentos graves: HALLAZGO, no un OK por None == None',
+         rc == 1 and 'no dice, entre acentos graves' in out, out[:400])
+    with open(os.path.join(fijo, 'CLAUDE.md'), 'w', encoding='utf-8') as h:
+        h.write(tabla.replace('Sesi\u00f3n principal', 'Sesion principal'))
+    rc, out = ajustes(bien)
+    caso('"Sesion principal" sin tilde tambien se reconoce', 'modelos: al dia' in out, out[:400])
+    with open(os.path.join(fijo, 'CLAUDE.md'), 'w', encoding='utf-8') as h:
+        h.write(tabla)
     os.remove(os.path.join(fijo, '.claude', 'settings.json'))
     rc, out = correr(fijo)
     caso('tabla en CLAUDE.md sin settings.json legible: HALLAZGO', rc == 1 and 'no se pudo leer' in out, out[:400])

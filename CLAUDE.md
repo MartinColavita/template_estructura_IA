@@ -17,6 +17,6 @@ Default del equipo (`.claude/settings.json`). Skills y agentes no copian un mode
 | Buscar, leer, resumir | Sub-agente (Explore) | `claude-haiku-5-5` | alto |
 | Sub-agente sin modelo asignado | — | `claude-sonnet-5-5` (`CLAUDE_CODE_SUBAGENT_MODEL`) | — |
 
-Antes de lanzar un worker o sub-agente se anuncia trabajo, modelo y esfuerzo, explícitos según la tabla (si se aparta,
-dice por qué); `claude-fable-5-2`, sólo a pedido. Es un default: cada persona lo cambia sin commitear (`/model`,
+Antes de lanzar un worker o sub-agente se anuncia trabajo, modelo y esfuerzo, explícitos según la tabla (a un
+sub-agente, el alias: `opus`, `sonnet`, `haiku`; si se aparta, dice por qué); `claude-fable-5-2`, sólo a pedido. Es un default: cada persona lo cambia sin commitear (`/model`,
 `.claude/settings.local.json`, `ANTHROPIC_MODEL`; `INSTALACION.md`) y la IA respeta lo que eligió.

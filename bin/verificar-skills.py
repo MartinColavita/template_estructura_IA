@@ -233,10 +233,11 @@ def tabla_de_modelos(raiz):
             continue
         ident = re.search(r'`([^`]+)`', celdas[2])
         fam = _familia(ident.group(1)) if ident else None
-        if celdas[1].lower() == 'sesi\u00f3n principal' and 'sesion' not in out:
+        if celdas[1].lower().replace('\u00f3', 'o') == 'sesion principal' and 'sesion' not in out:
             esfuerzo = next((v for k, v in sorted(ESFUERZOS.items(), key=lambda x: -len(x[0]))
                              if celdas[3].lower().startswith(k)), None)
             out['sesion'] = (fam, esfuerzo)
+            out['id_sesion'] = ident.group(1).strip() if ident else None
         elif celdas[0].lower().startswith('sub-agente sin modelo'):
             out['subagente'] = fam
     return out
@@ -250,23 +251,32 @@ def modelos_por_defecto(raiz):
         return []
     out = []
     if 'sesion' not in tabla or 'subagente' not in tabla:
-        return ['la tabla de modelos de CLAUDE.md no tiene la fila de la sesion principal o la del sub-agente sin modelo']
+        return ['la tabla de modelos de CLAUDE.md no tiene la fila "Sesion principal" (columna Quien) o la que empieza con '
+                '"Sub-agente sin modelo"']
+    if tabla['sesion'][0] is None or tabla['subagente'] is None:
+        return ['la tabla de modelos de CLAUDE.md no dice, entre acentos graves, el modelo de la sesion principal o el del '
+                'sub-agente sin modelo']
     ruta = os.path.join(raiz, '.claude', 'settings.json')
     try:
         with open(ruta, 'r', encoding='utf-8-sig') as h:
             ajustes = json.load(h)
     except (OSError, ValueError) as e:
         return ['CLAUDE.md tiene la tabla de modelos y .claude/settings.json no se pudo leer (%s)' % type(e).__name__]
+    if not isinstance(ajustes, dict):
+        return ['.claude/settings.json no es un objeto JSON']
+    env = ajustes.get('env') if isinstance(ajustes.get('env'), dict) else {}
+    ms = ajustes.get('modelSettings') if isinstance(ajustes.get('modelSettings'), dict) else {}
     fam, esfuerzo = tabla['sesion']
     if _familia(ajustes.get('model')) != fam:
         out.append('la sesion principal: la tabla dice %s y .claude/settings.json "model" dice %s' % (fam, ajustes.get('model')))
     if esfuerzo and ajustes.get('effortLevel') != esfuerzo:
         out.append('el esfuerzo de la sesion: la tabla dice %s y "effortLevel" dice %s' % (esfuerzo, ajustes.get('effortLevel')))
-    for modelo, conf in (ajustes.get('modelSettings') or {}).items():
-        if (_familia(modelo) == fam and esfuerzo and isinstance(conf, dict) and conf.get('effortLevel')
+    for modelo, conf in ms.items():
+        # solo el modelo exacto de la tabla: el esfuerzo de otra version de la misma familia es configuracion de ese modelo
+        if (modelo == tabla.get('id_sesion') and esfuerzo and isinstance(conf, dict) and conf.get('effortLevel')
                 and conf['effortLevel'] != esfuerzo):
             out.append('"modelSettings" de %s dice esfuerzo %s y la tabla, %s' % (modelo, conf['effortLevel'], esfuerzo))
-    sub = (ajustes.get('env') or {}).get('CLAUDE_CODE_SUBAGENT_MODEL')
+    sub = env.get('CLAUDE_CODE_SUBAGENT_MODEL')
     if _familia(sub) != tabla['subagente']:
         out.append('el sub-agente sin modelo: la tabla dice %s y CLAUDE_CODE_SUBAGENT_MODEL dice %s' % (tabla['subagente'], sub))
     return out

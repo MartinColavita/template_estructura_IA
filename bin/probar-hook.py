@@ -134,6 +134,35 @@ def main():
     for espejo in ('.claude/agents/cerebro-analyst.md', '.agents/agents/cerebro-analyst.md'):
         shutil.copy2(os.path.join(repo, agente), os.path.join(repo, espejo))
 
+    # M-115: el hook le pasa a verificar-skills los agentes y CLAUDE.md: un modelo copiado en un agente, o un
+    # settings.json que no dice lo mismo que la tabla de CLAUDE.md, frenan el commit.
+    ruta = os.path.join(repo, agente)
+    with open(ruta, 'r', encoding='utf-8') as h:
+        texto = h.read()
+    with open(ruta, 'w', encoding='utf-8', newline='\n') as h:
+        h.write(texto.replace('\ntools:', '\nmodel: opus\ntools:', 1))
+    for espejo in ('.claude/agents/cerebro-analyst.md', '.agents/agents/cerebro-analyst.md'):
+        shutil.copy2(ruta, os.path.join(repo, espejo))
+    git(repo, 'add', agente)
+    rc, out = commit(repo)
+    caso('un agente con model: opus en stage frena (M-115: el hook le pasa los agentes)', rc != 0 and 'HALLAZGO modelo' in out, out[-400:])
+    git(repo, 'reset', '-q', '--hard')
+    for espejo in ('.claude/agents/cerebro-analyst.md', '.agents/agents/cerebro-analyst.md'):
+        shutil.copy2(os.path.join(repo, agente), os.path.join(repo, espejo))
+    ajustes = os.path.join(repo, '.claude', 'settings.json')
+    with open(ajustes, 'r', encoding='utf-8') as h:
+        texto = h.read()
+    if '"model": "opus"' in texto:
+        with open(ajustes, 'w', encoding='utf-8', newline='\n') as h:
+            h.write(texto.replace('"model": "opus"', '"model": "haiku"', 1))
+        git(repo, 'add', '.claude/settings.json')
+        rc, out = commit(repo)
+        caso('settings.json con otro modelo que la tabla de CLAUDE.md, en stage, frena (M-115)',
+             rc != 0 and 'default del equipo' in out, out[-400:])
+        git(repo, 'reset', '-q', '--hard')
+    else:
+        caso('el settings.json del repo trae el modelo por defecto (M-115)', False, 'no encontre "model": "opus"')
+
     with open(os.path.join(repo, 'bin', 'verificar-skills.py'), 'w', encoding='utf-8') as h:
         h.write('import sys\nprint("SIN DATOS -- error del script: algo exploto")\nsys.exit(2)\n')
     agregar(repo, 'COMO-USAR-ESTE-TEMPLATE.md', '\n<!-- tercera -->\n')
