@@ -222,6 +222,46 @@ def main():
         vs.correr = guardado_correr
     chequeo("Error inesperado dentro del verificador", obtenido, vs.SIN_DATOS)
 
+    # M-114: el token no sigue una redireccion ni viaja en un encabezado redirigible; un token mal copiado no se manda.
+    pedido = vs.armar_pedido("https://dev.azure.com/org/p/_apis/wit/x", "Basic abc123")
+    chequeo("El Authorization va como encabezado no redirigible (no se copia a otro host)",
+            vs.VIGENTE if ("Authorization" in pedido.unredirected_hdrs and "Authorization" not in pedido.headers)
+            else vs.VENCIDO, vs.VIGENTE)
+    chequeo("Una redireccion no se sigue (el manejador no arma el pedido nuevo)",
+            vs.VIGENTE if vs._SinRedirecciones().redirect_request(pedido, None, 302, "Found", {}, "https://login.example/x") is None
+            else vs.VENCIDO, vs.VIGENTE)
+    for malo in ("Basic abc\n123", "Basic abc\u00e9"):
+        try:
+            vs.armar_pedido("https://dev.azure.com/org/p/_apis/wit/x", malo)
+            obtenido = vs.VIGENTE
+        except vs.SinDatos as e:
+            obtenido = vs.SIN_DATOS if e.de_la_maquina and "abc" not in str(e) else -1
+        chequeo("Token con salto de linea o no ASCII: SIN DATOS de la maquina, sin mostrarlo", obtenido, vs.SIN_DATOS)
+    guardado_pat = os.environ.get("AZDO_PAT")
+    os.environ["AZDO_PAT"] = "  pat-con-espacios  \n"
+    try:
+        obtenido = vs.VIGENTE if vs.obtener_autorizacion().startswith("Basic ") else vs.VENCIDO
+    finally:
+        if guardado_pat is None:
+            os.environ.pop("AZDO_PAT", None)
+        else:
+            os.environ["AZDO_PAT"] = guardado_pat
+    chequeo("AZDO_PAT con espacios o un salto al final: se recorta y sirve", obtenido, vs.VIGENTE)
+    import urllib.error
+
+    class _Abridor(object):
+        def open(self, *a, **k):
+            raise urllib.error.HTTPError("https://dev.azure.com/x", 302, "Found", {}, None)
+    guardado_abridor, vs._ABRIDOR = vs._ABRIDOR, _Abridor()
+    try:
+        vs._get("x", "Basic abc")
+        obtenido = vs.VIGENTE
+    except vs.SinDatos as e:
+        obtenido = vs.SIN_DATOS if e.de_la_maquina else -1
+    finally:
+        vs._ABRIDOR = guardado_abridor
+    chequeo("Un 302 (la pagina de login) es SIN DATOS de la maquina, no un dato", obtenido, vs.SIN_DATOS)
+
     total = len(CASOS) + extra
     print()
     print(("OK -- " if not malos else "FALLA -- ") + str(total - malos) + " de " + str(total) +

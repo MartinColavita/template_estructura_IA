@@ -174,7 +174,10 @@ def chequear_tablero(item, etiqueta):
 
 def obtener_autorizacion():
     """El valor del header Authorization. Primero AZDO_PAT; si no, la sesion de az."""
-    pat = os.environ.get("AZDO_PAT", "")
+    pat = os.environ.get("AZDO_PAT", "").strip()
+    if pat and not (pat.isascii() and pat.isprintable()):
+        raise SinDatos("AZDO_PAT tiene un caracter no ASCII o de control: parece mal copiado (no se muestra)",
+                       de_la_maquina=True)
     if pat:
         return "Basic " + base64.b64encode((":" + pat).encode("ascii")).decode("ascii")
     az = shutil.which("az")
@@ -196,17 +199,43 @@ def obtener_autorizacion():
     return "Bearer " + token
 
 
+class _SinRedirecciones(urllib.request.HTTPRedirectHandler):
+    """No sigue ninguna redireccion (M-114): urllib reenvia el Authorization al host al que apunta un 302, y con un token
+    invalido Azure manda a su pagina de login. Sin seguirla, el pedido termina en un HTTPError 3xx y el token no sale del
+    host original."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def armar_pedido(url, autorizacion):
+    """El GET con el token como encabezado NO redirigible (si algun dia se siguiera una redireccion, no viaja). Un token
+    con un salto de linea, un caracter de control o uno no ASCII es un token mal copiado: SIN DATOS, sin mandarlo."""
+    if not (autorizacion.isascii() and autorizacion.isprintable()):
+        raise SinDatos("el token tiene un salto de linea, un espacio raro o un caracter no ASCII: parece mal copiado "
+                       "(se revisa AZDO_PAT sin mostrarlo)", de_la_maquina=True)
+    pedido = urllib.request.Request(url, method="GET")
+    pedido.add_unredirected_header("Authorization", autorizacion)
+    pedido.add_header("Accept", "application/json")
+    return pedido
+
+
+_ABRIDOR = urllib.request.build_opener(_SinRedirecciones())
+
+
 def _get(ruta, autorizacion):
     url = ORG_URL + "/" + urllib.parse.quote(PROYECTO) + "/_apis/wit/" + ruta
-    pedido = urllib.request.Request(url, method="GET")
-    pedido.add_header("Authorization", autorizacion)
-    pedido.add_header("Accept", "application/json")
+    pedido = armar_pedido(url, autorizacion)
     try:
-        with urllib.request.urlopen(pedido, timeout=20) as r:
+        with _ABRIDOR.open(pedido, timeout=20) as r:
             tipo = r.headers.get("Content-Type", "")
             cuerpo = r.read()
             codigo = r.status
     except urllib.error.HTTPError as e:
+        if 300 <= e.code < 400:
+            raise SinDatos("HTTP " + str(e.code) + " -- Azure redirigio (suele ser la pagina de login: token vencido o "
+                           "mal puesto); la redireccion no se sigue para que el token no salga a otro host",
+                           de_la_maquina=True)
         motivo = {401: "token vencido o revocado",
                   403: "al token le falta el permiso de lectura de work items",
                   404: "no existe, o el token no ve el proyecto (Azure responde igual)"}

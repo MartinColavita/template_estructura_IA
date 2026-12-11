@@ -586,7 +586,8 @@ class App:
         sep = '&' if '?' in ruta else '?'
         req = urllib.request.Request(base + ruta + sep + API, method=metodo,
                                      data=json.dumps(cuerpo).encode() if cuerpo is not None else None)
-        req.add_header('Authorization', 'Basic ' + base64.b64encode((':' + tok).encode()).decode())
+        # no redirigible: aunque algun dia se siguiera una redireccion, el token no viaja a otro host (M-114)
+        req.add_unredirected_header('Authorization', 'Basic ' + base64.b64encode((':' + tok).encode()).decode())
         req.add_header('Accept', 'application/json')
         if cuerpo is not None:
             req.add_header('Content-Type', tipo)
