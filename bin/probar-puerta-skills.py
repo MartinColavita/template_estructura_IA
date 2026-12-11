@@ -252,6 +252,22 @@ def fase_niveles(ps, tmp):
     rc, o = correr('--probar-modelo', '--motor', 'otro')
     caso('--motor desconocido: SIN DATOS (2), no corre nada', rc == 2 and 'claude o gemini' in o, '%s %s' % (rc, o))
     caso('los motores son claude y gemini', ps.MOTORES == ('claude', 'gemini'))
+    esperas, llamadas = [], []
+
+    class _Vacia(object):
+        stdout = ''
+
+    def _run_falso(cmd, **kw):
+        llamadas.append(cmd)
+        return _Vacia()
+    _sleep, _run = ps.time.sleep, ps.subprocess.run
+    ps.time.sleep, ps.subprocess.run = esperas.append, _run_falso
+    try:
+        ps._ejecutor_gemini(tmp, os.path.join(tmp, 'gemini'))('un pedido')
+    finally:
+        ps.time.sleep, ps.subprocess.run = _sleep, _run
+    caso('--motor gemini sin respuesta: %d intentos y no espera despues del ultimo (M-111)' % ps.GEMINI_INTENTOS,
+         len(llamadas) == ps.GEMINI_INTENTOS and len(esperas) == ps.GEMINI_INTENTOS - 1, str((len(llamadas), esperas)))
     caso('los juegos son frases y frases-control (el control, escrito a ciegas por otro agente)',
          [n for n, _r in ps.JUEGOS] == ['frases', 'frases-control'], str(ps.JUEGOS))
     caso('el comando de gemini es el ejecutable tal cual si no es un .cmd de npm',
