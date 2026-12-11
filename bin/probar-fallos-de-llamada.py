@@ -213,6 +213,36 @@ def probar_recalificar_y_repetir():
             sys.stdout = sal
         caso('recalificar un --repetir (r1, r2): dice cuantas de 2 paso cada chequeo', rc == pr.FALLA
              and '1 de 2  3-nivel-tareas -- pregunta el nivel' in texto, texto[-400:])
+        sys.stdout = io.StringIO()
+        try:
+            pr.resumen_repetidas([{'3-nivel-tareas': [('a', True, '')], '9-lote-arranque': None},
+                                  {'3-nivel-tareas': [('a', True, '')], '9-lote-arranque': [('b', True, '')]}])
+            texto = sys.stdout.getvalue()
+        finally:
+            sys.stdout = sal
+        caso('--repetir con un caso SIN DATOS: el resumen no dice "todos pasaron" y nombra el caso (M-116)',
+             'todos pasaron' not in texto and 'SIN DATOS en 1 de 2  9-lote-arranque' in texto, texto)
+        sys.stdout = io.StringIO()
+        try:
+            pr.resumen_repetidas([{'3-nivel-tareas': [('a', True, '')]}, {'3-nivel-tareas': [('a', True, '')]}])
+            texto = sys.stdout.getvalue()
+        finally:
+            sys.stdout = sal
+        caso('--repetir sin SIN DATOS ni fallas: "todos pasaron las 2 veces"', 'todos pasaron las 2 veces' in texto, texto)
+        solo_casos = os.path.join(tmp, 'solo-casos')
+        os.makedirs(solo_casos)
+        with io.open(os.path.join(solo_casos, '3-nivel-tareas.md'), 'w', encoding='utf-8') as h:
+            h.write(buena)
+        with io.open(os.path.join(solo_casos, 'corrida.json'), 'w', encoding='utf-8') as h:
+            json.dump({'casos': '3'}, h)
+        sys.stdout = io.StringIO()
+        try:
+            rc = pr.recalificar(solo_casos, None)
+            texto = sys.stdout.getvalue()
+        finally:
+            sys.stdout = sal
+        caso('corrida.json con solo los casos: toma esos casos y no imprime un "Corrida original:" vacio (M-116)',
+             rc == pr.OK and 'Corrida original:' not in texto, texto[-300:])
         caso('codigo_de: un caso SIN DATOS sin FALLAS da 2, con una FALLA da 1, todo bien da 0 (sin caerse por el None)',
              pr.codigo_de([{'3-nivel-tareas': [('a', True, '')], '9-lote-arranque': None}]) == pr.SIN_DATOS
              and pr.codigo_de([{'3-nivel-tareas': [('a', False, '')], '9-lote-arranque': None}]) == pr.FALLA
