@@ -1,0 +1,5 @@
+# Finales de línea fijos en LF, sin importar la configuración de git de cada máquina.
+* text=auto eol=lf
+*.png binary
+*.webm binary
+*.zip binary

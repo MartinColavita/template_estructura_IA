@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prueba de bin/armar-suite-e2e.py (M-108, fase 1): copia el molde sin pisar, fija el atributo de DEC-003, y rechaza un
+"""Prueba de bin/armar-suite-e2e.py (M-108): copia el molde (la copia fiel de la suite de Playwright) sin pisar, fija el atributo de DEC-003, y rechaza un
 molde con URLs, correos, IPs o palabras prohibidas. Todo en carpetas temporales; el molde real solo se lee.
 
 Se corre:  python -I bin/probar-armar-suite-e2e.py   -> OK o FALLA, con el detalle de cada caso.
@@ -75,7 +75,7 @@ def molde_falso(tmp, contenido_extra=None, nombre='config.ts'):
     shutil.rmtree(molde)
     shutil.copytree(MOLDE_REAL, molde, ignore=shutil.ignore_patterns('node_modules', 'resultados', '.auth'))
     if contenido_extra is not None:
-        escribir(os.path.join(molde, 'soporte', nombre), contenido_extra)
+        escribir(os.path.join(molde, 'src', 'soporte', nombre), contenido_extra)
     return molde
 
 
@@ -87,18 +87,31 @@ def main():
         rc, out = correr('--nucleo', RAIZ, '--destino', os.path.join(tmp, 'real'), env=entorno())
         caso('el molde real no trae URLs, correos, IPs ni AB#: copia y sale OK (0)', rc == 0 and out.startswith('OK --'), out[:300])
         dest = os.path.join(tmp, 'real')
-        requeridos = ['playwright.config.ts', 'package.json', 'tsconfig.json', '.env.example', os.path.join('soporte', 'fixtures.ts'),
-                      os.path.join('soporte', 'velocidad.ts'), os.path.join('soporte', 'ambiente.ts'), os.path.join('soporte', 'atributo.ts'),
-                      os.path.join('soporte', 'auth', 'config.ts'), os.path.join('soporte', 'auth', 'sesion.setup.ts'),
-                      os.path.join('informe', 'reporter.ts'), os.path.join('informe', 'plantilla.ts'), os.path.join('informe', 'modelo.ts'),
-                      os.path.join('informe', 'diagnostico.ts'), os.path.join('informe', 'resumen.ts'), os.path.join('informe', 'evidencia.ts'),
+        requeridos = ['playwright.config.ts', 'package.json', 'tsconfig.json', '.env.example', '.gitignore', '.npmrc', 'README.md', 'MANUAL.html',
+                      'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', os.path.join('evidencias', 'README.md'),
+                      os.path.join('src', 'soporte', 'fixtures.ts'), os.path.join('src', 'soporte', 'atributo.ts'),
+                      os.path.join('src', 'config', 'velocidad.ts'), os.path.join('src', 'config', 'ambientes.ts'),
+                      os.path.join('src', 'auth', 'oidc.config.ts'), os.path.join('src', 'auth', 'oidc.setup.ts'),
+                      os.path.join('src', 'datos', 'datos-de-ejemplo.ts'), os.path.join('src', 'paginas', 'ejemplo.page.ts'),
+                      os.path.join('src', 'informe', 'informe-reporter.ts'), os.path.join('src', 'informe', 'plantilla.ts'),
+                      os.path.join('src', 'informe', 'modelo.ts'), os.path.join('src', 'informe', 'diagnostico-reglas.ts'),
+                      os.path.join('src', 'informe', 'diagnostico-ia.ts'), os.path.join('src', 'informe', 'resumen.ts'),
+                      os.path.join('src', 'informe', 'evidencia.ts'),
                       os.path.join('scripts', 'correr.mjs'), os.path.join('scripts', 'opciones-corrida.mjs'), os.path.join('scripts', 'evidencia.mjs'),
-                      os.path.join('tests', 'humo.spec.ts'), os.path.join('objetos', 'README.md'), os.path.join('datos', 'README.md'), 'README.md']
+                      os.path.join('scripts', 'evidencia-resumen.mjs'), os.path.join('scripts', 'cobertura.mjs'), os.path.join('scripts', 'entorno-local.mjs'),
+                      os.path.join('scripts', 'levantar-back.mjs'), os.path.join('scripts', 'levantar-front.mjs'), os.path.join('scripts', 'servidor-local.mjs'),
+                      os.path.join('tests', 'humo.spec.ts'), os.path.join('tests', 'ejemplo.spec.ts')]
         faltan = [r for r in requeridos if not os.path.isfile(os.path.join(dest, r))]
-        caso('copia todos los archivos del molde (config, soporte, informe, scripts, tests, READMEs)', not faltan, ', '.join(faltan))
+        caso('copia todos los archivos del molde fiel (config, src/*, scripts, tests, README, MANUAL, AGENTS y evidencias/README.md)', not faltan, ', '.join(faltan))
         caso('no copia .env ni node_modules ni resultados del molde', not os.path.exists(os.path.join(dest, '.env')) and not os.path.exists(os.path.join(dest, 'node_modules')))
+        caso('el molde real no trae package-lock.json (lo genera el primer npm install) y deja versiones fijadas, sin ^ ni ~',
+             not os.path.exists(os.path.join(dest, 'package-lock.json')) and '^' not in leer(os.path.join(dest, 'package.json')) and '~' not in leer(os.path.join(dest, 'package.json')))
+        scripts_npm = ['test', 'test:lento', 'evidencia', 'cobertura', 'test:ui', 'test:debug', 'local:back', 'local:front', 'listar', 'informe', 'reporte-tecnico', 'grabar', 'auth:login', 'tipos']
+        paquete = leer(os.path.join(dest, 'package.json'))
+        faltan_npm = [c for c in scripts_npm if '"%s":' % c not in paquete]
+        caso('el molde trae los mismos comandos npm run que el origen (test, evidencia, cobertura, local:back, grabar, auth:login, tipos...)', not faltan_npm, ', '.join(faltan_npm))
         caso('DEC-003 del repo sin fijar (fila con pendiente): queda el default y avisa', 'AVISO -- DEC-003 no fija' in out and
-             'ATRIBUTO_POR_DEFECTO = \'data-testid\'' in leer(os.path.join(dest, 'soporte', 'atributo.ts')))
+             'ATRIBUTO_POR_DEFECTO = \'data-testid\'' in leer(os.path.join(dest, 'src', 'soporte', 'atributo.ts')))
         rc, out = correr('--nucleo', RAIZ, '--destino', dest, env=entorno())
         caso('segunda corrida: no pisa nada, todo igual, OK (0)', rc == 0 and 'ya estaban iguales' in out and ' 0 archivo(s) nuevo(s)' in out, out[:300])
 
@@ -114,7 +127,7 @@ def main():
         escribir(os.path.join(nucleo, 'cerebro-digital', 'modulo', 'arquitectura', 'decisiones.md'), DEC003_FIJADA)
         dest2 = os.path.join(tmp, 'fijado')
         rc, out = correr('--nucleo', nucleo, '--molde', MOLDE_REAL, '--destino', dest2, env=entorno())
-        caso('DEC-003 fijado con automation-id: lo pone en el destino (fijado por DEC-003)', rc == 0 and "ATRIBUTO_POR_DEFECTO = 'automation-id';" in leer(os.path.join(dest2, 'soporte', 'atributo.ts')) and 'fijado por DEC-003' in out, out[:300])
+        caso('DEC-003 fijado con automation-id: lo pone en el destino (fijado por DEC-003)', rc == 0 and "ATRIBUTO_POR_DEFECTO = 'automation-id';" in leer(os.path.join(dest2, 'src', 'soporte', 'atributo.ts')) and 'fijado por DEC-003' in out, out[:300])
         rc, out = correr('--nucleo', nucleo, '--molde', MOLDE_REAL, '--destino', dest2, env=entorno())
         caso('DEC-003 fijado: segunda corrida sigue OK (0), sin HALLAZGO por el atributo', rc == 0 and ' 0 archivo(s) nuevo(s)' in out, out[:300])
 
@@ -122,12 +135,12 @@ def main():
         escribir(os.path.join(nucleo, 'cerebro-digital', 'modulo', 'arquitectura', 'decisiones.md'), DEC003_PENDIENTE)
         dest3 = os.path.join(tmp, 'pendiente')
         rc, out = correr('--nucleo', nucleo, '--molde', MOLDE_REAL, '--destino', dest3, env=entorno())
-        caso('DEC-003 con pendiente: queda data-testid y avisa (0)', rc == 0 and 'AVISO -- DEC-003 no fija' in out and "'data-testid'" in leer(os.path.join(dest3, 'soporte', 'atributo.ts')))
+        caso('DEC-003 con pendiente: queda data-testid y avisa (0)', rc == 0 and 'AVISO -- DEC-003 no fija' in out and "'data-testid'" in leer(os.path.join(dest3, 'src', 'soporte', 'atributo.ts')))
 
         # 5. --atributo pisa el default aun con DEC-003 pendiente; un valor inválido lo rechaza el argparse (2).
         dest4 = os.path.join(tmp, 'a-mano')
         rc, out = correr('--nucleo', nucleo, '--molde', MOLDE_REAL, '--destino', dest4, '--atributo', 'automation-id', env=entorno())
-        caso('--atributo automation-id se fija a mano aunque DEC-003 este en pendiente', rc == 0 and "'automation-id'" in leer(os.path.join(dest4, 'soporte', 'atributo.ts')) and 'fijado con --atributo' in out, out[:300])
+        caso('--atributo automation-id se fija a mano aunque DEC-003 este en pendiente', rc == 0 and "'automation-id'" in leer(os.path.join(dest4, 'src', 'soporte', 'atributo.ts')) and 'fijado con --atributo' in out, out[:300])
         rc, out = correr('--nucleo', nucleo, '--molde', MOLDE_REAL, '--destino', os.path.join(tmp, 'x'), '--atributo', 'otro', env=entorno())
         caso('un atributo que no es data-testid ni automation-id: rechazado por la linea de comandos (2)', rc == 2)
 
@@ -135,7 +148,7 @@ def main():
         m1 = molde_falso(tmp, "export const URL = 'https://app.example.com/home';\n", 'url.ts')
         dest5 = os.path.join(tmp, 'con-url')
         rc, out = correr('--nucleo', RAIZ, '--molde', m1, '--destino', dest5, env=entorno())
-        caso('URL que no es local: HALLAZGO (1), con archivo y linea, y no crea el destino', rc == 1 and 'soporte/url.ts:1' in out.replace(os.sep, '/') and not os.path.exists(dest5), out[:300])
+        caso('URL que no es local: HALLAZGO (1), con archivo y linea, y no crea el destino', rc == 1 and 'src/soporte/url.ts:1' in out.replace(os.sep, '/') and not os.path.exists(dest5), out[:300])
         caso('el HALLAZGO no muestra el valor de la URL', 'app.example.com' not in out, out[:300])
 
         # 7. URL local (localhost, 127.0.0.1) NO es hallazgo.
@@ -156,20 +169,34 @@ def main():
         # 8b. Host sin http:// con una terminacion de red conocida: HALLAZGO. example.* y localhost no lo son.
         m4 = molde_falso(tmp, "export const H = 'api.demo-interna.local';\n", 'host.ts')
         rc, out = correr('--nucleo', RAIZ, '--molde', m4, '--destino', os.path.join(tmp, 'host'), env=entorno())
-        caso('host sin http:// con terminacion .local: HALLAZGO (1), sin mostrar el host', rc == 1 and 'soporte/host.ts:1' in out and 'demo-interna' not in out, out[:300])
+        caso('host sin http:// con terminacion .local: HALLAZGO (1), sin mostrar el host', rc == 1 and 'src/soporte/host.ts:1' in out and 'demo-interna' not in out, out[:300])
         m5 = molde_falso(tmp, "// ejemplo: example.com, portal.demo.com.ar y localhost:3000\n", 'ejemplo.ts')
         rc, out = correr('--nucleo', RAIZ, '--molde', m5, '--destino', os.path.join(tmp, 'ejemplo'), env=entorno())
-        caso('example.com y localhost no son hallazgo, pero portal.demo.com.ar si (1)', rc == 1 and 'soporte/ejemplo.ts:1' in out and 'example' not in out, out[:300])
+        caso('example.com y localhost no son hallazgo, pero portal.demo.com.ar si (1)', rc == 1 and 'src/soporte/ejemplo.ts:1' in out and 'example' not in out, out[:300])
         m5b = molde_falso(tmp, "// ejemplo: example.com y localhost:3000\n", 'ejemplo2.ts')
         rc, out = correr('--nucleo', RAIZ, '--molde', m5b, '--destino', os.path.join(tmp, 'ejemplo2'), env=entorno())
         caso('example.com y localhost solos: no son hallazgo (0)', rc == 0, out[:300])
-        # 8c. evidencias/ del molde no se revisa ni se copia: es de una corrida, no del molde.
+        # 8c. De evidencias/ del molde solo se copia su README: lo demas es de una corrida, no del molde (ni se revisa).
         m6 = molde_falso(tmp, None)
-        os.makedirs(os.path.join(m6, 'evidencias'), exist_ok=True)
+        os.makedirs(os.path.join(m6, 'evidencias', '12'), exist_ok=True)
         escribir(os.path.join(m6, 'evidencias', 'corrida.txt'), 'https://app.example.com/x\n')
+        escribir(os.path.join(m6, 'evidencias', '12', 'informe.json'), '{"url": "https://app.example.com/y"}\n')
         dest6 = os.path.join(tmp, 'evid')
         rc, out = correr('--nucleo', RAIZ, '--molde', m6, '--destino', dest6, env=entorno())
-        caso('evidencias/ del molde no se revisa ni se copia (0)', rc == 0 and not os.path.exists(os.path.join(dest6, 'evidencias')), out[:300])
+        caso('evidencias/ del molde: se copia su README y no lo que dejo una corrida, que tampoco se revisa (0)',
+             rc == 0 and os.path.isfile(os.path.join(dest6, 'evidencias', 'README.md')) and not os.path.exists(os.path.join(dest6, 'evidencias', 'corrida.txt'))
+             and not os.path.exists(os.path.join(dest6, 'evidencias', '12')), out[:300])
+        # 8d. Lo que genera el entorno local (.back-local) ni se copia ni se revisa.
+        m7 = molde_falso(tmp, None)
+        escribir(os.path.join(m7, '.back-local', 'back.log'), 'http://app.example.com:8080 jdbc:...\n')
+        dest7 = os.path.join(tmp, 'backlocal')
+        rc, out = correr('--nucleo', RAIZ, '--molde', m7, '--destino', dest7, env=entorno())
+        caso('.back-local/ del molde no se copia ni se revisa (0)', rc == 0 and not os.path.exists(os.path.join(dest7, '.back-local')), out[:300])
+        # 8e. El MANUAL.html y los .html entran en la revision: una URL externa ahi es HALLAZGO.
+        m8 = molde_falso(tmp, None)
+        escribir(os.path.join(m8, 'MANUAL.html'), '<a href="https://app.example.com/x">enlace</a>\n')
+        rc, out = correr('--nucleo', RAIZ, '--molde', m8, '--destino', os.path.join(tmp, 'html'), env=entorno())
+        caso('una URL externa en MANUAL.html: HALLAZGO (1), con archivo y linea, sin el valor', rc == 1 and 'MANUAL.html:1' in out and 'app.example.com' not in out, out[:300])
         # 9. Palabra prohibida pasada por variable: HALLAZGO; sin la variable, no.
         m3 = molde_falso(tmp, "// dato: %s\n" % CASO_PALABRA, 'palabra.ts')
         rc, out = correr('--nucleo', RAIZ, '--molde', m3, '--destino', os.path.join(tmp, 'palabra'), env=entorno())

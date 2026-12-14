@@ -4,16 +4,16 @@
  *   E2E_VELOCIDAD=rapida (default)  0,4 s entre acciones
  *   E2E_VELOCIDAD=lenta             1 s entre acciones y 1,5 s quieta al terminar cada paso
  *
- * E2E_LENTITUD (ms entre acciones) y E2E_PAUSA_PASO (ms al terminar cada paso) pisan los valores de la
- * velocidad elegida. Sin pantalla (E2E_SIN_PANTALLA=1) no hay pausas: no hay nadie mirando.
+ * E2E_LENTITUD (ms entre acciones) y E2E_PAUSA_PASO (ms al terminar cada paso) pisan los valores
+ * de la velocidad elegida. Sin pantalla (E2E_SIN_PANTALLA=1) no hay pausas: no hay nadie mirando.
  *
- * Lo leen playwright.config.ts (pausa entre acciones) y soporte/fixtures.ts (pausa por paso): los dos
- * leen lo mismo, así nunca quedan distintos. Los atajos de scripts/opciones-corrida.mjs usan estos mismos valores.
+ * Lo usan playwright.config.ts (pausa entre acciones) y src/soporte/fixtures.ts (pausa por paso):
+ * los dos leen lo mismo, así nunca quedan distintos.
  */
 
 export type Velocidad = 'rapida' | 'lenta';
 
-export interface Ritmo {
+interface Ritmo {
   velocidad: Velocidad;
   /** Milisegundos entre una acción y la siguiente (slowMo de Playwright). */
   entreAcciones: number;

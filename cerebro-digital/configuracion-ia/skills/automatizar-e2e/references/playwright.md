@@ -5,16 +5,22 @@
 
 ## El molde: no se escribe el config de cero
 
-El molde genérico vive en `qa/plantillas/playwright/` (M-108) y **no lleva datos de ninguna aplicación**: la URL, el
-atributo de identificación, el navegador, los servidores y el login van por variables de entorno. Se copia con:
+El molde vive en `qa/plantillas/playwright/` (M-108) y es una **copia fiel de una suite de Playwright que se usa en un
+proyecto real, sin nada de su negocio**: la URL, el atributo de identificación, el navegador, los comandos para levantar el
+back y el front y el login van por variables del `.env`. Se copia con:
 
 ```bash
 python bin/armar-suite-e2e.py        # copia el molde a qa/e2e/ sin pisar nada y fija el atributo de DEC-003
 ```
 
-Trae `playwright.config.ts`, `soporte/fixtures.ts` (el `test` con `paso()`), `soporte/ambiente.ts` (local o externo),
-`soporte/auth/` (el login por proyecto de setup), el reporter en castellano y `scripts/evidencia.mjs`. Lo que sigue
-explica el porqué de cada parte, para leer el molde o cambiarlo sin romper la traza.
+Trae `playwright.config.ts`, `src/soporte/fixtures.ts` (el `test` con `paso()`), `src/config/ambientes.ts` (`local`, `desa` o
+`externo`), `src/auth/` (el login OIDC por proyecto de setup), `src/informe/` (el reporter en castellano, el diagnóstico por
+reglas y con IA, el resumen y la evidencia), `scripts/` (`evidencia`, `cobertura`, `entorno-local`, `levantar-back`,
+`levantar-front`), `src/paginas/` y `src/datos/` con un ejemplo, `tests/humo.spec.ts` y un ejemplo pendiente, un `MANUAL.html`
+y un `README.md` que va de la instalación al informe, y las reglas para escribir pruebas (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`).
+Los comandos son los mismos del origen: `npm test`, `test:lento`, `evidencia`, `cobertura`, `test:ui`, `test:debug`, `local:back`,
+`local:front`, `listar`, `informe`, `reporte-tecnico`, `grabar`, `auth:login` y `tipos`. Lo que sigue explica el porqué de cada
+parte, para leer el molde o cambiarlo sin romper la traza.
 
 ## Instalar, por proyecto y con la persona
 
@@ -22,24 +28,24 @@ explica el porqué de cada parte, para leer el molde o cambiarlo sin romper la t
 cd qa/e2e
 cp .env.example .env                         # completar la URL de la aplicación
 npm.cmd install                              # las versiones van fijadas en package.json (sin ^)
-npx.cmd playwright install chromium          # o E2E_CANAL=msedge con el Edge ya instalado (no baja nada)
+npx.cmd playwright install chromium          # o E2E_CANAL=msedge con el Edge ya instalado (más: npx playwright install ffmpeg)
 ```
 
 Instalar es decisión de la persona, no de la IA: la compilación de TypeScript (`npm run tipos`) queda SIN DATOS hasta
-que se haga.
+que se haga. El molde no trae `package-lock.json` (lo genera el primer `npm install`) y sus versiones van fijadas, sin `^`.
 
 ## El atributo de identificación
 
 El front pone un atributo estable en cada elemento que la prueba busca (`getByTestId`). Lo fija `DEC-003`: el molde
-trae `data-testid` por defecto (`soporte/atributo.ts`); `bin/armar-suite-e2e.py` lo cambia si DEC-003 ya lo decidió
+trae `data-testid` por defecto (`src/soporte/atributo.ts`); `bin/armar-suite-e2e.py` lo cambia si DEC-003 ya lo decidió
 (`data-testid` o `automation-id`), y `E2E_ATRIBUTO_ID` lo pisa en el `.env`. Un selector por clase de estilo o por
 posición **no** se usa nunca (ver «Lo que frena»).
 
 ## Cómo se escribe cada Escenario
 
 - **Cada paso con nombre**: `await paso('Abrir la pantalla de altas', async () => { … })`, con `paso` de la prueba
-  (`test` de `../soporte/fixtures`). El informe muestra cada paso con su captura, y si falla, la captura del error.
-  Las pruebas importan `test` y `expect` de `soporte/fixtures`, **nunca** de `@playwright/test`: si no, el paso no
+  (`test` de `src/soporte/fixtures`). El informe muestra cada paso con su captura, y si falla, la captura del error.
+  Las pruebas importan `test` y `expect` de `src/soporte/fixtures`, **nunca** de `@playwright/test`: si no, el paso no
   queda con nombre ni con registro de red y consola.
 - **Buscar como una persona**: `getByRole('button', { name: 'Reservar' })`, `getByLabel`, `getByText`; y
   `getByTestId('lista-reservas')` sólo donde el front expone el identificador estable.
@@ -47,19 +53,24 @@ posición **no** se usa nunca (ver «Lo que frena»).
   nunca `waitForTimeout`.
 - **Un Escenario, una prueba, un resultado observable** (el `Entonces`). El `Dado` se arma con la siembra de datos o
   con la API de prueba del ambiente, no clicando veinte pantallas.
-- **La traza no cambia**: el describe lleva `Historia #<id> · …` y el test `Escenario: <título textual>`; la línea
-  `// Historia #<id> · Escenario: <título>` es la que lee `bin/cobertura-e2e.py`. `tag: '@tarea-<id>'` es opcional.
-- **Objetos de página** en `objetos/`: uno por pantalla, con sus localizadores y acciones con nombre de negocio
-  (`reservar()`, `cancelar(id)`); las pruebas leen como el Gherkin.
+- **Dos trazas que conviven**: la de la **Tarea** (`#<id>` del tablero al principio del `describe`, y la regla de negocio
+  `[RN-<MOD>-<nnn>]` al final del título de cada test) la leen `npm run evidencia` y `npm run cobertura`; la de la
+  **Historia** va en un **comentario** sobre cada test, `// Historia #<id> · Escenario: <título textual>`, y es la que lee
+  `bin/cobertura-e2e.py`. La Historia **nunca** va en un título: cada `#<número>` de un título cuenta como una Tarea.
+  `bin/armar-e2e.py <Historia> --tarea <id>` arma el esqueleto con las dos.
+- **Objetos de página** en `src/paginas/`: uno por pantalla, con sus localizadores y acciones con nombre de negocio
+  (`reservar()`, `cancelar(id)`); las pruebas leen como el Gherkin. Los datos de prueba, en `src/datos/`.
+- **Sin dobles**: si la Tarea pide back y front juntos, la prueba espera la respuesta del back con `page.waitForResponse`
+  (el ejemplo de `tests/ejemplo.spec.ts` lo muestra); si el front todavía lee de una copia en memoria, queda `test.fixme`.
 
 ## Login por proyecto de setup
 
-No se usa `globalSetup`. El molde trae un proyecto `sesion` (`soporte/auth/sesion.setup.ts`) que corre antes que las
+No se usa `globalSetup`. El molde trae un proyecto `login-oidc` (`src/auth/oidc.setup.ts`) que corre antes que las
 pruebas, sólo si `E2E_AUTH` no es `ninguno`:
 
-- **manual**: se abre el navegador, la persona inicia sesión y el setup guarda el `storageState` en `.auth/`.
-- **automatico**: login con `E2E_USUARIO` y `E2E_CLAVE` de **prueba** (los selectores se completan en el setup).
-- El proyecto de pruebas declara `dependencies: ['sesion']` y `storageState`. El login **no se graba** (ni video, ni
+- **oidc-manual**: se abre el navegador, la persona inicia sesión y el setup guarda el `storageState` en `.auth/`.
+- **oidc-usuario**: login con `E2E_USUARIO` y `E2E_CLAVE` de **prueba** (los selectores se completan en el setup).
+- El proyecto de pruebas declara `dependencies: ['login-oidc']` y `storageState`. El login **no se graba** (ni video, ni
   capturas): la pantalla del proveedor de identidad no llega al informe.
 - `npm run auth:login` borra `.auth/` y vuelve a iniciar sesión. Las credenciales salen del `.env`; el estado
   guardado **no se versiona**.
@@ -67,7 +78,7 @@ pruebas, sólo si `E2E_AUTH` no es `ninguno`:
 **⚠ sessionStorage.** `storageState` guarda cookies y localStorage, **no** sessionStorage. Muchas librerías de login
 (oidc-client-ts, por ejemplo) guardan el token en sessionStorage por defecto: con ellas, la sesión guardada no alcanza.
 Hay que reinyectar el sessionStorage en un fixture, o usar `storageState` con `indexedDB: true` si la librería lo
-guarda ahí. El molde lo advierte en `soporte/auth/config.ts`; no se asume que la sesión guardada basta.
+guarda ahí. El molde lo advierte en `src/auth/oidc.config.ts`; no se asume que la sesión guardada basta.
 
 ## Electron
 
@@ -86,16 +97,23 @@ Dos capas, con el mismo Gherkin:
 
 ## Ambiente
 
-- **Local** (default): la URL es de esta máquina (`localhost`, `127.0.0.1` o `::1`); datos de prueba.
-- **Externo**: cualquier otra URL, o `E2E_AMBIENTE=externo`. El informe y la evidencia lo marcan en rojo, con la URL.
-  Fase 1 no frena la corrida; el gate de los ambientes autorizados (`bin/activo-autorizado.py`) es la fase 2.
+- **Local** (default, `AMBIENTE=local`): back y front de esta máquina (el molde los levanta con `E2E_COMANDO_BACK` y
+  `E2E_COMANDO_FRONT` y los baja al terminar, o `node scripts/entorno-local.mjs` para varias Tareas seguidas); datos de prueba.
+- **desa** (`AMBIENTE=desa`, con `E2E_URL_DESA`): el primer ambiente desplegado.
+- **Externo**: una corrida «local» con `E2E_BASE_URL` o `E2E_API_URL` a otra máquina, o `desa` con una URL que no es la suya.
+  El informe y la evidencia lo marcan, con la URL, y el diagnóstico con IA queda apagado.
+- Un ambiente que no es de esta máquina se corre **sólo si figura en el inventario autorizado** (`bin/activo-autorizado.py`,
+  GATE de SERVIDOR) y la prueba activa nunca va contra producción: lo mira la skill antes de correr; el molde no lo reemplaza.
 
 ## Informe y evidencia
 
-- `npm run test` deja el informe HTML en castellano (`resultados/informes/`): veredicto, pasos con captura, video,
-  red y consola, y diagnóstico **por reglas** de lo que falló.
-- `npm run evidencia -- <id>` corre sólo esa Historia y deja la evidencia en `borrador/e2e/<id>/`, que **nunca se
-  versiona**. Publicarla en la tarjeta pide un «sí» aparte (G4).
+- `npm run test` deja el informe HTML en castellano (`resultados/informes/<fecha>/index.html` y `ultimo.html`): veredicto, pasos
+  con captura, video, red y consola, el resumen de la corrida y el diagnóstico de lo que falló, **por reglas** y con **IA**
+  (Claude Code o Gemini CLI, `E2E_IA`; sólo en local, a menos que se prenda `E2E_IA_FUERA_DE_LOCAL=1`).
+- `npm run evidencia -- <id de la Tarea>` corre sólo las pruebas de esa Tarea y deja la evidencia en `evidencias/<id>/` (dentro
+  de la suite), que **nunca se versiona**. `node scripts/evidencia-resumen.mjs <id>` la resume para la IA, con el comentario
+  en HTML y en Markdown según el tablero de `DEC-006`. Publicarla en la tarjeta pide un «sí» aparte (G4).
+- `npm run cobertura` cuenta Tareas con pruebas y selectores rotos; `bin/cobertura-e2e.py`, Escenarios.
 
 ## Windows con Git Bash
 

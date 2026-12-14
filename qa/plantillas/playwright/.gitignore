@@ -1,0 +1,23 @@
+node_modules/
+
+# Configuración local: nunca se commitea
+.env
+.env.*
+!.env.example
+
+# Sesión guardada del login (cookies vivas): nunca se commitea
+.auth/
+
+# Resultados de las corridas
+resultados/
+test-results/
+playwright-report/
+blob-report/
+.playwright-mcp/
+
+# Entorno local: registros y estado que dejan scripts/levantar-*.mjs y scripts/entorno-local.mjs
+.back-local/
+
+# Evidencias: quedan solo en local (el archivo histórico es la tarjeta del tablero).
+evidencias/*
+!evidencias/README.md

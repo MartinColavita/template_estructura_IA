@@ -58,6 +58,18 @@ def main():
     caso('carpeta de pruebas inexistente: SIN DATOS (2)', rc == 2)
     rc, out = correr(qa, '--historias', os.path.join(bl, '5-tarea.md'))
     caso('sin Historias con Gherkin: SIN DATOS (2)', rc == 2)
+    # M-108 (molde fiel): el describe lleva el #<id> de la Tarea y la regla va al final del titulo; la traza de la Historia va
+    # en el comentario de arriba. Las dos conviven y la cobertura de Escenarios sigue contando solo la traza.
+    escribir(os.path.join(qa, 'tests', 'h3.spec.ts'), "import { test } from '../src/soporte/fixtures';\ntest.describe('#12 Cancelar reservas', () => {\n  // Historia #3 %s Escenario: Cancelar una reserva activa\n  test('1. se cancela [RN-RES-001]', async ({ paso }) => {\n    await paso('x', async () => {});\n  });\n\n  // Historia #3 %s Escenario: Cancelar una ya cancelada\n  test('2. no se cancela dos veces [RN-RES-002]', async ({ paso }) => {\n    test.fixme(true, 'sin automatizar');\n  });\n});\n" % (MEDIO, MEDIO))
+    rc, out = correr(qa, '--historias', bl, '--json')
+    d = json.loads(out)
+    estados = {f['escenario']: f['estado'] for f in d['filas']}
+    caso('M-108: con el describe de la Tarea (#12) y la regla en el titulo, la traza del comentario se sigue leyendo (1 automatizado, 1 esqueleto)',
+         estados.get('Cancelar una reserva activa') == 'automatizada' and estados.get('Cancelar una ya cancelada') == 'esqueleto', str(estados))
+    escribir(os.path.join(qa, 'tests', 'h3.spec.ts'), "test.describe('Historia #3 %s Cancelar reservas', () => {\n  test('Escenario: Cancelar una reserva activa', async () => {});\n});\n" % MEDIO)
+    rc, out = correr(qa, '--historias', bl, '--json')
+    estados = {f['escenario']: f['estado'] for f in json.loads(out)['filas']}
+    caso('M-108: un describe con el numero de la Historia pero sin la traza "· Escenario:" no cuenta como prueba del Escenario', estados.get('Cancelar una reserva activa') == 'sin prueba', str(estados))
     shutil.rmtree(tmp, ignore_errors=True)
     fallas = [n for n, ok, _ in ESPERADOS if not ok]
     print()
