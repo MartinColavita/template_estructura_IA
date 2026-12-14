@@ -24,7 +24,7 @@ deja la evidencia; ésta lo escribe. **No escribe en el tablero** y no carga nin
 suite del proyecto, que vive en este repositorio, en `qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones; si QA
 tiene su propio repositorio, el de `E2E_PROYECTO`): `python bin/repo-e2e.py` da la carpeta. Las de **desarrollo**
 las escribe y las corre el dev con la IA, sólo cuando lo pide; las automatizadas de **un equipo de QA propio**
-(otra herramienta, otro repositorio) no las toca (`DEC-011`, ⚠ a confirmar).
+(otra herramienta, otro repositorio) no las toca (`DEC-011`).
 
 El riesgo no es una tarjeta mal escrita: es **una prueba que pasa sin probar lo que pide la tarjeta**. Un
 esperado sacado de la app, una prueba que da verde con el back apagado o un esperado ajustado para que pase se
@@ -123,8 +123,8 @@ regla que verifica al final del título (`[RN-<MOD>-<nnn>]`). Encima de cada tes
    resultado, lo que encontró la auditoría, lo pendiente y lo que hay que pedir, y la pregunta *«¿Lo subo? Va un
    commit a la rama `task/‹N›-…`, con tu autoría.»* Con el «sí», `git add` uno por uno (nunca `-A`), el mensaje en
    español **sin** `Fixes` ni `Closes`, y `git push -u origin <rama>`: **la rama, nunca la principal**. Una prueba
-   que falla es un hallazgo y se sube igual; si la corrida no arrancó, no se sube. El Merge Request lo abre quien
-   fija `DEC-005` (la persona, por defecto): se le deja el título y la descripción listos.
+   que falla es un hallazgo y se sube igual; si la corrida no arrancó, no se sube. El Merge Request lo abre
+   **una persona** (`DEC-011`; `DEC-005` no lo autoriza para estas pruebas): se le deja el título y la descripción listos.
 
 Si se llegó desde [[probar-punta-a-punta]], después del push se vuelve a ella para correr la Tarea y dejar su
 evidencia **desde esta rama**; esa skill no propone el cierre de la Tarea hasta que las pruebas se mergeen.

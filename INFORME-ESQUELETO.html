@@ -793,7 +793,7 @@ python -I bin/arrancar-proyecto.py --que-falta    # qué falta y qué etapa fren
 <tr><td><b>DEC-008</b></td><td>Operación de servidores</td><td>⚠ A decidir: propuesta del template. La decide el equipo (o quien instanció, en modo solo) y la</td></tr>
 <tr><td><b>DEC-009</b></td><td>Seguridad</td><td>⚠ A decidir: propuesta del template. La decide el equipo (o quien instanció, en modo solo) y la</td></tr>
 <tr><td><b>DEC-010</b></td><td>GitLab: instancia, plan, identidad y barreras</td><td>⚠ A decidir: propuesta del template. La decide el equipo (o quien instanció, en modo solo) y la</td></tr>
-<tr><td><b>DEC-011</b></td><td>Pruebas de punta a punta: de desarrollo y de un equipo de QA propio</td><td>⚠ A decidir: propuesta del template (M-108). La decide el equipo (o quien instanció, en modo solo) y la</td></tr>
+<tr><td><b>DEC-011</b></td><td>Pruebas de punta a punta: de desarrollo y de un equipo de QA propio</td><td>Decidida (2026-12-14), default del template. Viene del proyecto de origen de la suite (el molde `qa/plantillas/playwright/` es su copia fiel, M-108) y del pedid</td></tr>
 </table></section>
 <section id="regenerar"><h2>14 · Cómo se regenera este informe</h2><pre>python -B bin/generar-informe.py              # corre pruebas y Doctor; tarda unos minutos
 python -B bin/generar-informe.py --rapido     # sin correr nada: estructura y catálogo</pre><p>Las skills, los scripts, las sondas, las propuestas y las decisiones se leen de sus archivos; la bitácora y los pendientes se editan en el propio script, en un solo lugar. Los diagramas son SVG embebido: el informe no depende de nada externo y se abre en cualquier navegador o se imprime.</p></section>

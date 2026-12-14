@@ -167,9 +167,7 @@ const archivoHtml = path.join(carpeta, json.informe ?? '');
 const bytes = fs.existsSync(archivoHtml) ? fs.statSync(archivoHtml).size : 0;
 
 // ---------------------------------------------------------------- El comentario
-// Se arma una sola vez como lista de bloques y se dibuja en HTML y en Markdown: el formato lo fija el tablero
-// (en unos se muestra HTML; en otros, Markdown). El texto marcado con **así** sale en negrita en los dos.
-const escHtml = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const sinPuntoFinal = (t) => String(t ?? '').trim().replace(/\.$/, '');
 /** Para seguir después de dos puntos: "El campo…" → "el campo…" (sin tocar siglas). */
 const seguido = (t) => {
@@ -179,9 +177,76 @@ const seguido = (t) => {
 const cantidad = (n, singular, plural) => `${n} ${n === 1 ? singular : plural}`;
 const etiquetaAmbiente = ambienteClave === 'SIN DATOS' ? 'SIN DATOS (evidencia sin ambiente)' : ambienteClave.toUpperCase();
 
-// Texto crudo → HTML (escapado) o Markdown (escapado lo mínimo para que un dato de la pantalla no arme formato).
+const partes = [];
+partes.push(`<p><b>Evidencia de las pruebas de punta a punta</b> · Tarea #${esc(tarea)} · ${esc(titulo)}</p>`);
+partes.push('<ul>');
+if (!sinAdjunto && !noArranco) {
+  partes.push(`<li><b>Archivo adjunto:</b> ${esc(json.informe)}, el informe con el paso a paso, las capturas y el video de cada prueba</li>`);
+}
+if (sinDetalle) {
+  partes.push(`<li><b>Evidencia:</b> ${esc(json.informe ?? elegida.nombre)}, que queda sólo en la máquina de quien corrió (no se adjunta)</li>`);
+}
+const detalleAmbiente = json.ambiente && json.ambiente.trim().toUpperCase() !== etiquetaAmbiente ? ` · ${esc(json.ambiente)}` : '';
+partes.push(`<li><b>Probado en:</b> ${esc(etiquetaAmbiente)}${detalleAmbiente}</li>`);
+partes.push(`<li><b>Fecha:</b> ${esc(aHoraArgentina(json.fecha))}, hora de Argentina</li>`);
+if (pruebas.total > 0) {
+  partes.push(
+    `<li><b>Cifras:</b> ${cantidad(pruebas.aprobadas, 'aprobada', 'aprobadas')} · ${cantidad(pruebas.fallidas, 'fallida', 'fallidas')} · ` +
+      `${cantidad(pruebas.pendientes, 'pendiente', 'pendientes')}, de ${pruebas.total}</li>`
+  );
+}
+partes.push('</ul>');
+
+if (errores.length > 0) {
+  partes.push('<hr>');
+  partes.push(`<h3>${noArranco ? 'La corrida no arrancó' : 'La corrida tuvo errores fuera de las pruebas'}</h3>`);
+  if (sinDetalle) partes.push('<p>El detalle queda en la evidencia local.</p>');
+  else partes.push(`<ul>${errores.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`);
+}
+
+const detalle = Array.isArray(json.detalle) ? json.detalle : [];
+if (detalle.length > 0) {
+  partes.push('<hr>', '<h3>Pruebas</h3>');
+  partes.push('<table><tr><th>Prueba</th><th>Resultado</th></tr>');
+  for (const d of detalle) {
+    const motivo = d.motivo && !sinDetalle ? `: ${esc(seguido(d.motivo))}` : '';
+    partes.push(`<tr><td>${esc(d.prueba)}</td><td>${esc(d.resultado)}${motivo}</td></tr>`);
+  }
+  partes.push('</table>');
+}
+
+const fallas = detalle.filter((d) => d.diagnostico);
+if (fallas.length > 0 && sinDetalle) {
+  partes.push('<p>El detalle de las fallas, las capturas y los videos quedan sólo en la evidencia local: fuera de local pueden traer datos reales.</p>');
+} else if (fallas.length > 0) {
+  partes.push('<hr>', '<h3>Qué falló y cómo solucionarlo</h3>');
+  for (const f of fallas) {
+    partes.push(`<p><b>${esc(f.prueba)}</b></p><ul>`);
+    partes.push(`<li><b>Qué pasó:</b> ${esc(sinPuntoFinal(f.diagnostico))}</li>`);
+    if (f.donde) partes.push(`<li><b>Dónde está el problema:</b> ${esc(f.donde)}${f.confianza ? ` (confianza ${esc(f.confianza)})` : ''}</li>`);
+    if (f.causa) partes.push(`<li><b>Causa probable:</b> ${esc(f.causa)}</li>`);
+    if (Array.isArray(f.solucion) && f.solucion.length > 0) {
+      partes.push(`<li><b>Cómo solucionarlo:</b><ol>${f.solucion.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></li>`);
+    }
+    if (Array.isArray(f.verificar) && f.verificar.length > 0) {
+      partes.push(`<li><b>Para confirmarlo:</b><ul>${f.verificar.map((v) => `<li>${esc(v)}</li>`).join('')}</ul></li>`);
+    }
+    if (f.origenDiagnostico) partes.push(`<li><b>Diagnóstico:</b> ${esc(f.origenDiagnostico)}, orientativo</li>`);
+    partes.push('</ul>');
+  }
+}
+
+partes.push('<p>Esta evidencia no cambia el Estado de la tarjeta.</p>');
+// Último párrafo, a propósito: es lo que tiene que quedar a la vista en la tarjeta.
+if (ambienteClave !== 'desa') {
+  const donde = ambienteClave === 'SIN DATOS' ? 'un ambiente desconocido' : ambienteClave.toUpperCase();
+  partes.push(`<p><b>Probado en ${esc(donde)}: a la espera de la prueba en el ambiente desplegado (DESA).</b></p>`);
+}
+
+// El mismo comentario en Markdown, para un tablero de DEC-006 que muestra Markdown (el HTML de arriba es el del
+// origen, tal cual). Texto crudo → Markdown, escapado lo mínimo para que un dato de la pantalla no arme formato; lo
+// marcado con **así** sale en negrita.
 const negrita = (t) => String(t ?? '').split(/\*\*/).map((x, i) => (i % 2 === 1 ? { b: x } : { t: x }));
-const enHtml = (t) => negrita(t).map((x) => (x.b !== undefined ? `<b>${escHtml(x.b)}</b>` : escHtml(x.t))).join('');
 const escMd = (t) => String(t ?? '').replace(/[\\`*[\]<>|]/g, '\\$&').replace(/\r?\n/g, ' ');
 const enMd = (t) => negrita(t).map((x) => (x.b !== undefined ? `**${escMd(x.b)}**` : escMd(x.t))).join('');
 
@@ -201,8 +266,8 @@ if (!sinAdjunto && !noArranco) {
 if (sinDetalle) {
   datosGenerales.push(`**Evidencia:** ${json.informe ?? elegida.nombre}, que queda sólo en la máquina de quien corrió (no se adjunta)`);
 }
-const detalleAmbiente = json.ambiente && json.ambiente.trim().toUpperCase() !== etiquetaAmbiente ? ` · ${json.ambiente}` : '';
-datosGenerales.push(`**Probado en:** ${etiquetaAmbiente}${detalleAmbiente}`);
+const detalleAmbienteMd = json.ambiente && json.ambiente.trim().toUpperCase() !== etiquetaAmbiente ? ` · ${json.ambiente}` : '';
+datosGenerales.push(`**Probado en:** ${etiquetaAmbiente}${detalleAmbienteMd}`);
 datosGenerales.push(`**Fecha:** ${aHoraArgentina(json.fecha)}, hora de Argentina`);
 if (pruebas.total > 0) {
   datosGenerales.push(
@@ -219,7 +284,6 @@ if (errores.length > 0) {
   else lista(errores);
 }
 
-const detalle = Array.isArray(json.detalle) ? json.detalle : [];
 if (detalle.length > 0) {
   linea();
   titulo3('Pruebas');
@@ -229,7 +293,6 @@ if (detalle.length > 0) {
   );
 }
 
-const fallas = detalle.filter((d) => d.diagnostico);
 if (fallas.length > 0 && sinDetalle) {
   p('El detalle de las fallas, las capturas y los videos quedan sólo en la evidencia local: fuera de local pueden traer datos reales.');
 } else if (fallas.length > 0) {
@@ -250,27 +313,9 @@ if (fallas.length > 0 && sinDetalle) {
 p('Esta evidencia no cambia el Estado de la tarjeta.');
 // Último párrafo, a propósito: es lo que tiene que quedar a la vista en la tarjeta.
 if (ambienteClave !== 'desa') {
-  const donde = ambienteClave === 'SIN DATOS' ? 'un ambiente desconocido' : ambienteClave.toUpperCase();
-  p(`**Probado en ${donde}: a la espera de la prueba en el ambiente desplegado (DESA).**`);
+  const dondeMd = ambienteClave === 'SIN DATOS' ? 'un ambiente desconocido' : ambienteClave.toUpperCase();
+  p(`**Probado en ${dondeMd}: a la espera de la prueba en el ambiente desplegado (DESA).**`);
 }
-
-const dibujarHtml = (b) => {
-  if (b.tipo === 'p') return `<p>${enHtml(b.texto)}</p>`;
-  if (b.tipo === 'h3') return `<h3>${escHtml(b.texto)}</h3>`;
-  if (b.tipo === 'hr') return '<hr>';
-  if (b.tipo === 'tabla') {
-    return `<table><tr>${b.cabecera.map((c) => `<th>${escHtml(c)}</th>`).join('')}</tr>${b.filas
-      .map((f) => `<tr>${f.map((c) => `<td>${escHtml(c)}</td>`).join('')}</tr>`)
-      .join('')}</table>`;
-  }
-  const item = (i) =>
-    typeof i === 'string'
-      ? `<li>${enHtml(i)}</li>`
-      : `<li>${enHtml(i.texto)}${i.ordenada ? `<ol>${i.ordenada.map((x) => `<li>${escHtml(x)}</li>`).join('')}</ol>` : ''}${
-          i.lista ? `<ul>${i.lista.map((x) => `<li>${escHtml(x)}</li>`).join('')}</ul>` : ''
-        }</li>`;
-  return `<ul>${b.items.map(item).join('')}</ul>`;
-};
 
 const dibujarMd = (b) => {
   if (b.tipo === 'p') return `${enMd(b.texto)}\n`;
@@ -288,7 +333,6 @@ const dibujarMd = (b) => {
   return `${b.items.map(item).join('\n')}\n`;
 };
 
-const comentarioHtml = bloques.map(dibujarHtml).join('\n');
 const comentarioMarkdown = bloques.map(dibujarMd).join('\n');
 
 salir({
@@ -307,7 +351,7 @@ salir({
   propuestaDeCierre: { permitida: motivos.length === 0, motivos },
   adjuntarRecomendado: !noArranco && bytes > 0 && !sinDetalle,
   comentarioReducido: sinDetalle,
-  comentarioHtml,
+  comentarioHtml: partes.join('\n'),
   comentarioMarkdown,
   candidatos
 });

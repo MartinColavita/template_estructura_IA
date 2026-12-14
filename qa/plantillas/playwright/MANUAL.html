@@ -486,6 +486,7 @@ corepack pnpm install</code></pre>
       <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div><b>Esto no se usa a mano: se le pide a la IA</b> (Claude Code o Gemini CLI), abierta en el repositorio del proyecto. La IA usa la skill <code>automatizar-e2e</code>, hace las preguntas, corre los comandos y publica el resultado en el tablero de <code>DEC-006</code>. Los comandos del resto del manual son la <b>referencia</b> de lo que la IA ejecuta, para entenderlo o para correrlo a mano si hace falta.</div></div>
 
       <h3>Qué hace la IA</h3>
+      <p><b>El flujo (<code>DEC-011</code>):</b> cada prueba de punta a punta es una <b>tarjeta aparte</b>, la Tarea de prueba de punta a punta, vinculada a lo que cubre (hija de la Historia que prueba, «depende de» las Tareas de desarrollo y, si cubre varias Historias de la misma Feature —⚠ a confirmar por el dueño—, «relacionada con» las demás) → <b>se desarrolla como su propia tarjeta</b> (se redacta, se escriben sus pruebas en su rama y entran por un Merge Request que abre una persona) → una vez escrita, <b>se corre cuando se pide</b>: a mano, sin pipeline, lo ya desarrollado. Si una Tarea pedida todavía no tiene sus pruebas, la IA pregunta si las escribe y no las escribe sin tu «sí».</p>
       <table>
         <thead><tr><th>Pedido</th><th>Qué hace</th></tr></thead>
         <tbody>
@@ -583,7 +584,7 @@ corepack pnpm install</code></pre>
             <li>Cambiar el estado de una tarjeta.</li>
             <li>Escribir en tarjetas de otra persona sin un "sí" puntual para esa persona.</li>
             <li>Prender el diagnóstico con IA fuera de local sin que lo pidas.</li>
-            <li>Correr, escribir o cargar las <b>pruebas automatizadas de un equipo de QA propio</b> (con otra herramienta u otro repositorio): estas skills son sólo para las pruebas de desarrollo de la suite del proyecto, y sólo cuando un dev las pide. Ante un «corré las pruebas» ambiguo, pregunta cuáles (<code>DEC-011</code>, a confirmar).</li>
+            <li>Correr, escribir o cargar las <b>pruebas automatizadas de un equipo de QA propio</b> (con otra herramienta u otro repositorio): estas skills son sólo para las pruebas de desarrollo de la suite del proyecto, y sólo cuando un dev las pide. Ante un «corré las pruebas» ambiguo, pregunta cuáles (<code>DEC-011</code>).</li>
             <li>Adjuntar el informe de una corrida fuera de local sin los datos de prueba, ni en una tarjeta congelada.</li>
             <li>Correr una prueba activa contra producción, ni contra un ambiente que no figure en el inventario autorizado.</li>
           </ul>
@@ -647,7 +648,7 @@ corepack pnpm install</code></pre>
         </tbody>
       </table>
       <ul>
-        <li><b>El ambiente se ve sin abrir nada:</b> va al final del nombre (<code>_local</code>, <code>_desa</code> o <code>_externo</code>), en <code>ambienteClave</code> del JSON (<code>local</code>, <code>desa</code>, <code>externo</code>) y en grande arriba del informe («Probado en LOCAL»). <code>externo</code> es una corrida desde tu máquina contra una URL de otro lado (<code>E2E_BASE_URL</code>, o el front local contra un back remoto por <code>E2E_API_URL</code>): su franja va en <b>rojo</b>, porque los datos pueden ser reales, y ese informe no se comparte ni se adjunta. Una corrida en local no vale como prueba en un ambiente.</li>
+        <li><b>El ambiente se ve sin abrir nada:</b> va al final del nombre (<code>_local</code>, <code>_desa</code> o <code>_externo</code>), en <code>ambienteClave</code> del JSON (<code>local</code>, <code>desa</code>, <code>externo</code>) y en grande arriba del informe («Probado en LOCAL»). <code>externo</code> es una corrida desde tu máquina contra una URL de otro lado (<code>E2E_BASE_URL</code>, o el front local contra un back remoto por <code>E2E_API_URL</code>). Una corrida en local no vale como prueba en un ambiente.</li>
         <li>Las evidencias del formato viejo, sin ambiente en el nombre, no sirven para proponer un cierre.</li>
         <li><b>Quedan solo en local: no se versionan.</b> El archivo histórico es la tarjeta del tablero de <code>DEC-006</code>, donde la IA adjunta el HTML con tu «sí».</li>
       </ul>

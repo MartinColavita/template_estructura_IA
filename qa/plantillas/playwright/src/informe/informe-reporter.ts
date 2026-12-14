@@ -518,7 +518,7 @@ const leerErroresDelLog = (archivo: string | undefined, desdeByte: number): stri
       .toString('utf8')
       .replace(SIN_COLOR, '')
       .split(/\r?\n/)
-      .filter((l) => /\b(ERROR|SEVERE|FATAL)\b|Exception|Caused by|^\s+at\s+\S+\(/.test(l));
+      .filter((l) => /\b(ERROR|SEVERE)\b|Exception|Caused by|^\s+at\s+\S+\(/.test(l));
     return lineas.length > 0 ? lineas.slice(-40).join('\n') : undefined;
   } catch {
     return undefined;

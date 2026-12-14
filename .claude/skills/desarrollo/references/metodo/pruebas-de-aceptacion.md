@@ -70,9 +70,10 @@ es lo que ve la prueba.
 | Momento | Qué corre | ¿Frena? |
 |---|---|---|
 | En el Merge Request | Los unitarios, de contrato e integración del repo de código | Sí |
-| Al desplegar a un ambiente de prueba | La suite de aceptación entera, o la del slice tocado | **Sí, la entrega a producción** ⚠ a confirmar por el equipo |
-| Una vez por día, contra el ambiente de prueba | La suite entera | No frena, pero abre un hallazgo |
-| Antes de cortar tráfico a producción (migración) | Paridad + aceptación del slice | Sí |
+| Mientras se escribe una Tarea de prueba de punta a punta | Sus pruebas, en local, a pedido | No: es la evidencia de esa Tarea |
+| Con la versión desplegada en el ambiente de pruebas | Las pruebas de las Tareas que se piden, **a mano y a pedido** (`DEC-011`) | **No frena la entrega**: sin esa corrida en verde, lo que no se propone es el cierre de la Tarea de prueba |
+| Automáticamente (un pipeline, una vez por día) | **Nada**: ningún pipeline corre la suite (`DEC-011`). Consecuencia aceptada: si nadie la corre después de un cambio, puede romperse sin aviso | — |
+| Antes de cortar tráfico a producción (migración, `DEC-004`) | Paridad + aceptación del slice, a mano (`DEC-011`) | Sí: no se corta sin esa corrida en verde, y corta una persona |
 
 **Un test inestable no se marca y se sigue: se arregla o se saca** ([armar-la-suite.md](armar-la-suite.md)).
 Una suite de aceptación en la que "a veces falla" entrena al equipo a ignorar el rojo.

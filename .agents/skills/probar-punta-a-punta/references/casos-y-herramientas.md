@@ -51,4 +51,5 @@ mano. Lo que cambia es la terminal:
 - Escribir las pruebas de una Tarea que no las tiene: [[escribir-pruebas-punta-a-punta]].
 - El comentario, los pendientes y la revisión antes de cerrar: [[comentar-tarea]].
 - La tarjeta congelada: [[cambios-en-el-backlog]] §4. El tablero autorizado: [[tablero-autorizado]].
-- Las pruebas de desarrollo y las de un equipo de QA propio, y el adjunto en una tarjeta congelada: `DEC-011` (⚠ a confirmar).
+- Las pruebas de desarrollo y las de un equipo de QA propio, los ambientes, qué se publica y el cierre: `DEC-011`. El adjunto en una
+  tarjeta congelada sigue en ⚠ en esa decisión: mientras tanto, sólo el comentario.

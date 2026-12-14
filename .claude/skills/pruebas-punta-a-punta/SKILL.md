@@ -18,6 +18,11 @@ en la suite del proyecto: `qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones),
 el motor que fija `DEC-003`. Se trabajan **por Tarea** del tablero (la «Tarea de prueba de punta a punta»), en tres
 pasos que miden con la misma vara (`bin/auditar-tarea.py`).
 
+**El flujo (`DEC-011`):** la prueba es **una tarjeta aparte**, vinculada a lo que cubre (hija de la Historia que
+prueba y, si cubre varias de la misma Feature, ⚠ a confirmar por el dueño, «relacionada con» las demás) → **se desarrolla como su propia
+tarjeta** (se redacta, se escriben sus pruebas en su rama y entran por su Merge Request) → una vez escrita, **se
+corre cuando se pide** correr las pruebas: a mano, sin pipeline, lo ya desarrollado.
+
 1. **Ubicar la suite:** `python bin/repo-e2e.py` da su carpeta (con varias, `--app <nombre>`; si QA tiene su
    propio repositorio, la variable de entorno `E2E_PROYECTO`). Si sale SIN DATOS, se muestra su mensaje y se termina
    el turno: dice cómo armarla (`python bin/armar-suite-e2e.py`, que copia el molde de `qa/plantillas/playwright/`);
@@ -39,7 +44,7 @@ circuito**.
 
 Estas skills son de las pruebas de **desarrollo**. Si el proyecto tiene además un equipo de QA con sus propias
 pruebas automatizadas (otra herramienta, otro repositorio, otro equipo), la IA **no las corre, no las escribe ni
-las publica** salvo que `DEC-011` (⚠ a confirmar) diga lo contrario. Ante un pedido ambiguo («corré las pruebas»,
+las publica** (`DEC-011`). Ante un pedido ambiguo («corré las pruebas»,
 «las automatizadas», «las end to end»), **se pregunta cuáles** antes de hacer nada.
 
 ## Lo que no se saltea
