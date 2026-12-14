@@ -5,7 +5,7 @@ dato no está en la ficha o cuando el caso no es el feliz.
 
 ## En un lote
 
-En [[planificar-lote]] (y en [[sincronizar-backlog]], si deriva Tareas), un renglón con el criterio único **lo
+En el modo lote de la puerta [[tickets]] (y en [[sincronizar-backlog]], si deriva Tareas), un renglón con el criterio único **lo
 redacta esta skill con su plantilla, dentro del mismo lote**: `bin/lote.py` le arma la misión con esta skill, la
 plantilla y la ficha cuando el ítem se declara con `--actividad Testing` y el título «Prueba de punta a punta:
 …», y al auditarlo le pasa título y Actividad al script. No se abre otro turno ni se crea otra tarjeta: va con
@@ -40,7 +40,7 @@ entrega y no se citan valores que no coinciden. Sin la suite, el chequeo es NO_A
 | La maqueta y el Cerebro dicen textos distintos | Gana el Cerebro y se avisa en la entrega |
 | Un dato de prueba no está en la ficha | Se pregunta, se propone para la ficha, y el test va con su `⚠` |
 | El script no corrió | La entrega dice SIN DATOS: no está lista |
-| Piden redactar «todas las Tareas» de una Historia | Es [[planificar-lote]]: el renglón de punta a punta vuelve acá |
+| Piden redactar «todas las Tareas» de una Historia | Es el modo lote de la puerta [[tickets]]: el renglón de punta a punta vuelve acá |
 
 ## Contexto adicional
 

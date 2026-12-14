@@ -37,7 +37,7 @@ verdad (paso 6); y nunca se cambia un esperado porque la app muestra otra cosa (
 | Qué | Dónde |
 |---|---|
 | Carpeta | La de `python bin/repo-e2e.py`. Los comandos de la tabla se corren **con la suite como directorio de trabajo**, en la misma llamada (`cd "<suite>" && …`); los de `bin/`, desde la raíz del repositorio |
-| Ramas | Una por Tarea: `task/<N>-pruebas-<flujo>` (el `<flujo>` del título «Prueba de punta a punta: ‹flujo›», en minúsculas, con guiones y sin acentos; convención: [ramas-y-commits.md](../desarrollo/references/metodo/ramas-y-commits.md)). Sale de la rama base **que la persona confirma** y entra por un Merge Request |
+| Ramas | Una por Tarea: `task/<N>-pruebas-<flujo>` (el `<flujo>` del título «Prueba de punta a punta: ‹flujo›», en minúsculas, con guiones y sin acentos; convención: [ramas-y-commits.md](../../skills/desarrollo/references/metodo/ramas-y-commits.md)). Sale de la rama base **que la persona confirma** y entra por un Merge Request |
 | Reglas para escribir | El `README.md` de la suite y las de abajo. **Se leen antes de escribir**; si contradicen a esta skill en lo técnico, ganan ellas y se avisa |
 | Pruebas | `tests/<funcionalidad>/<flujo>.spec.ts`: una carpeta por funcionalidad, un archivo por flujo |
 | Pantallas | `src/paginas/<pantalla>.page.ts`: lo que hace la pantalla va acá; la prueba sólo dice qué se prueba |

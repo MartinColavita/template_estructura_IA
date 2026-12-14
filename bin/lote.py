@@ -869,6 +869,9 @@ def _cmd_item(a):
             raise Falla(ARREGLAR, 'lote: ' + clave + ' es EXISTE: hace falta --id de la Tarea ya '
                         'cargada')
 
+    if it['tipo'] == 'Tarea' and it['accion'] != 'RELACION':
+        _chequear_punta_a_punta(datos, it)
+
     if nuevo:
         datos['items'].append(it)
     else:
@@ -879,8 +882,6 @@ def _cmd_item(a):
     if desde.get('padre') and _ref(str(desde['padre']), 'padre del json') != it.get('padre'):
         print('AVISO: ' + clave + '.json dice padre ' + str(desde['padre']) + ' y items.json ' +
               str(it.get('padre')) + ': no se cambio; revisar.')
-    if it['tipo'] == 'Tarea' and it['accion'] != 'RELACION':
-        _chequear_punta_a_punta(datos, it)
     if it['tipo'] == 'Tarea' and it['accion'] != 'RELACION' and not it.get('padre'):
         print('AVISO: ' + clave + ' no tiene --padre: sin padre no se audita contra un Gherkin.')
     if it['accion'] == 'PISA' and it.get('id') and not os.path.exists(

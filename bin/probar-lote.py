@@ -103,6 +103,10 @@ def cargar_lote():
     return mod
 
 
+def hay_item(L, clave):
+    return any(i['clave'] == clave for i in leer_json(os.path.join(L, 'items.json'))['items'])
+
+
 def fila(cierre, clave):
     """Las celdas de la fila de la tabla del cierre que corresponde a esa clave."""
     for linea in cierre.split(NL):
@@ -314,6 +318,65 @@ def probar(base):
     claves = [i['clave'] for i in leer_json(os.path.join(L, 'items.json'))['items']]
     chequeo('item: items.json queda ordenado por clave y sin los rechazados', claves,
             ['E-01', 'H-01', 'R-01', 'T-01', 'T-02', 'T-03', 'T-04'])
+
+    # --- punta a punta: un solo dueno, sin agujeros ---------------------------------------
+    c, out, _ = correr('preparar', 'pae', '--ficha', ficha, '--fecha', '20261001',
+                       '--raiz-output', raiz)
+    LP = os.path.join(raiz, 'lote-20261001-pae')
+    correr('item', LP, '--clave', 'H-01', '--tipo', 'Historia', '--accion', 'ALTA', '--titulo',
+           'Reservar un turno', '--padre', '125051', '--flujo', 'F-01')
+    TIT_PAP = 'Prueba de punta a punta: reservar un turno'
+    c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', TIT_PAP, '--padre', '[H-01]')
+    chequeo('punta a punta: titulo del criterio sin --actividad frena (no va a la plantilla '
+            'general en silencio)', (c != 0, 'Actividad no es Testing' in out,
+                                     not hay_item(LP, 'T-01')), (True, True, True))
+    c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', TIT_PAP, '--padre', '[H-01]', '--actividad', 'Development')
+    chequeo('punta a punta: titulo del criterio con otra Actividad frena', (c != 0,
+            not hay_item(LP, 'T-01')), (True, True))
+    c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', 'Pruebas de punta a punta: reservar', '--padre', '[H-01]',
+                       '--actividad', 'Testing')
+    chequeo('punta a punta: titulo que menciona punta a punta sin la forma frena',
+            (c != 0, 'menciona' in out), (True, True))
+    c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', TIT_PAP, '--padre', '[H-01]', '--actividad', 'Testing')
+    chequeo('punta a punta: con el criterio completo entra', (c, item_de(LP, 'T-01')['actividad']),
+            (0, 'Testing'))
+    c, out, _ = correr('item', LP, '--clave', 'T-02', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', 'Prueba de punta a punta: reservar otra vez', '--padre', '[H-01]',
+                       '--actividad', 'Testing')
+    chequeo('punta a punta: una segunda para el mismo padre frena (nunca dos por Historia)',
+            (c != 0, 'segunda' in out, not hay_item(LP, 'T-02')), (True, True, True))
+    c, out, _ = correr('item', LP, '--clave', 'T-02', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', 'Back: reservar turno', '--padre', '[H-01]')
+    chequeo('punta a punta: una Tarea de desarrollo del mismo padre entra igual', c, 0)
+    c, out, _ = correr('item', LP, '--clave', 'T-01', '--puntos', '2')
+    chequeo('punta a punta: actualizar la misma Tarea no cuenta como segunda', c, 0)
+    c, out, _ = correr('item', LP, '--clave', 'T-03', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', 'Front: identificadores para las pruebas de punta a punta',
+                       '--padre', '[H-01]')
+    chequeo('punta a punta: una de desarrollo que solo nombra las pruebas entra', c, 0)
+    c, out, _ = correr('item', LP, '--clave', 'T-04', '--tipo', 'Tarea', '--accion', 'EXISTE',
+                       '--id', '#125900', '--titulo', 'Pruebas de punta a punta: vieja',
+                       '--padre', '#125901')
+    chequeo('punta a punta: una ya cargada (EXISTE) con titulo viejo no se frena por el titulo', c, 0)
+    c, out, _ = correr('item', LP, '--clave', 'T-05', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', TIT_PAP, '--padre', '#125901', '--actividad', 'Testing')
+    chequeo('punta a punta: una ya cargada con titulo viejo cuenta: otra para su padre frena',
+            (c != 0, 'segunda' in out), (True, True))
+    c, mp, _ = correr('mision', LP, 'redactar', 'T-01')
+    chequeo('mision redactar de punta a punta: la skill propia, su plantilla y la ficha; '
+            'nunca la plantilla general', (c, '**redactar-prueba-punta-a-punta**' in mp,
+                                           '**plantillas/tarea-punta-a-punta**' in mp,
+                                           '**arquitectura/datos-de-prueba**' in mp,
+                                           '**plantillas/tarea**' in mp),
+            (0, True, True, True, False))
+    c, mq, _ = correr('mision', LP, 'redactar', 'T-02')
+    chequeo('mision redactar de una Tarea de desarrollo: sigue con la plantilla general',
+            (c, '**plantillas/tarea**' in mq, '**redactar-prueba-punta-a-punta**' in mq),
+            (0, True, False))
 
     # --- borradores del lote ------------------------------------------------------------
     for nombre, contenido in (('H-01-criterios.html', CRITERIOS), ('H-01.html', H01),

@@ -46,7 +46,7 @@ usa `node scripts/…` y no `npm run`: la salida queda limpia y anda en PowerShe
 | Levantar back y front | `node scripts/entorno-local.mjs levantar`, `estado` o `bajar`: mira los puertos conectándose y baja **sólo lo que levantó él** |
 | Cobertura | `node scripts/cobertura.mjs --json --tareas <lista>`: pruebas y pendientes por Tarea, Tareas sin pruebas, selectores rotos y dudosos, y `estados`. Sin IA; sale siempre con 0 |
 | Pruebas sueltas | `node scripts/correr.mjs <atajos> --grep "<selector>"`: deja el informe general, **no la evidencia por Tarea** |
-| Ambientes | `AMBIENTE=local` o `desa` (el desplegado). La evidencia dice `ambienteClave`: `local`, `desa` o `externo` (una URL que no es la del ambiente elegido). Las URLs, en `src/config/ambientes.ts` |
+| Ambientes | `AMBIENTE=local` o `desa` (el desplegado). La evidencia dice `ambienteClave`: `local`, `desa` o `externo` (una URL que no es la del ambiente elegido). Las URLs, en el `ambientes.ts` de la configuración de la suite |
 | Evidencias | Una carpeta por Tarea con un `.html` (el informe autocontenido) y un `.json` por corrida: `borrador/e2e/<número>/`, la que declara el `README.md` de la suite. **Se leen sólo por la terminal, con `evidencia-resumen.mjs`**; **nunca se versionan** |
 
 Antes de empezar se leen el `README.md`, el `.env.example` y el de evidencias de la suite. Si contradicen a esta

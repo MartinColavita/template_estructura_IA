@@ -45,7 +45,7 @@ las publica** salvo que `DEC-011` (⚠ a confirmar) diga lo contrario. Ante un p
 ## Lo que no se saltea
 
 - Toda corrida de la suite entra por [[probar-punta-a-punta]] y pasa por su tanda de preguntas: en Claude Code lo
-  controla una guardia (`bin/guardia-punta-a-punta.sh`, un hook de `.claude/settings.json`) que frena el comando
+  controla una guardia (`bin/guardia-punta-a-punta.sh`, un hook de la configuración del proyecto para Claude Code) que frena el comando
   que corre las pruebas si no hay una marca vigente.
 - Las barreras de [[AGENTS]] valen igual: GATE de TABLERO, de confirmación, de tarjeta congelada, de SERVIDOR y de
   PRUEBA ACTIVA (un ambiente real se toca sólo si figura en el inventario autorizado, y nunca producción).

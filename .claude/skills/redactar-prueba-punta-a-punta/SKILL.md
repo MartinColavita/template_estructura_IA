@@ -6,7 +6,7 @@ description: >-
   (local y desplegado), Datos de prueba citados de la ficha con sus valores, Carga base, y cada test «Dado <dato> ·
   Cuando <acción> · Entonces <resultado literal> [RN-…]». Lo que ninguna fuente define lo pregunta en UNA tanda con
   recomendación; con «a definir» queda como ⚠ declarado. Antes de entregar corre bin/auditar-tarea.py en modo punta a
-  punta. Es la ÚNICA skill que redacta estas Tareas (redactar-tarea, planificar-lote y sincronizar-backlog le delegan
+  punta. Es la ÚNICA skill que redacta estas Tareas (redactar-tarea, el modo lote y sincronizar-backlog le delegan
   el renglón). NO es para las pruebas de un equipo de QA propio. SÓLO redacta: la carga va por la puerta tickets,
   con todos sus GATEs. Usar cuando se pida «redactá la Tarea de prueba de punta a punta de la Historia #NNNN»,
   «/redactar-prueba-punta-a-punta». Español (Argentina), sin PHI.
@@ -44,7 +44,7 @@ suite que las pruebas van a llenar es la que da `python bin/repo-e2e.py`.
 
 Una Tarea es de prueba de punta a punta **si y sólo si** tiene **Actividad = Testing** y **título «Prueba de
 punta a punta: ‹flujo›»** (con o sin el prefijo de módulo). Es el mismo criterio en [[redactar-tarea]],
-[[planificar-lote]], [[sincronizar-backlog]], [[escribir-pruebas-punta-a-punta]] y en `bin/auditar-tarea.py`.
+el modo lote de la puerta [[tickets]], [[sincronizar-backlog]], [[escribir-pruebas-punta-a-punta]] y en `bin/auditar-tarea.py`.
 Nada «a ojo».
 
 ## Barreras
@@ -69,7 +69,7 @@ Nada «a ojo».
   modo equipo, o con `DEC-006` en `⚠`, antes de leer o redactar se confirma, **en su propio turno**, que es
   contexto de desarrollo/planning y que la Tarea es técnica, para un dev (paso 0). El pedido mismo no alcanza; da
   OK sólo citando textual una frase del humano, de esta conversación. En un lote, la pregunta va en el arranque
-  de [[planificar-lote]].
+  del modo lote de la puerta [[tickets]].
 - **Español (Argentina)**, en criollo: la tarjeta la lee también quien la completa.
 
 ## Flujo
