@@ -10,7 +10,8 @@ const ambiente = ambienteActivo();
 const conLogin = authActiva();
 
 // chromium usa el de Playwright (npx playwright install chromium); msedge y chrome usan el navegador ya instalado.
-const canal = (process.env.E2E_CANAL ?? 'chromium').trim();
+// En minúsculas: Playwright sólo reconoce el canal así (`MSEdge` en el .env fallaría al abrir el navegador).
+const canal = (process.env.E2E_CANAL ?? 'chromium').trim().toLowerCase() || 'chromium';
 const channel = canal === 'chromium' ? undefined : canal;
 
 // Siempre con el navegador a la vista, para ver lo que hace la máquina.

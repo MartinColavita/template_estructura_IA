@@ -40,7 +40,7 @@ Historia con `paso()` de `src/soporte/fixtures`.
 | `npm run evidencia -- <Tarea>` y `scripts/evidencia-resumen.mjs` | La evidencia de una Tarea (HTML autocontenido + JSON) en `evidencias/<Tarea>/`, y su resumen para publicarla (comentario en HTML y en Markdown) |
 | `npm run cobertura` | Tareas con pruebas y sin pruebas, selectores que el front ya no tiene, pantallas sin página |
 | `scripts/entorno-local.mjs` y `local:back` / `local:front` | Levantar, consultar y bajar el back y el front locales (sólo lo que levantó él, verificando número y hora de inicio del proceso) |
-| Login OIDC (`ninguno`, `oidc-manual`, `oidc-usuario`) | Sesión guardada una vez, con el aviso de `sessionStorage` |
+| Login (`ninguno`, `oidc-manual`, `oidc-usuario`: cualquier login web, no sólo OIDC) | Sesión guardada una vez, con la marca de «app cargada» obligatoria y el aviso de `sessionStorage` |
 | `README.md`, `MANUAL.html`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` | De la instalación a los reportes; las reglas de escribir pruebas |
 | Un Page Object, datos y una prueba de **ejemplo** (`test.fixme`) | Se copian y se reemplazan por los de la aplicación |
 

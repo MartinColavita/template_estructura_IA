@@ -66,10 +66,14 @@ posición **no** se usa nunca (ver «Lo que frena»).
 ## Login por proyecto de setup
 
 No se usa `globalSetup`. El molde trae un proyecto `login-oidc` (`src/auth/oidc.setup.ts`) que corre antes que las
-pruebas, sólo si `E2E_AUTH` no es `ninguno`:
+pruebas, sólo si `E2E_AUTH` no es `ninguno`. Los modos se llaman `oidc-*` por el origen, pero sirven para cualquier login
+web (un formulario propio, un SSO u OIDC):
 
 - **oidc-manual**: se abre el navegador, la persona inicia sesión y el setup guarda el `storageState` en `.auth/`.
 - **oidc-usuario**: login con `E2E_USUARIO` y `E2E_CLAVE` de **prueba** (los selectores se completan en el setup).
+- **`E2E_AUTH_MARCA` es obligatoria** (el identificador de un elemento que sólo aparece con la sesión iniciada): sin ella el
+  setup frena, porque una app que redirige al proveedor desde el navegador ya está en su dirección al abrirse y se
+  guardaría una sesión vacía.
 - El proyecto de pruebas declara `dependencies: ['login-oidc']` y `storageState`. El login **no se graba** (ni video, ni
   capturas): la pantalla del proveedor de identidad no llega al informe.
 - `npm run auth:login` borra `.auth/` y vuelve a iniciar sesión. Las credenciales salen del `.env`; el estado

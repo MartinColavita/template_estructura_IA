@@ -15,6 +15,16 @@ setup('iniciar sesión y guardar la sesión', async ({ page, baseURL }) => {
   const modo = modoAuth();
   setup.setTimeout((MINUTOS_LOGIN_MANUAL + 1) * 60_000);
 
+  // Sin la marca no se sabe cuándo terminó el login. Si la app redirige al proveedor desde el navegador (lo habitual
+  // en una SPA con una librería OIDC), al abrirla ya se está en su origen: esperar ese origen se cumple enseguida y se
+  // guardaría una sesión VACÍA, que después se reutiliza E2E_AUTH_HORAS. Comprobado contra un servidor local (M-108).
+  if (!MARCA_APP_CARGADA) {
+    throw new Error(
+      'Falta E2E_AUTH_MARCA en el .env: el identificador de un elemento que sólo aparece con la sesión iniciada. ' +
+        'Sin ella se guardaría una sesión vacía (ver README § «Login OIDC»).'
+    );
+  }
+
   // Se entra a una pantalla protegida: la app redirige al proveedor de identidad.
   await page.goto(RUTA_INICIAL_LOGIN);
 
@@ -39,7 +49,7 @@ setup('iniciar sesión y guardar la sesión', async ({ page, baseURL }) => {
 
   const origenApp = new URL(baseURL ?? page.url()).origin;
   await page.waitForURL((url) => url.origin === origenApp, { timeout: MINUTOS_LOGIN_MANUAL * 60_000 });
-  if (MARCA_APP_CARGADA) await expect(page.getByTestId(MARCA_APP_CARGADA)).toBeVisible({ timeout: MINUTOS_LOGIN_MANUAL * 60_000 });
+  await expect(page.getByTestId(MARCA_APP_CARGADA)).toBeVisible({ timeout: MINUTOS_LOGIN_MANUAL * 60_000 });
 
   fs.mkdirSync(path.dirname(RUTA_SESION), { recursive: true });
   await page.context().storageState({ path: RUTA_SESION });

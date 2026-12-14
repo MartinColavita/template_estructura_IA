@@ -204,19 +204,21 @@ const tarjetaTest = (test: TestInforme, indice: number): string => {
 /**
  * La franja de arriba de todo: dónde se probó, bien grande. Una corrida en local (datos de prueba,
  * base en memoria) no vale como prueba en un ambiente, y eso tiene que verse sin leer nada más.
+ * Una corrida EXTERNA va en rojo: la pantalla podría tener datos reales de personas, así que el informe
+ * y sus capturas no se comparten ni se adjuntan a una tarjeta sin revisarlos.
  */
 const franjaAmbiente = (datos: DatosInforme): string => {
   const a = datos.ambiente;
   if (!a) return '';
-  const esLocal = a.clave === 'local' || a.clave === 'externo';
+  const estilo = a.clave === 'externo' ? 'externo' : a.clave === 'local' ? 'local' : 'ambiente';
   const detalle =
     a.clave === 'local'
       ? 'Back y front levantados en esta máquina, con datos de prueba. Sirve para verificar el comportamiento; no reemplaza la prueba en un ambiente.'
       : a.clave === 'externo'
-        ? 'Corrida desde esta máquina contra una URL externa (E2E_BASE_URL o E2E_API_URL): no son los datos de prueba locales ni la prueba formal en un ambiente. El diagnóstico con IA queda apagado.'
+        ? 'Corrida desde esta máquina contra una URL externa (E2E_BASE_URL o E2E_API_URL): no son los datos de prueba locales ni la prueba formal en un ambiente. Los datos pueden ser reales: este informe y sus capturas no se comparten ni se adjuntan a una tarjeta. El diagnóstico con IA queda apagado.'
         : 'Back y front desplegados en el ambiente.';
   return `
-    <section class="franja-ambiente franja-ambiente--${esLocal ? 'local' : 'ambiente'}" aria-label="Dónde se probó">
+    <section class="franja-ambiente franja-ambiente--${estilo}" aria-label="Dónde se probó">
       <div class="franja-ambiente__etiqueta">Probado en</div>
       <div class="franja-ambiente__nombre">${esc(a.clave.toUpperCase())}</div>
       <div class="franja-ambiente__detalle"><b>${esc(a.nombre)}</b> · <code>${esc(a.url)}</code><br>${esc(detalle)}</div>
@@ -607,6 +609,8 @@ export const generarHtml = (datos: DatosInforme): string => {
   .franja-ambiente--local .franja-ambiente__etiqueta, .franja-ambiente--local .franja-ambiente__nombre { color: var(--pend); }
   .franja-ambiente--ambiente { border-color: var(--marca); background: var(--marca-suave); }
   .franja-ambiente--ambiente .franja-ambiente__etiqueta, .franja-ambiente--ambiente .franja-ambiente__nombre { color: var(--marca); }
+  .franja-ambiente--externo { border-color: var(--mal); background: var(--mal-fondo); }
+  .franja-ambiente--externo .franja-ambiente__etiqueta, .franja-ambiente--externo .franja-ambiente__nombre { color: var(--mal); }
   @media (max-width: 760px) { .franja-ambiente { grid-template-columns: 1fr; } .franja-ambiente__detalle { border-left: 0; padding-left: 0; } }
   .panel__titulo-diag { display: flex; gap: 14px; align-items: center; margin-bottom: 10px; }
   .panel__titulo-diag h2 { margin: 0; }

@@ -647,7 +647,7 @@ corepack pnpm install</code></pre>
         </tbody>
       </table>
       <ul>
-        <li><b>El ambiente se ve sin abrir nada:</b> va al final del nombre (<code>_local</code>, <code>_desa</code> o <code>_externo</code>), en <code>ambienteClave</code> del JSON (<code>local</code>, <code>desa</code>, <code>externo</code>) y en grande arriba del informe («Probado en LOCAL»). <code>externo</code> es una corrida desde tu máquina contra una URL de otro lado (<code>E2E_BASE_URL</code>, o el front local contra un back remoto por <code>E2E_API_URL</code>). Una corrida en local no vale como prueba en un ambiente.</li>
+        <li><b>El ambiente se ve sin abrir nada:</b> va al final del nombre (<code>_local</code>, <code>_desa</code> o <code>_externo</code>), en <code>ambienteClave</code> del JSON (<code>local</code>, <code>desa</code>, <code>externo</code>) y en grande arriba del informe («Probado en LOCAL»). <code>externo</code> es una corrida desde tu máquina contra una URL de otro lado (<code>E2E_BASE_URL</code>, o el front local contra un back remoto por <code>E2E_API_URL</code>): su franja va en <b>rojo</b>, porque los datos pueden ser reales, y ese informe no se comparte ni se adjunta. Una corrida en local no vale como prueba en un ambiente.</li>
         <li>Las evidencias del formato viejo, sin ambiente en el nombre, no sirven para proponer un cierre.</li>
         <li><b>Quedan solo en local: no se versionan.</b> El archivo histórico es la tarjeta del tablero de <code>DEC-006</code>, donde la IA adjunta el HTML con tu «sí».</li>
       </ul>
@@ -777,7 +777,7 @@ corepack pnpm install</code></pre>
           <tr><td><code>E2E_IA_FUERA_DE_LOCAL</code></td><td><code>1</code></td><td>Prende la IA fuera de local (ver <a href="#ia">8</a>)</td></tr>
           <tr><td><code>E2E_IA_RESUMEN</code></td><td><code>0</code></td><td>El resumen de la corrida sin IA (por reglas); el diagnóstico sigue con IA</td></tr>
           <tr><td><code>E2E_IGNORAR_HTTPS</code></td><td><code>1</code></td><td>Acepta el certificado interno de un ambiente</td></tr>
-          <tr><td><code>E2E_AUTH</code> (+ <code>E2E_AUTH_HORAS</code>, <code>E2E_AUTH_RUTA</code>, <code>E2E_AUTH_MARCA</code>, <code>E2E_USUARIO</code>, <code>E2E_CLAVE</code>)</td><td><code>ninguno</code> (default) · <code>oidc-manual</code> · <code>oidc-usuario</code></td><td>Login (ver <a href="#login-futuro">abajo</a>)</td></tr>
+          <tr><td><code>E2E_AUTH</code> (+ <code>E2E_AUTH_HORAS</code>, <code>E2E_AUTH_RUTA</code>, <code>E2E_AUTH_MARCA</code> —obligatoria con login—, <code>E2E_USUARIO</code>, <code>E2E_CLAVE</code>)</td><td><code>ninguno</code> (default) · <code>oidc-manual</code> · <code>oidc-usuario</code> (cualquier login web, no sólo OIDC)</td><td>Login (ver <a href="#login-futuro">abajo</a>)</td></tr>
           <tr><td><code>E2E_DB_*</code></td><td><a href="#credenciales-db">ver abajo</a></td><td>Base del ambiente en solo lectura, para las pruebas que verifican lo guardado</td></tr>
         </tbody>
       </table>
@@ -814,7 +814,7 @@ E2E_DB_CLAVE=&lt;su clave&gt;
       <h3 id="login-futuro">Login (opcional)</h3>
       <p>Por defecto la app no pide login (<code>E2E_AUTH=ninguno</code>). Queda listo para cuando lo pida, con la estrategia habitual: iniciar sesión una vez y reutilizarla. La sesión queda guardada en <code>.auth/sesion-&lt;ambiente&gt;.json</code> y todas las pruebas arrancan logueadas.</p>
       <ol>
-        <li>En el <code>.env</code>: <code>E2E_AUTH=oidc-manual</code> (y <code>E2E_AUTH_RUTA</code> con la ruta que exige login).</li>
+        <li>En el <code>.env</code>: <code>E2E_AUTH=oidc-manual</code>, <code>E2E_AUTH_RUTA</code> con la ruta que exige login y <code>E2E_AUTH_MARCA</code> con el identificador de un elemento que sólo aparece con la sesión iniciada. La marca es <b>obligatoria</b>: sin ella, una app que redirige al proveedor desde el navegador guardaría una sesión vacía. Los modos <code>oidc-*</code> sirven para cualquier login web (un formulario propio, un SSO u OIDC).</li>
         <li><code>npm test</code>: se abre el navegador, iniciás sesión y la sesión queda guardada por 8 horas (<code>E2E_AUTH_HORAS</code>).</li>
         <li>Para forzar un login nuevo: <code>npm run auth:login</code> (borra las sesiones guardadas de todos los ambientes; solo anda con <code>E2E_AUTH</code> prendido).</li>
       </ol>

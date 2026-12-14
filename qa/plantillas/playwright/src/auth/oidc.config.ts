@@ -5,6 +5,9 @@ import path from 'node:path';
  * Configuración del login. Por defecto NO SE USA: el default es `ninguno`. Queda listo para
  * activarlo con E2E_AUTH en el .env cuando la aplicación pida login.
  *
+ * Los modos se llaman `oidc-*` por el origen, pero sirven para cualquier login web (un formulario propio,
+ * un SSO, OIDC): el setup sólo abre la ruta protegida, espera la marca de «app cargada» y guarda la sesión.
+ *
  * Estrategia (la misma de qa-playwright): se inicia sesión UNA vez, se guarda la
  * sesión del navegador (storage state) en .auth/ y todas las pruebas arrancan
  * con esa sesión cargada. Las pruebas nunca automatizan el login.
@@ -60,7 +63,9 @@ export const RUTA_INICIAL_LOGIN: string = process.env.E2E_AUTH_RUTA?.trim() || '
  * Lo que marca que la app terminó de cargar después del login (el login volvió a la app y no quedó en el
  * proveedor de identidad): el identificador de un elemento que sólo aparece con la sesión iniciada
  * (E2E_AUTH_MARCA). ⚠ Se completa con el login real: puede ser un elemento de la barra superior o el
- * nombre del usuario. Sin marca, alcanza con volver al origen de la app.
+ * nombre del usuario. OBLIGATORIA con el login prendido: volver al origen de la app no alcanza, porque una
+ * app que redirige al proveedor desde el navegador ya está en su origen al abrirse, y se guardaría una
+ * sesión vacía (oidc.setup.ts frena sin la marca).
  */
 export const MARCA_APP_CARGADA: string = process.env.E2E_AUTH_MARCA?.trim() ?? '';
 

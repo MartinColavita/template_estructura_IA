@@ -237,7 +237,8 @@ el nombre:
   adjunta el HTML **con un «sí»** sobre lo que se publica: el informe trae capturas y videos de una pantalla real, y fuera de
   local puede traer datos de personas. Ningún script de esta carpeta escribe en el tablero.
 - **El ambiente va en el nombre** (`_local`, `_desa` o `_externo`) **y en grande arriba del informe** («Probado en
-  LOCAL»): una corrida en local no vale como prueba en un ambiente, y eso se ve sin abrir nada.
+  LOCAL»): una corrida en local no vale como prueba en un ambiente, y eso se ve sin abrir nada. Una corrida
+  **EXTERNA** va en **rojo**, con el aviso de que los datos pueden ser reales: ese informe no se comparte ni se adjunta.
 - **El JSON lleva `formato: 2`.** Si cambia su estructura, se sube ese número: la IA frena ante un
   formato que no conoce en vez de leer datos equivocados.
 
@@ -432,7 +433,7 @@ correr; el molde no lo reemplaza.
 | `E2E_IA_TIMEOUT` | segundos (90 Claude · 150 Gemini) | Espera máxima de la IA |
 | `E2E_IA_FUERA_DE_LOCAL` | `1` | Prende la IA fuera de `local` |
 | `E2E_IA_RESUMEN` | `0` | El resumen de la corrida sin IA (por reglas); el diagnóstico sigue con IA |
-| `E2E_AUTH` (+ `E2E_AUTH_HORAS`, `E2E_AUTH_RUTA`, `E2E_AUTH_MARCA`, `E2E_USUARIO`, `E2E_CLAVE`) | `ninguno` · `oidc-manual` · `oidc-usuario` | Login |
+| `E2E_AUTH` (+ `E2E_AUTH_HORAS`, `E2E_AUTH_RUTA`, `E2E_AUTH_MARCA` —obligatoria con login—, `E2E_USUARIO`, `E2E_CLAVE`) | `ninguno` · `oidc-manual` · `oidc-usuario` (cualquier login web, no sólo OIDC) | Login |
 | `E2E_DB_*` | ver `.env.example` | Base del ambiente en solo lectura |
 
 Los atajos `--lento`, `--rapido` y `--sin-pantalla` (en `npm run evidencia` y `node scripts/correr.mjs`)
@@ -448,6 +449,10 @@ No agregar test, preprod ni prod sin una barrera que impida escribir ahí.
 
 Con `E2E_AUTH=ninguno` (el default) no corre nada de esto. Queda listo para cuando el front exija sesión.
 
+**Sirve para cualquier login web, no sólo OIDC.** Los modos se llaman `oidc-*` por el origen, pero el setup no habla
+con el proveedor: abre la ruta protegida, espera la marca de «app cargada» y guarda la sesión. Anda igual con un
+formulario propio de la aplicación, un SSO o un proveedor OIDC.
+
 **Estrategia**: se inicia sesión **una vez**, se guarda la
 sesión del navegador en `.auth/sesion-<ambiente>.json` (una por ambiente) y todas las pruebas
 arrancan con esa sesión cargada. Las pruebas no automatizan el login, y el login no se graba: ni
@@ -455,7 +460,7 @@ video, ni capturas, ni traza.
 
 ### Cómo se activa
 
-1. En el `.env`: `E2E_AUTH=oidc-manual`.
+1. En el `.env`: `E2E_AUTH=oidc-manual` y `E2E_AUTH_MARCA` (obligatoria, ver abajo).
 2. `npm test`. Antes de las pruebas corre el proyecto `login-oidc`: se abre el navegador,
    iniciás sesión como siempre y, cuando la app vuelve a cargar, la sesión queda guardada.
 3. Las corridas siguientes reutilizan la sesión durante `E2E_AUTH_HORAS` (8 por defecto).
@@ -474,7 +479,11 @@ video, ni capturas, ni traza.
 ### Qué hay que ajustar cuando llegue el login real
 
 - **`E2E_AUTH_RUTA` y `E2E_AUTH_MARCA`**: la ruta que exige login y el elemento que prueba que volviste
-  a la app ya logueado (ver `src/auth/oidc.config.ts`).
+  a la app ya logueado (ver `src/auth/oidc.config.ts`). **La marca es obligatoria** con el login prendido: sin
+  ella el setup frena. Si la app redirige al proveedor desde el navegador (lo habitual en una aplicación de una
+  sola página con una librería OIDC), al abrirla ya se está en su dirección, así que «volver a la app» se cumple
+  enseguida y se guardaría una **sesión vacía**, que después se reutiliza `E2E_AUTH_HORAS`. Se comprobó con un
+  servidor local que redirige así: sin marca, la sesión guardada no tenía ninguna cookie; con la marca, sí.
 - **Ojo con el token en memoria.** Si el front guarda el token de acceso **en memoria**, no en
   `localStorage`, el archivo de sesión no lo guarda (guarda cookies y `localStorage`). Reutilizarla funciona solo
   si el proveedor de identidad mantiene su propia cookie de sesión: la app redirige, el
@@ -547,7 +556,9 @@ Lo que se cambió, además de sacar el negocio (todo lo demás es la copia fiel)
 | Informe y diagnóstico con IA | Nombre y descripción de la aplicación escritos en el código | `E2E_NOMBRE_APP` y `E2E_DESCRIPCION_APP`; los textos del diagnóstico por reglas no nombran URLs de ningún stack |
 | Variables que no llegan a la IA | `E2E_DB_*`, `E2E_USUARIO` y `E2E_CLAVE` | Además `E2E_BACK_ENV_*`, `E2E_FRONT_ENV_*` y cualquier `E2E_…` con `CLAVE`, `PASSWORD`, `CONTRASENA`, `SECRET` o `TOKEN` |
 | Salud del back por https | Aceptaba cualquier certificado | Sólo acepta un certificado sin verificar en `localhost`, `127.0.0.1` y `::1` |
-| Login | La pantalla del negocio y su marca de «app cargada» | `E2E_AUTH_RUTA` y `E2E_AUTH_MARCA` |
+| Login | La pantalla del negocio y su marca de «app cargada» | `E2E_AUTH_RUTA` y `E2E_AUTH_MARCA`; la marca pasa a ser obligatoria (sin ella se guardaba una sesión vacía) |
+| Franja del ambiente en el informe | EXTERNO con el mismo color que LOCAL | EXTERNO en rojo, con el aviso de que los datos pueden ser reales |
+| `E2E_CANAL` | Tal cual se escribió | En minúsculas (`MSEdge` anda igual que `msedge`) |
 | Pruebas | Las del negocio | `humo.spec.ts` (abre `E2E_RUTA_INICIAL`) y un ejemplo pendiente |
 | `AGENTS.md`, `CLAUDE.md`, `MANUAL.html` | Ramas y Merge Requests de un repositorio aparte, skills propias, el tablero de un proveedor | La traza de la Historia en comentario; el inventario autorizado para un ambiente ajeno; las skills y los hooks del repositorio; la publicación en el tablero de `DEC-006`; la tabla de modelos remite al `CLAUDE.md` de la raíz |
 | Agregados | — | `scripts/servidor-local.mjs`, `abrir-informe.mjs`, `grabar.mjs`; `.npmrc` con `save-exact=true` |
