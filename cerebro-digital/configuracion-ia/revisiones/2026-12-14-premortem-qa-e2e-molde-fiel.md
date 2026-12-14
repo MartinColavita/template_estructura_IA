@@ -15,7 +15,7 @@ author: "equipo"
 
 > Se escribe antes de construir. El origen (la suite de Playwright de un proyecto de trabajo, rama `main`) se lee y no se toca;
 > este premortem toma como dada la decisión del dueño: **copia fiel**, misma estructura, mismos comandos y mismo informe,
-> sin traslados, planificación, socios ni nada del cliente, y sin Azure (la evidencia se publica en el tablero de `DEC-006`).
+> sin nada del negocio ni del cliente, y sin el tablero de un proveedor en particular (la evidencia se publica en el tablero de `DEC-006`).
 
 ## Qué se va a hacer
 
