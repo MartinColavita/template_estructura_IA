@@ -4,7 +4,7 @@ tipo: revision
 estado: F-Draft
 modulo: general
 title: "Postmortem: molde de pruebas de punta a punta, copia fiel del origen y sin negocio (M-108, fases 2 a 4)"
-description: Cierre del lote M-108 (fases 2 a 4): el molde simplificado de la fase 1 se reemplaza por una copia fiel de la suite de Playwright de un proyecto real, sin su negocio; instalado y corrido de verdad; auditoría independiente pendiente.
+description: Cierre del lote M-108 (fases 2 a 4): el molde simplificado de la fase 1 se reemplaza por una copia fiel de la suite de Playwright de un proyecto real, sin su negocio (instalado y corrido de verdad), más las 4 skills de punta a punta y sus piezas de bin/ que hizo otro worker, integradas y con las costuras cerradas; auditoría independiente pendiente.
 tags: [revisiones, postmortem, M-108, qa, playwright]
 mejoras: [M-108]
 last_updated: 2026-12-14
@@ -20,6 +20,7 @@ author: "equipo"
 | Mejora | Qué se planeó | Qué pasó (con números) | Estado final en mejoras.md |
 |---|---|---|---|
 | M-108 | Reemplazar el molde de la fase 1 por una copia fiel de la suite de origen, sin negocio: misma estructura, mismos comandos, mismo informe, con IA, entorno local, cobertura, MANUAL y reglas de escribir pruebas; adaptar `armar-suite-e2e.py`, `armar-e2e.py` y sus pruebas | Molde de 42 archivos (la fase 1 tenía 23), con los 14 `npm run` del origen. Grep de los términos del negocio y del cliente sobre `qa/`: 0 coincidencias. Instalado de verdad en `borrador/prueba-molde/`: `npm install`, `npm run tipos` sin errores, `npm run listar` (2 pruebas del molde), `humo` en verde con el navegador visible y sin pantalla, informe en `resultados/informes/<fecha>/index.html` y `ultimo.html`, `npm run evidencia -- 12` (HTML + JSON), `npm run cobertura` (con un front de mentira: selectores, pantallas e identificadores), `entorno-local` (levantar, estado y bajar, sólo lo que levantó), webServer con el back y el front del `.env`, y una corrida con el diagnóstico y el resumen de Claude haiku (8 s). El CSS y el visor de capturas del informe son idénticos byte a byte a los de un informe del origen. `probar-armar-suite-e2e`: 29 casos (eran 25). `probar-armar-e2e`: 23 (eran 17). `probar-cobertura-e2e`: 8 (eran 6). `verificar-skills` en OK | aplicada 2026-12-14 (fases 2 a 4) · sin auditoría independiente (pendiente: la lanza el coordinador) |
+| M-108 (parte de las skills, otro worker) | Cuatro skills (`pruebas-punta-a-punta`, `redactar-`, `escribir-` y `probar-punta-a-punta`) sin el negocio ni Azure, con su guardia, `repo-e2e.py`, el modo de punta a punta de `auditar-tarea.py`, `verificar-datos-de-prueba.py`, el renglón de `lote.py`, la plantilla, el checklist, la ficha de datos de prueba y `DEC-011` en ⚠ | 43 skills en total; `verificar-skills` OK (151 `SKILL.md`, 0 hallazgos), `puerta-skills --verificar` OK; `probar-guardia` 56 casos, `probar-auditar-punta-a-punta` 38, `probar-repo-e2e`, `probar-verificar-datos-de-prueba`, `probar-lote` 131 y las demás de `bin/` en OK; grep de negocio sobre lo agregado: 0 coincidencias. Sin ninguna corrida real de la suite (el molde todavía no existía en su rama) | misma fila (una sola) |
 
 ## Qué se descartó y por qué
 
@@ -41,10 +42,26 @@ author: "equipo"
 | La lista de exclusión de `armar-suite-e2e.py` incluía `evidencias`, y con la copia fiel esa carpeta trae un `README.md` que sí es del molde | La lista de la fase 1 asumía que `evidencias/` sólo tenía lo que deja una corrida | `de_corrida()`: de `evidencias/` sólo se copia su README, con casos propios; `.back-local` y los `.html` también entran en la lista y en la revisión |
 | `automation-id` en el README y el MANUAL se leía como «atributo fijo del cliente» | Se describió el valor alternativo de `DEC-003` con su nombre propio | En el molde se habla de «el atributo de identificación (`data-testid` por defecto)»; `automation-id` queda sólo en `bin/` y en `DEC-003` |
 
+## Lo que dejó la integración de las dos partes
+
+Se juntaron en una rama dos trabajos hechos en paralelo desde `eedb59e`, sin conflictos de texto; las costuras estaban en los supuestos de cada lado:
+
+| Costura | Qué pasaba | Cómo se cerró |
+|---|---|---|
+| Carpeta de la evidencia | Las skills decían `borrador/e2e/<Tarea>/` (el diseño de la fase 1); el molde fiel la deja en `evidencias/<Tarea>/` de la suite, ignorada por git | Las skills y los documentos dicen `qa/e2e/evidencias/<Tarea>/` (`E2E_CARPETA_EVIDENCIAS`) |
+| Estructura de la suite | `automatizar-e2e` seguía nombrando `objetos/` y `datos/` | Ahora `src/paginas/`, `src/datos/` y `src/soporte/` |
+| Formato del comentario | Las skills sólo conocían `comentarioHtml` | Usan `comentarioHtml` o `comentarioMarkdown`, el que muestre el tablero de `DEC-006` |
+| `E2E_PROYECTO` | Significaba la ruta de la suite para `repo-e2e.py` y la guardia, y también el nombre de la aplicación del informe en el molde | El del molde pasó a `E2E_NOMBRE_APP`; `E2E_PROYECTO` queda sólo como la ruta de un repositorio propio de QA |
+| Datos de ejemplo | Los del molde (`EJ-0001`…) no estaban en la ficha, y `verificar-datos-de-prueba.py` daba HALLAZGO en un proyecto recién armado | Los datos de ejemplo son los de la ficha del molde (`CLI-001`, `CLI-002`, `CLI-099`, `PRO-001`, `CB-001`); da OK, con un caso en `probar-armar-suite-e2e.py` |
+| Traza y motivo del `test.fixme` | El informe toma como motivo todo el `//` pegado arriba del test: la traza de la Historia, pegada, se habría leído como parte del motivo | En un `test.fixme` la traza va antes y separada por una línea en blanco (ya estaba así en el ejemplo del molde; ahora lo dice `escribir-pruebas-punta-a-punta`) |
+
+Del lado de las skills, el proceso dejó tres cosas más: descripciones de tres skills pasaban de 1024 caracteres (se acortaron), la sonda de referencias marcó tres rutas (se reescribieron) y `probar-arrancar-proyecto` falla con archivos nuevos sin commitear (se corre después de commitear).
+
 ## Qué se aprendió
 
 - Una copia fiel se hace copiando archivo por archivo y cambiando sólo lo que nombra al negocio; reescribir «con las mismas ideas» (la fase 1) dejó un informe de 134 líneas contra las 732 del origen. Comparar el HTML generado contra uno del origen (CSS y visor idénticos) es la prueba de que no se perdió función.
 - Dos trazas sólo conviven si una vive en los títulos y la otra en los comentarios; la prueba que cruza `armar-e2e.py`, `cobertura.mjs` y `cobertura-e2e.py` es la que lo garantiza.
+- Dos trabajos en paralelo sobre un mismo contrato (rutas, variables, formatos) se integran sin conflictos de texto y con costuras de significado: conviene listar el contrato que cada lado asume y confirmarlo contra el código del otro, no sólo juntar las ramas.
 - Un grep de términos del negocio que usa subcadenas cortas (`osde`) encuentra nombres comunes: conviene correrlo seguido durante la copia, no sólo al final.
 
 ## Qué queda pendiente
@@ -54,11 +71,14 @@ author: "equipo"
 | Auditoría independiente de este lote | M-108 | La lanza el coordinador al final, con otro agente de contexto limpio; hasta entonces la fila dice «sin auditoría independiente» |
 | Publicar la evidencia en el tablero con su «sí» (G4), el gate de inventario antes de correr contra un ambiente (`bin/activo-autorizado.py`) y las skills de referencia | M-108 (fase 3) | Las hace otro worker en paralelo, en otro worktree |
 | Las recetas de Maven y de .NET del README, la prueba con Edge o Chrome (`E2E_CANAL`) y `npm run informe` en Linux o Mac | M-108 | Sólo se probó Node, con el Chromium de Playwright y en Windows; las recetas van como ejemplos «sin probar acá» |
-| La línea de `automatizar-e2e/SKILL.md` que nombra `objetos/` (el molde ahora usa `src/paginas/`) | M-108 | El `SKILL.md` es del otro worker; se avisa al coordinador |
+| Medir el ruteo de la puerta con el modelo (`puerta-skills.py --probar-modelo`) y ampliar el corpus de frases de las 4 skills | M-108 | Gasta cuota; no se midió |
+| Ninguna corrida de las skills de punta a punta contra la suite real: la guardia se probó con comandos simulados y el hook, con un JSON a mano; los scripts del molde sí se corrieron aparte | M-108 | Requieren una sesión de la IA con un tablero; fuera de este lote |
+| Auditar una Tarea de punta a punta en un tablero que muestra Markdown: `auditar-tarea.py` lee HTML (`<h3>`) | M-108 | Fuera de alcance |
+| Confirmar `DEC-011` (pruebas de desarrollo y de un equipo de QA propio; adjunto en una tarjeta congelada) | M-108 | Es una decisión del equipo: queda en ⚠ |
 | Pruebas de escritorio y móvil | M-108 | Fuera del molde de Playwright |
 
 ## Auditorías hechas
 
 | Qué se auditó | Quién (motor, contexto limpio, sólo lectura) | Veredicto | Qué se hizo |
 |---|---|---|---|
-| M-108 fases 2 a 4: el molde fiel, `armar-suite-e2e.py`, `armar-e2e.py` y sus pruebas, sobre el commit `961a3b2` | Otro agente con contexto limpio, que lanza el coordinador | SIN DATOS (pendiente: todavía no se hizo) | Nada: la fila de `mejoras.md` queda «sin auditoría independiente» hasta que se haga y se registre su veredicto |
+| M-108 fases 2 a 4: el molde fiel, las 4 skills y sus piezas de `bin/`, y la integración, sobre `4502e74` | Otro agente con contexto limpio, que lanza el coordinador. La parte de las skills la hizo un solo agente, sin auditoría independiente | SIN DATOS (pendiente: todavía no se hizo) | Nada: la fila de `mejoras.md` queda «sin auditoría independiente» hasta que se haga y se registre su veredicto |

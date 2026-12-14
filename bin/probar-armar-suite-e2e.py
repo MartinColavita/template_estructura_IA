@@ -11,6 +11,7 @@ usan dominios de ejemplo (example.com, .test) y direcciones de documentacion (19
 
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -110,6 +111,10 @@ def main():
         paquete = leer(os.path.join(dest, 'package.json'))
         faltan_npm = [c for c in scripts_npm if '"%s":' % c not in paquete]
         caso('el molde trae los mismos comandos npm run que el origen (test, evidencia, cobertura, local:back, grabar, auth:login, tipos...)', not faltan_npm, ', '.join(faltan_npm))
+        # Costura con las skills de punta a punta: los datos de ejemplo del molde son los de la ficha de datos de prueba del molde.
+        vd = subprocess.run([sys.executable, '-I', os.path.join(AQUI, 'verificar-datos-de-prueba.py'), '--suite', dest], capture_output=True, text=True, encoding='utf-8', errors='replace')
+        caso('los datos de ejemplo del molde coinciden con la ficha de datos de prueba: verificar-datos-de-prueba da OK (0) en un proyecto recien armado', vd.returncode == 0, (vd.stdout + vd.stderr)[-300:])
+        caso('el molde ubicado por repo-e2e: una carpeta con playwright.config.ts es una suite (la guardia y las skills la reconocen)', os.path.isfile(os.path.join(dest, 'playwright.config.ts')))
         caso('DEC-003 del repo sin fijar (fila con pendiente): queda el default y avisa', 'AVISO -- DEC-003 no fija' in out and
              'ATRIBUTO_POR_DEFECTO = \'data-testid\'' in leer(os.path.join(dest, 'src', 'soporte', 'atributo.ts')))
         rc, out = correr('--nucleo', RAIZ, '--destino', dest, env=entorno())
