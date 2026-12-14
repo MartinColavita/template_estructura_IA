@@ -242,7 +242,8 @@ lo agregado frente a `develop`: 0 coincidencias.
 
 | Qué se auditó | Quién | Veredicto | Qué se hizo |
 |---|---|---|---|
-| Informe idéntico al origen y `DEC-011` (`d542327`, `4a79499` y su registro) | Otro agente, contexto limpio, sólo lectura | HALLAZGO: 2 medios y 6 bajos | Corregidos en `ab807f4` (tabla de abajo); la re-verificación, pendiente |
+| Informe idéntico al origen y `DEC-011` (`d542327`, `4a79499` y su registro) | Otro agente, contexto limpio, sólo lectura | HALLAZGO: 2 medios y 6 bajos | Corregidos en `ab807f4` (tabla de abajo) |
+| La corrección `ab807f4`: re-verificación | El mismo agente independiente, contexto limpio, sólo lectura | HALLAZGO: los ocho en OK (citados archivo:línea), el `comentarioHtml` igual al del origen en el código; un bajo nuevo: el MANUAL del molde no marcaba con ⚠ la Tarea para varias Historias de la misma Feature; `verificar-skills`, `puerta-skills --verificar`, `verificar-staged --todo`, `verificar-revisiones`, `probar-auditar-punta-a-punta` 40 y `probar-sync-espejos` 30 en OK | El bajo, corregido en el commit siguiente (una frase del MANUAL, sin re-verificación aparte) |
 
 | # | Hallazgo | Qué se hizo |
 |---|---|---|
