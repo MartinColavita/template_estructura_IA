@@ -32,7 +32,7 @@ def sin_acentos(s):
 def texto_plano(fragmento):
     """HTML -> texto legible: un renglon por bloque, sin etiquetas, entidades resueltas."""
     t = _BLOQUE.sub('\n', fragmento or '')
-    t = _FIN_CELDA.sub(' ', t)   # sin esto, '#900274</td><td>1, 2' quedaba '#1252741, 2'
+    t = _FIN_CELDA.sub(' ', t)   # sin esto, '#900274</td><td>1, 2' quedaba '#9002741, 2'
     t = _ETIQUETA.sub('', t)
     t = _html.unescape(t)
     renglones = [_ESPACIOS.sub(' ', r).strip() for r in t.split('\n')]

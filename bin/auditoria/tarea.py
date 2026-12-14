@@ -87,7 +87,7 @@ def celdas_separadas(doc):
     """El html con un espacio despues de cada </td> y </th>.
 
     texto.texto_plano() corta renglones en </tr> pero no entre celdas, asi que "#900274</td>
-    <td>1, 2" se leia como "#1252741, 2". Con el espacio, cada celda queda separada y el resto
+    <td>1, 2" se leia como "#9002741, 2". Con el espacio, cada celda queda separada y el resto
     del html no cambia.
     """
     return _FIN_CELDA.sub(r'\1 ', doc or '')
