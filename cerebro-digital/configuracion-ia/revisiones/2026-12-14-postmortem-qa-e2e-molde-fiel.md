@@ -84,7 +84,8 @@ Del lado de las skills, el proceso dejó tres cosas más: descripciones de tres 
 | Qué se auditó | Quién (motor, contexto limpio, sólo lectura) | Veredicto | Qué se hizo |
 |---|---|---|---|
 | M-108 fases 2 a 4: el molde fiel, las 4 skills y sus piezas de `bin/`, y la integración, sobre `dffeced` | Otro agente (Sonnet 5.5, esfuerzo alto), contexto limpio, sólo lectura. La parte de las skills la había hecho un solo agente, sin auditoría independiente | HALLAZGO: 5 medios y 5 bajos (sin fuga de negocio ni del tablero de un proveedor; los verificadores en OK) | Los diez se corrigieron en `5ee78a0` (tabla de abajo) |
-| La corrección de esos diez hallazgos | — | SIN DATOS: sin re-auditoría independiente todavía; la decide el coordinador | Las verifican las pruebas de `bin/` y los verificadores, que dan OK |
+| La corrección de esos diez hallazgos, sobre `HEAD` de las correcciones (`6f29cec`): segunda ronda | Otro agente nuevo (Sonnet 5.5, esfuerzo alto), contexto limpio, sólo lectura | HALLAZGO: ocho resueltos, el 4 y el 6 parciales, y en total 1 medio y 5 bajos pendientes; sin negocio agregado | Los seis se corrigieron en `8e6504b` (tabla de abajo) |
+| La corrección de esa última ronda | — | SIN DATOS: sin tercera auditoría; la verifican las pruebas de `bin/` y los verificadores, que dan OK | — |
 
 ### Los hallazgos de la auditoría y qué se hizo
 
@@ -101,3 +102,15 @@ Del lado de las skills, el proceso dejó tres cosas más: descripciones de tres 
 | 9 (bajo) | El sondeo de salud por https aceptaba cualquier certificado | `scripts/entorno-local.mjs`: sólo en `localhost`, `127.0.0.1` y `::1` |
 | 10 (bajo) | Los cambios frente al origen no estaban en un solo lugar | «Cambios respecto del origen» en el README del molde |
 | Menores | Un comentario de `playwright.config.ts` fuera de lugar; `INFORME-ESQUELETO.html` cita un `.ps1` de la guardia que no existe | El comentario, movido. El informe lo arma `bin/generar-informe.py`, que lista por nombre toda pareja `.sh` y `.ps1` de `bin/` y la guardia sólo tiene `.sh`: viene de `develop`, no se tocó el generador |
+
+### La segunda ronda: qué quedaba y qué se hizo
+
+| # | Hallazgo | Qué se hizo (archivo y prueba) |
+|---|---|---|
+| 1 (medio) | El checklist de cierre de la carga seguía con el criterio viejo (`--actividad <Actividad>`) | `cargar-a-azure/references/checklist-de-cierre.md` y el docstring de `tarea.py` pasan a `--etiquetas punta-a-punta`; se buscó en todo el árbol (`git grep -- "--actividad"` y la Actividad `Testing`): sólo quedan los usos que aceptan la Actividad como alternativa y sus casos |
+| 2 (parcial del 6) | La tabla «Correr» de `escribir-pruebas-punta-a-punta` y el README del molde no decían que la corrida pasa por la guardia | Las dos lo dicen, con cómo se destraba (contestando la tanda de preguntas de `probar-punta-a-punta`, no escribiendo la marca a mano) |
+| 3 (bajo) | La guardia dejaba pasar `cd qa && cd e2e && npx playwright test`, `npm exec`, `npm -w`, `npx -p` y el binario `node_modules/.bin/playwright` | `bin/guardia-punta-a-punta.py` sigue los `cd` encadenados y reconoce esas formas; `probar-guardia-punta-a-punta` pasó de 157 a 202 casos. Lo que no cubre (scripts propios, `cd` con variable o subshell, `--filter` y nombres de paquete) está como «límites conocidos» en el encabezado del script y en `bin/README.md` |
+| 4 (bajo, parcial) | El código aceptaba `Actividad = Testing` siempre y la plantilla decía que sin la declaración del tablero no contaba | La plantilla dice lo que hace el código: el script acepta esa forma si se la pasan, y las skills sólo la pasan si el tablero la declara |
+| 5 (bajo) | `tablero-autorizado.md` sumó `Predecessor`, `Related` y `Actividad = Testing` en la columna del tablero de un proveedor | Las tres celdas quedan como «⚠ según el tablero»; no se tocó lo que la ficha ya traía |
+| 6 (bajo) | `lote.py` partía por caracteres unas etiquetas escritas como texto en un `items.json` a mano | `_lista_de_etiquetas` normaliza al leer y en los dos usos; `probar-lote` pasó de 132 a 135 casos |
+
