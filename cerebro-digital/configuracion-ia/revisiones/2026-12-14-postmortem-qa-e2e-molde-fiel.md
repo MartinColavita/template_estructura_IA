@@ -55,7 +55,7 @@ Se juntaron en una rama dos trabajos hechos en paralelo desde `eedb59e`, sin con
 | Datos de ejemplo | Los del molde (`EJ-0001`…) no estaban en la ficha, y `verificar-datos-de-prueba.py` daba HALLAZGO en un proyecto recién armado | Los datos de ejemplo son los de la ficha del molde (`CLI-001`, `CLI-002`, `CLI-099`, `PRO-001` —al cierre, `RES-001`—, `CB-001`); da OK, con un caso en `probar-armar-suite-e2e.py` |
 | Traza y motivo del `test.fixme` | El informe toma como motivo todo el `//` pegado arriba del test: la traza de la Historia, pegada, se habría leído como parte del motivo | En un `test.fixme` la traza va antes y separada por una línea en blanco (ya estaba así en el ejemplo del molde; ahora lo dice `escribir-pruebas-punta-a-punta`) |
 
-**La guardia frenó la verificación del molde.** Ya integrado el hook de `probar-punta-a-punta`, `npx playwright test` y `npm run evidencia` en la carpeta de prueba (`borrador/prueba-molde/`) salieron con «FRENADO por la guardia de las pruebas de punta a punta»: toda corrida de una suite exige la marca que escribe la skill con las cinco respuestas de la persona, y la guardia dice que no se escribe para destrabar. Quien verificaba no la escribió ni buscó otra forma de lanzar Playwright: preguntó a quien coordina, que contestó con la autorización del dueño de la verificación (ambiente local, sin pantalla, IA apagada, sin abrir el informe, la Tarea 12, servidor local trivial, sólo esa carpeta, sin publicar nada). Con esa respuesta se corrió `bash bin/guardia-punta-a-punta.sh marcar`, se corrió el humo y la evidencia (ambas en verde) y se borró la marca con `limpiar` (`estado`: «sin marca vigente»). Para quien use el template: la guardia también alcanza a las verificaciones del propio molde y a quien lo arma; hace falta la marca, con respuestas de una persona, y se borra al terminar. `--list`, `npm run tipos` y los scripts que no corren Playwright no se frenan.
+**La guardia frenó la verificación del molde.** Ya integrado el hook de `probar-punta-a-punta`, `npx playwright test` y `npm run evidencia` en la carpeta de prueba (`borrador/prueba-molde/`) salieron con «FRENADO por la guardia de las pruebas de punta a punta»: toda corrida de una suite exige la marca que escribe la skill con las cinco respuestas de la persona, y la guardia dice que no se escribe para destrabar. Quien verificaba no la escribió ni buscó otra forma de lanzar Playwright: preguntó a quien coordina, que contestó con la autorización del dueño de la verificación (ambiente local, sin pantalla, IA apagada, sin abrir el informe, la Tarea 12, servidor local trivial, sólo esa carpeta, sin publicar nada). Con esa respuesta se corrió `bash bin/guardia-punta-a-punta.sh marcar`, se corrió el humo y la evidencia (ambas en verde) y se borró la marca con `limpiar` (`estado`: «sin marca vigente»). Ese freno era el de la guardia de entonces, que frenaba cualquier Playwright. Desde `5ee78a0` sólo frena una corrida de la suite (el comando o la carpeta son `qa/e2e`, `qa/<app>-e2e` o `E2E_PROYECTO`): una copia del molde fuera de `qa/` ya no se frena, y una corrida dentro de la suite sigue necesitando la marca, con respuestas de una persona, que se borra al terminar. `--list`, `npm run tipos` y los scripts que no corren Playwright no se frenan.
 
 Del lado de las skills, el proceso dejó tres cosas más: descripciones de tres skills pasaban de 1024 caracteres (se acortaron), la sonda de referencias marcó tres rutas (se reescribieron) y `probar-arrancar-proyecto` falla con archivos nuevos sin commitear (se corre después de commitear).
 
@@ -105,8 +105,10 @@ y los textos de `bin/`.
 errores, `playwright test --list` (2 pruebas), el login sin marca frena con su mensaje y no deja sesión, con marca
 guarda la cookie, el humo con `E2E_CANAL=MSEdge` en verde (el informe dice «Microsoft Edge» y franja LOCAL), y con
 `E2E_API_URL` a otra dirección (que no se contacta) el informe sale con la franja EXTERNO en rojo y la IA apagada.
-La corrida contra esa copia no la frena la guardia (no es una suite: está fuera de `qa/`); un comando largo con
-varias comillas la hizo frenar una vez (no lo pudo leer) y se volvió a correr partido en comandos simples.
+La corrida contra esa copia no la frena la guardia (no es una suite: está fuera de `qa/`). Un comando largo con
+varias comillas la hizo frenar una vez: fue un **falso positivo** (con comillas que no cerraba, la guardia miraba el
+texto entero sin fijarse en la carpeta, `--list` ni las comillas) y se volvió a correr partido en comandos simples.
+Lo marcó la auditoría del cierre y está corregido (ver «Auditorías hechas»).
 
 ## Auditorías hechas
 
@@ -115,7 +117,18 @@ varias comillas la hizo frenar una vez (no lo pudo leer) y se volvió a correr p
 | M-108 fases 2 a 4: el molde fiel, las 4 skills y sus piezas de `bin/`, y la integración, sobre `dffeced` | Otro agente (Sonnet 5.5, esfuerzo alto), contexto limpio, sólo lectura. La parte de las skills la había hecho un solo agente, sin auditoría independiente | HALLAZGO: 5 medios y 5 bajos (sin fuga de negocio ni del tablero de un proveedor; los verificadores en OK) | Los diez se corrigieron en `5ee78a0` (tabla de abajo) |
 | La corrección de esos diez hallazgos, sobre `HEAD` de las correcciones (`6f29cec`): segunda ronda | Otro agente nuevo (Sonnet 5.5, esfuerzo alto), contexto limpio, sólo lectura | HALLAZGO: ocho resueltos, el 4 y el 6 parciales, y en total 1 medio y 5 bajos pendientes; sin negocio agregado | Los seis se corrigieron en `8e6504b` (tabla de abajo) |
 | La corrección de esa última ronda | — | SIN DATOS: sin tercera auditoría; la verifican las pruebas de `bin/` y los verificadores, que dan OK | — |
-| Lo que se sumó al cierre (lo mejor de la fase 1 y `RES-001`) | — | SIN DATOS: sin auditoría independiente todavía; la lanza el coordinador después | — |
+| Lo que se sumó al cierre (lo mejor de la fase 1 y `RES-001`), sobre `61343c6` | Otro agente, contexto limpio, sólo lectura | HALLAZGO: 1 medio y 4 bajos | Corregidos en `0b8cf37` (tabla de abajo) |
+| La corrección de esos cinco | — | SIN DATOS: re-verificación pendiente; la verifican `probar-guardia-punta-a-punta` (217 casos) y los verificadores | — |
+
+### La auditoría del cierre: qué se hizo
+
+| # | Hallazgo | Qué se hizo (archivo y prueba) |
+|---|---|---|
+| 1 (medio) | Con comillas que no cerraban (un `\"` de bash, un `don't`), la guardia miraba el texto entero con una expresión, sin carpeta, `--list` ni comillas: frenaba un `git commit -m` que nombraba una corrida, o un Playwright en una carpeta de `%TEMP%` | `bin/guardia-punta-a-punta.py`: reintenta la lectura con la barra invertida como en bash; si ni así cierran, mira el texto sólo si el comando o la carpeta son la suite y sin `--list` (límite nombrado en el encabezado y en `bin/README.md`). Fue el freno de esta verificación del cierre |
+| 2 (bajo) | Un `qa/e2e` en cualquier parte del comando volvía suite a todos sus tramos (`cd front && npm test && git commit -m "toca qa/e2e"`) | La suite se busca tramo por tramo, en el tramo o en la carpeta que dejaron los `cd`; el comando de `--command` hereda esa carpeta. `probar-guardia-punta-a-punta` pasó de 202 a 217 casos (los 15 nuevos fallan 10 con la guardia anterior) |
+| 3 (bajo) | Un comentario de `src/informe/resumen.ts` traía tal cual un ejemplo del origen con un término de su negocio | Ejemplo neutro («Buscar el registro»); se repasaron los comentarios del molde idénticos a los del origen y no quedó otro |
+| 4 (bajo) | La sonda de referencias del Doctor no resolvía dos rutas: `src/config/ambientes.ts` (`probar-punta-a-punta`) y `.claude/settings.json` (`escribir-pruebas-punta-a-punta`, la lee sin el punto) | Las dos skills las citan de forma que resuelven o no son rutas; la sonda pasó de 4 rutas sin resolver a 2, las dos de antes de M-108 (`consultar-backlog`, `portafolio`) |
+| 5 (bajo) | El postmortem decía que la guardia alcanzaba a las verificaciones del molde (viejo desde `5ee78a0`) y contaba el freno por comillas como normal; `oidc.setup.ts` nombraba `.auth/sesion.json` | El párrafo dice qué frena hoy; el freno, anotado como falso positivo corregido; el comentario dice `sesion-<ambiente>.json` |
 
 ### Los hallazgos de la auditoría y qué se hizo
 
