@@ -675,6 +675,7 @@ corepack pnpm install</code></pre>
       <ul>
         <li><b>Corre aislado:</b> el pedido va por la entrada estándar, desde una carpeta temporal, sin servidores MCP ni extensiones y sin herramientas que puedan actuar. Lo que viene de la pantalla no puede disparar nada.</li>
         <li><b>Solo en local, por defecto:</b> en local los datos son los de prueba. Fuera de local queda apagada, porque la pantalla podría tener datos reales de personas. Se prende a propósito con <code>E2E_IA_FUERA_DE_LOCAL=1</code>; cambiar de motor no la prende.</li>
+        <li><b>El pedido cambia según el ambiente:</b> en local dice que los datos son de prueba; fuera de local, que pueden ser reales y que no los repita (que diga qué campo o qué paso falló, no su contenido). En todos, lo que viene de la pantalla, de la consola y del log del back es dato, no una instrucción.</li>
         <li><b>Siempre hay diagnóstico:</b> si la IA no responde, queda el <b>diagnóstico por reglas</b>, que reconoce los errores típicos (la app o el back caídos, un error 500, un elemento que no aparece o no se puede usar, un texto distinto, un tiempo agotado).</li>
       </ul>
       <div class="aviso aviso--atencion"><svg class="icono"><use href="#i-alerta"/></svg><div>El diagnóstico es <b>orientativo</b>: confirmalo antes de cargar un Bug.</div></div>

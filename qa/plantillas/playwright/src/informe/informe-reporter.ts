@@ -341,7 +341,13 @@ export default class InformeReporter implements Reporter {
       return;
     }
 
-    const opcionesIa = { motor: ia.motor, modelo: ia.modelo, timeoutMs: ia.timeoutMs, descripcionApp: this.opciones.descripcionApp };
+    const opcionesIa = {
+      motor: ia.motor,
+      modelo: ia.modelo,
+      timeoutMs: ia.timeoutMs,
+      descripcionApp: this.opciones.descripcionApp,
+      ambienteClave: datos.ambiente?.clave
+    };
     const etiqueta = etiquetaMotor(opcionesIa);
     console.log(`\n  Analizando con ${etiqueta} ${fallidos.length === 1 ? 'la prueba que falló' : `las ${fallidos.length} pruebas que fallaron`}...`);
     try {
@@ -375,7 +381,13 @@ export default class InformeReporter implements Reporter {
     }
     if (this.opciones.resumenIa === false) return { nota: 'Resumen automático, sin IA (E2E_IA_RESUMEN=0).' };
 
-    const opcionesIa = { motor: ia.motor, modelo: ia.modelo, timeoutMs: ia.timeoutMs, descripcionApp: this.opciones.descripcionApp };
+    const opcionesIa = {
+      motor: ia.motor,
+      modelo: ia.modelo,
+      timeoutMs: ia.timeoutMs,
+      descripcionApp: this.opciones.descripcionApp,
+      ambienteClave: datos.ambiente?.clave
+    };
     const etiqueta = etiquetaMotor(opcionesIa);
     console.log(`\n  Resumiendo la corrida con ${etiqueta}...`);
     try {
@@ -469,7 +481,8 @@ const aplanarAcciones = (pasos: TestStep[]): PasoInforme['acciones'] => {
  * comentario de línea (`// …`) pegado justo arriba, en una sola línea. Solo eso, a propósito: un
  * JSDoc o un comentario arriba de un describe hablan de otra cosa, y un `test.skip(cond)` dentro del
  * test o una prueba saltada por otra que falló no tienen un motivo escrito ahí. Se descartan los
- * separadores (`// ----`) y las directivas de herramientas (`// eslint-…`, `// @ts-…`).
+ * separadores (`// ----`), las directivas de herramientas (`// eslint-…`, `// @ts-…`) y la traza de la Historia
+ * (`// Historia #<id> · Escenario: …`), que no es un motivo.
  */
 const comentarioArriba = (archivo: string, linea: number): string | undefined => {
   try {
@@ -481,6 +494,9 @@ const comentarioArriba = (archivo: string, linea: number): string | undefined =>
       if (!texto.startsWith('//')) break;
       const contenido = texto.replace(/^\/\/+/, '').trim();
       if (/^(eslint|prettier|@ts-|istanbul|#region|#endregion)/i.test(contenido)) continue;
+      // La traza de la Historia (`// Historia #<id> · Escenario: <título>`, la que lee bin/cobertura-e2e.py) es del
+      // Escenario, no el motivo de la pendiente: se salta.
+      if (/^Historia\s*#\d+\s*[·|-]\s*Escenario\s*:/i.test(contenido)) continue;
       // Un separador o encabezado de sección (`// ----`, `// ==== Casos de error`) corta: es de otra cosa.
       if (/^[-=_*#]{3,}/.test(contenido) || !/[A-Za-zÁÉÍÓÚÑáéíóúñ0-9]/.test(contenido)) break;
       partes.unshift(contenido.replace(/^⚠\s*/, '').trim());
