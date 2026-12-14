@@ -342,7 +342,7 @@ def probar(base):
             (c != 0, 'menciona' in out), (True, True))
     c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
                        '--titulo', TIT_PAP, '--padre', '[H-01]', '--etiquetas', 'reservas, Punta-a-Punta')
-    chequeo('punta a punta: con el titulo y la etiqueta (entre otras) entra, sin ningun campo de Azure',
+    chequeo('punta a punta: con el titulo y la etiqueta (entre otras) entra, sin ningun campo propio de un tablero',
             (c, item_de(LP, 'T-01')['etiquetas'], item_de(LP, 'T-01')['actividad']),
             (0, ['reservas', 'Punta-a-Punta'], None))
     c, out, _ = correr('item', LP, '--clave', 'T-09', '--tipo', 'Tarea', '--accion', 'ALTA',
