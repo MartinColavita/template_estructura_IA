@@ -56,7 +56,7 @@ Historia con `paso()` de `src/soporte/fixtures`.
   diagnóstico con IA queda apagado. Un ambiente que no es de esta máquina se corre **sólo si figura en el inventario autorizado**
   (`bin/activo-autorizado.py`); el molde no lo reemplaza. **Sin ambiente desplegado autorizado se prueba en local, y lo decide el dev
   en el momento** (`DEC-011`): la guardia (`bin/guardia-punta-a-punta.py`) guarda el ambiente en su marca, exige el OK del inventario
-  para la URL de `E2E_URL_DESA` y frena una corrida con `AMBIENTE=desa`, o `npm run auth:login`, sin esa marca.
+  para la URL de `E2E_URL_DESA` y frena las formas conocidas de correr con `AMBIENTE=desa`, o `npm run auth:login`, sin esa marca (una red, no una cerradura: sus límites están en su encabezado).
 - Primera instalación: `npm install` (genera `package-lock.json`, que se versiona en el proyecto) y después `npm ci`. El README del molde
   dice qué lee `npm run cobertura` del front y que su página de ejemplo da HALLAZGO hasta que se reemplaza.
 - Fuera del molde: las pruebas de escritorio y móvil (otros motores, ver [[automatizar-e2e]]) y la instalación desde la IA: no

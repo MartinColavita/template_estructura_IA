@@ -726,6 +726,7 @@ async function abrir(id) {
   pintarExternos(d);
   enlaces($("p-hijos"), d.hijos);
   enlaces($("p-relaciones"), d.relaciones);
+  enlaces($("p-depende"), d.depende_de || []);
   const ul = $("p-comentarios");
   ul.replaceChildren();
   if (!d.comentarios.length) ul.append(el("li", "vacio", "Sin comentarios."));

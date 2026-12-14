@@ -504,6 +504,45 @@ def foto_arbol(carpeta):
     return sorted(out)
 
 
+def probar_comentario_y_depende(mod, tmp):
+    """M-108 cierre: un comentario de varias lineas (comentar --desde) se ve entero, y la ficha muestra depende_de."""
+    print('== M-108 comentario multilinea y depende_de en el tablero visual')
+    tb = modulo_tmp(tmp, 'mcom', DEC_LOCAL)
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Una')
+    local(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Dos')
+    arch = os.path.join(tmp, 'coment-multilinea.md')
+    with open(arch, 'w', encoding='utf-8', newline='\n') as h:
+        h.write('**Evidencia** de la corrida\n\n| Prueba | Resultado |\n|---|---|\n| 1 | Aprobada |\n\n- un item\n- otro item <b>x</b>\n')
+    local(tb, 'comentar', '1', '--desde', arch, '--autor', 'ia')
+    local(tb, 'comentar', '1', '--texto', 'otro comentario de una linea', '--autor', 'yo')
+    local(tb, 'vincular', '1', '2', '--relacion', 'Depends')
+    coms = mod._comentarios(mod.TL.partir(mod.TL.items(tb)[1][2])[1])
+    caso('_comentarios: junta las lineas indentadas (8 lineas, con las en blanco) y no las confunde con otro comentario',
+         len(coms) == 2 and coms[0]['texto'].count('\n') == 7 and coms[0]['texto'].startswith('**Evidencia** de la corrida\n\n| Prueba |')
+         and '| 1 | Aprobada |' in coms[0]['texto'] and coms[0]['texto'].endswith('- otro item <b>x</b>')
+         and coms[1]['texto'] == 'otro comentario de una linea' and coms[1]['autor'] == 'yo', coms)
+    s = Srv(mod, tablero=tb)
+    try:
+        st, d = s.pedir('GET', '/api/tarjeta?id=1')
+        caso('la tarjeta abierta trae el comentario entero (con sus saltos) y depende_de',
+             st == 200 and len(d.get('comentarios', [])) == 2 and '\n| 1 | Aprobada |\n' in d['comentarios'][0]['texto']
+             and [x['id'] for x in d.get('depende_de', [])] == [2], d)
+        st, d2 = s.pedir('GET', '/api/tarjeta?id=2')
+        caso('la que no depende de nadie trae depende_de vacio', st == 200 and d2.get('depende_de') == [], d2)
+        st, foto = s.pedir('GET', '/api/exportar')
+        foto = str(foto)
+        caso('la foto muestra el comentario multilinea (escapado, con sus saltos) y "Depende de #2"',
+             '| 1 | Aprobada |' in foto and '&lt;b&gt;x&lt;/b&gt;' in foto and '<b>x</b>' not in foto and 'texto-com' in foto
+             and '<dt>Depende de</dt><dd>#2</dd>' in foto, foto[:200])
+    finally:
+        s.bajar()
+    app = open(os.path.join(PAGINA, 'app.js'), encoding='utf-8').read()
+    html_ = open(os.path.join(PAGINA, 'index.html'), encoding='utf-8').read()
+    css = open(os.path.join(PAGINA, 'styles.css'), encoding='utf-8').read()
+    caso('la pagina pinta depende_de (index.html y app.js) y conserva los saltos del comentario (pre-wrap)',
+         'id="p-depende"' in html_ and 'd.depende_de' in app and re.search(r'\.comentario-cuerpo \.texto \{[^}]*pre-wrap', css) is not None)
+
+
 def probar_ejecuta_y_vinculos(mod, tmp):
     """M-103 A (quien lo hace) y B (tableros vinculados) en la pantalla."""
     print('== M-103 A y B en el tablero visual')
@@ -1087,6 +1126,7 @@ def correr_casos(tmp):
     probar_config(mod, tmp, falso)
     probar_proyectos(mod, tmp)
     probar_ejecuta_y_vinculos(mod, tmp)
+    probar_comentario_y_depende(mod, tmp)
     probar_auditoria_m103(mod, tmp)
 
     # --- render del markdown (bin/tablero-visual/md.js) con un DOM minimo en node: sin script, sin on*, sin externos

@@ -3,7 +3,7 @@ name: redactar-prueba-punta-a-punta
 description: >-
   Redactar UNA Tarea de prueba de punta a punta DE DESARROLLO (etiqueta punta-a-punta, título «Prueba de punta a punta:
   <flujo>») a partir de su Historia y de las Tareas de desarrollo que prueba, con su plantilla propia: Ambiente fijo
-  (local y desplegado), Datos de prueba citados de la ficha con sus valores, Carga base, y cada test «Dado <dato> ·
+  (local; el desplegado, sólo si está autorizado), Datos de prueba citados de la ficha con sus valores, Carga base, y cada test «Dado <dato> ·
   Cuando <acción> · Entonces <resultado literal> [RN-…]». Lo que ninguna fuente define lo pregunta en UNA tanda con
   recomendación; con «a definir» queda como ⚠ declarado. Antes de entregar corre bin/auditar-tarea.py en modo punta a
   punta. Es la ÚNICA skill que redacta estas Tareas (redactar-tarea, el modo lote y sincronizar-backlog le delegan

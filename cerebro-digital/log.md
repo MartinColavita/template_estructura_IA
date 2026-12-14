@@ -26,7 +26,7 @@ author: "equipo"
 - `DEC-011` (`modulo-ejemplo/arquitectura/decisiones.md`) deja de tener filas en ⚠: (1) **adjuntar la evidencia en una tarjeta congelada: no, sólo
   comentario** (se respeta el GATE de TARJETA CONGELADA); (2) **una Tarea de prueba de punta a punta por Historia, nunca dos**, vinculada a la
   Historia (no a la Feature), que no cubre varias Historias; (3) **si no hay ambiente desplegado autorizado, se prueba en local y lo decide el
-  dev en el momento**: lo hace cumplir la guardia (`bin/guardia-punta-a-punta.py`) con el inventario autorizado (`bin/activo-autorizado.py`).
+  dev en el momento**: lo respalda la guardia (`bin/guardia-punta-a-punta.py`, con el inventario autorizado de `bin/activo-autorizado.py`): una red que frena las formas conocidas, no una cerradura.
 - Se alinean con eso: `tablero/plantillas/tarea-punta-a-punta.md`, `tablero/checklists/checklist-tarea-punta-a-punta.md`, `cerebro-digital/qa/index.md`, las
   skills `pruebas-punta-a-punta`, `redactar-prueba-punta-a-punta` y `probar-punta-a-punta`, y el `MANUAL.html` del molde. M-108.
 - Validado por: el dueño (decisión del 2026-12-14, en la conversación con la IA; firma de quien coordina).

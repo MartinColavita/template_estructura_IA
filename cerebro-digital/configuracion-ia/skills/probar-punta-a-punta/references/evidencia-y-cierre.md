@@ -41,7 +41,9 @@ argumentos más `--sin-adjunto`**, para que el comentario no nombre un archivo q
 ## 6. La propuesta de cierre (no cierra nada)
 
 Se propone cierre **sólo con una corrida en el desplegado y en verde** (`propuestaDeCierre.permitida` verdadero).
-Si es falso, los `motivos` se muestran tal cual y no se propone nada. Con eso cumplido se propone cerrar:
+Si es falso, los `motivos` se muestran tal cual y no se propone nada. **Si no hay un ambiente desplegado autorizado** (la corrida fue en
+local por decisión del dev, paso 1), la evidencia local queda en la tarjeta con su comentario y **el cierre no se propone**: se dice
+*«Sin un ambiente desplegado autorizado no propongo el cierre: lo decide una persona.»* Con una corrida en el desplegado, en verde, se propone cerrar:
 
 - **La propia Tarea de punta a punta.** Se muestran su Estado, su **Definición de terminado** (para que la
   persona vea lo que la corrida no cubre, por ejemplo, que no queden datos de prueba en la base) y los

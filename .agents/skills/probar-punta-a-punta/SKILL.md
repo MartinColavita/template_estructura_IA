@@ -21,7 +21,7 @@ a cada tarjeta: el informe HTML adjunto (si el tablero lo admite) y un comentari
 depende del ambiente (paso 7): en local, el informe y el comentario completo; en el ambiente desplegado (que usa
 los datos de la base del ambiente) y con una corrida externa, sólo un comentario reducido, sin adjunto, salvo una
 corrida en el desplegado que la persona pidió con datos de prueba. El cierre se propone **sólo con la prueba en el
-desplegado**. Las pruebas nuevas entran a la rama principal por una rama y su Merge Request
+desplegado** (sin uno autorizado, la evidencia local queda en la tarjeta y el cierre lo decide una persona). Las pruebas nuevas entran a la rama principal por una rama y su Merge Request
 ([[escribir-pruebas-punta-a-punta]]); esta skill no abre ninguno. Se corren a mano, en local o contra el
 ambiente desplegado, sin pipeline: cuando se pide correr las pruebas, se corre lo ya escrito (`DEC-011`).
 
@@ -71,7 +71,7 @@ dice y no se lo reemplaza a mano.
 - **Sin ambiente desplegado autorizado, se prueba en local, y lo decide el dev en el momento** (`DEC-011`). Elegido el
   desplegado, la skill verifica con `bin/activo-autorizado.py --url "<E2E_URL_DESA>" --prueba activo` que su URL esté
   en el inventario; si no está configurada, no figura o da SIN DATOS, **no corre contra ese ambiente**: se lo dice al dev, le
-  ofrece local y espera su respuesta. Lo hace cumplir la guardia (`marcar --ambiente desa` exige ese OK y `revisar` frena una
+  ofrece local y espera su respuesta. Lo respalda la guardia, una red que frena las formas conocidas y no una cerradura (`marcar --ambiente desa` exige ese OK y `revisar` frena una
   corrida con `AMBIENTE=desa`, o `npm run auth:login`, sin esa marca).
 - **Tarjetas ajenas:** en una Tarea asignada a otra persona no se escribe nada sin un «sí» puntual para esa persona.
 - **Sin PHI.** Fuera de local (cualquier ambiente que no sea `local`, también uno desconocido), la IA del

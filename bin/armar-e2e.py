@@ -171,7 +171,7 @@ def playwright(hid, titulo, escenarios, url, notas=None, tarea='', importa=IMPOR
          "// test y expect vienen de src/soporte/fixtures (molde de M-108): paso() pone nombre, captura y registro a cada paso.",
          '// La Historia va en un comentario sobre cada test (la lee bin/cobertura-e2e.py), nunca en un titulo: un #numero en un titulo es una Tarea.',
          '// El describe lleva el #<id> de la Tarea del tablero%s; la regla de negocio, [RN-<MOD>-<nnn>], va al final del titulo de cada test.' % ('' if tarea else ' (completar: este esqueleto no la conoce)'),
-         '// La URL base la pone el ambiente de la suite (baseURL de playwright.config.ts, E2E_AMBIENTE): page.goto va con la ruta sola.',
+         '// La URL base la pone el ambiente de la suite (baseURL de playwright.config.ts, AMBIENTE): page.goto va con la ruta sola.',
          "const RUTA = '%s';   // de las Notas para QA de la Historia" % ruta_de(notas)] + comentarios_qa(notas, '//') + ['',
          "test.describe('%s', () => {" % titulo_describe.replace("'", "\\'")]
     for esc, pasos in escenarios:

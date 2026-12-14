@@ -30,7 +30,7 @@ spec = importlib.util.spec_from_file_location("at", os.path.join(AQUI, "auditar-
 at = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(at)
 
-from auditoria import tarea  # noqa: E402
+from auditoria import tarea, texto  # noqa: E402
 
 W = chr(0x26a0)
 AB, CE = chr(0xab), chr(0xbb)
@@ -230,10 +230,13 @@ def _c11():
     return hay(r, 'HALLAZGO', 'E2E-4', 'no trae un dato de prueba concreto')
 
 
-@caso('Ambiente sin el desplegado: E2E-1')
+@caso('Ambiente que sólo dice local, o que condiciona el desplegado a que esté autorizado: OK (DEC-011); sin local: E2E-1')
 def _c12():
     r = correr(armar(ambiente='<p>Corre en local.</p>'))
-    return hay(r, 'HALLAZGO', 'E2E-1', 'desplegado')
+    r2 = correr(armar(ambiente='<p>Corre en local y, si hay un ambiente desplegado autorizado, en el desplegado.</p>'))
+    r3 = correr(armar(ambiente='<p>Corre en el desplegado.</p>'))
+    return (hay(r, 'OK', 'E2E-1', 'desplegado: solo') or hay(r, 'OK', 'E2E-1')) and not hay(r, 'HALLAZGO', 'E2E-1') and \
+        hay(r2, 'OK', 'E2E-1') and hay(r3, 'HALLAZGO', 'E2E-1', 'local')
 
 
 @caso('sin la seccion Ambiente: E2E-1 y 2b-1')
@@ -384,19 +387,20 @@ def _pm4():
     return hay(r, 'HALLAZGO', 'E2E-4', 'no verifica nada')
 
 
-@caso('pm: Ambiente que niega el desplegado da hallazgo')
+@caso('pm: Ambiente que niega el local da hallazgo; el que niega o condiciona el desplegado, no (DEC-011)')
 def _pm5():
     r1 = correr(armar(ambiente='<p>Corre solo en local; no en el desplegado.</p>'))
     r2 = correr(armar(ambiente='<p>Corre en local, sin el desplegado.</p>'))
     r3 = correr(armar(ambiente='<p>Corre en local y en el desplegado; el cierre, solo con el desplegado.</p>'))
-    malos = ('Corre en local; en el desplegado no.', 'desplegado: no. Local: si.',
-             'Corre en local. En desplegado todavia no corre.')
+    malos = ('Corre en el desplegado; en local no.', 'local: no. Desplegado: si.',
+             'Corre en el desplegado. En local todavia no corre.', 'Sin local: solo desplegado.')
     buenos = ('Corre en local y en el desplegado. El cierre se propone solo en el desplegado en verde.',
               'Sin datos reales: local y desplegado.', 'No en produccion: local y desplegado.',
-              'Corre en local y en el desplegado, no en produccion.')
-    return (hay(r1, 'HALLAZGO', 'E2E-1', 'desplegado') and hay(r2, 'HALLAZGO', 'E2E-1', 'desplegado')
-            and hay(r3, 'OK', 'E2E-1')
-            and all(hay(correr(armar(ambiente='<p>%s</p>' % x)), 'HALLAZGO', 'E2E-1', 'desplegado')
+              'Corre en local y en el desplegado, no en produccion.',
+              'Corre en local; en el desplegado solo si esta autorizado (DEC-011).',
+              'Corre en local; en el desplegado no corre, no hay uno autorizado.')
+    return (hay(r1, 'OK', 'E2E-1') and hay(r2, 'OK', 'E2E-1') and hay(r3, 'OK', 'E2E-1')
+            and all(hay(correr(armar(ambiente='<p>%s</p>' % x)), 'HALLAZGO', 'E2E-1', 'local')
                     for x in malos)
             and all(hay(correr(armar(ambiente='<p>%s</p>' % x)), 'OK', 'E2E-1') for x in buenos))
 
@@ -462,7 +466,7 @@ def _r2c():
                           '</li></ul>'))
     r3 = correr(armar(ambiente='<p>Corre en local; no corre en el desplegado.</p>'))
     return (not hay(r1, 'HALLAZGO', 'E2E-5', 'pide un MR') and
-            not hay(r2, 'HALLAZGO', 'E2E-5', 'pide un MR') and hay(r3, 'HALLAZGO', 'E2E-1'))
+            not hay(r2, 'HALLAZGO', 'E2E-5', 'pide un MR') and not hay(r3, 'HALLAZGO', 'E2E-1'))
 
 
 # --- Descripcion en Markdown (tablero local, GitLab Issues y otros) -----------------------
@@ -563,21 +567,25 @@ def _m10():
 
 @caso('md: la CLI acepta --formato y rechaza un valor que no existe')
 def _m11():
-    import tempfile
-    d = tempfile.mkdtemp(prefix='aud-md-')
-    ruta = os.path.join(d, 'tarea.md')
-    with open(ruta, 'w', encoding='utf-8') as f:
-        f.write(armar_md())
     import contextlib
     import io
-    mudo = io.StringIO()
-    with contextlib.redirect_stdout(mudo), contextlib.redirect_stderr(mudo):
-        ok = at.main([ruta, '--titulo', TITULO, '--etiquetas', 'punta-a-punta', '--formato', 'markdown', '--json'])
-        try:
-            malo = at.main([ruta, '--formato', 'rtf'])
-        except SystemExit as e:
-            malo = e.code
-    return ok in (0, 1) and '"formato": "markdown"' in mudo.getvalue() and malo == 2
+    import shutil
+    import tempfile
+    d = tempfile.mkdtemp(prefix='aud-md-')
+    try:
+        ruta = os.path.join(d, 'tarea.md')
+        with open(ruta, 'w', encoding='utf-8') as f:
+            f.write(armar_md())
+        mudo = io.StringIO()
+        with contextlib.redirect_stdout(mudo), contextlib.redirect_stderr(mudo):
+            ok = at.main([ruta, '--titulo', TITULO, '--etiquetas', 'punta-a-punta', '--formato', 'markdown', '--json'])
+            try:
+                malo = at.main([ruta, '--formato', 'rtf'])
+            except SystemExit as e:
+                malo = e.code
+        return ok in (0, 1) and '"formato": "markdown"' in mudo.getvalue() and malo == 2
+    finally:
+        shutil.rmtree(d, ignore_errors=True)   # no deja un aud-md-* en %TEMP% en cada corrida
 
 
 @caso('md: sin etiqueta ni titulo de punta a punta, una Tarea Markdown de otra forma se audita con la plantilla general')
@@ -591,6 +599,26 @@ def _m13():
     solo = correr(armar_md(), formato='markdown')
     con = correr(armar_md() + '\n\n## Comentarios\n- 2026-12-14 (ia): **Evidencia** con **negrita**\n  | a | b |\n  - un item', formato='markdown')
     return _niveles(solo) == _niveles(con) and limpia(con)
+
+
+@caso('html: los Criterios de la Historia con solo etiquetas en linea (<b>Escenario: ...</b>) se leen como HTML: 1 Escenario')
+def _m14():
+    crit = '<b>Escenario: Reservar un turno</b>\n<b>Dado</b> x\n<b>Cuando</b> y\n<b>Entonces</b> z'
+    return (texto.detectar_formato(crit) == 'html' and correr(armar(), criterios=crit).datos.get('escenarios_padre') == 1)
+
+
+@caso('html: "punto #1" en la prosa no es un id de tarjeta (los ids de HTML son de 5 a 7 cifras); #100001 si')
+def _m15():
+    r = correr(armar().replace('<p>Probar el flujo', '<p>En el punto #1 y el #2 de la lista. Probar el flujo'), formato='html')
+    ids = [e for n, c, d, e in r.renglones if c == '2b-3' and '#ID' in d]
+    return bool(ids) and all('#1' not in x.replace('#100001', '') and '#2' not in x for x in ids)
+
+
+@caso('md: el encabezado propio "# #2 titulo" de una tarjeta local no cuenta como id citado, y #12 de la tabla si')
+def _m16():
+    r = correr('# #2 Prueba de punta a punta: reservar un turno\n\n' + armar_md(id_historia='12'), formato='markdown')
+    ids = [e for n, c, d, e in r.renglones if c == '2b-3' and 'mencionados' in d]
+    return bool(ids) and '#12' in ids[0] and '#2' not in ids[0].replace('#12', '')
 
 
 def main():

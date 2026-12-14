@@ -7,6 +7,7 @@ importa es que el recorte sea SIEMPRE el mismo para el mismo texto.
 
 import html as _html
 import io
+import os
 import re
 import unicodedata
 
@@ -163,7 +164,36 @@ def sin_enlaces(fragmento):
 
 
 _REGLA = re.compile(r'\b(RN-[A-Z]+-\d+[A-Z]?|DEC-\d+)\b')
-_ID = re.compile(r'(?<![\w/])#(\d{1,7})\b')
+# Ancho de un id de tarjeta. En HTML (Azure) son de 5 a 7 cifras: "punto #1" en la prosa no es una tarjeta. En Markdown
+# (tablero local, GitLab Issues) son de 1 a 7 (#12). Quien audita un Markdown lo prende (usar_ids_cortos) mientras corre.
+_IDS_CORTOS = [False]
+
+
+def usar_ids_cortos(valor):
+    """Prende o apaga el ancho corto (1 a 7 cifras) de los ids de tarjeta. Devuelve el valor anterior, para restaurarlo."""
+    anterior = _IDS_CORTOS[0]
+    _IDS_CORTOS[0] = bool(valor)
+    return anterior
+
+
+def ancho_id():
+    """La parte de una expresion regular que reconoce las cifras de un id de tarjeta, segun el formato que se audita."""
+    return r'\d{1,7}' if _IDS_CORTOS[0] else r'\d{5,7}'
+
+
+def numeros_de_nombre(nombre):
+    """Los ids de tarjeta que dice un nombre de archivo ("padre-900063-criterios.html", con ids cortos "historia-12.md"),
+    sin ceros a la izquierda. Un "T09" o "H-2" es una marca de lote, no un id."""
+    base = os.path.basename(nombre or '')
+    res = []
+    prohibido = r'(?<![A-Za-z\d])' if _IDS_CORTOS[0] else r'(?<!\d)'
+    for m in re.finditer(prohibido + '(' + ancho_id() + r')(?!\d)', base):
+        if _IDS_CORTOS[0] and re.search(r'(?:^|[^A-Za-z])[TH]-?$', base[:m.start()], re.I):
+            continue
+        x = m.group(1).lstrip('0') or '0'
+        if x not in res:
+            res.append(x)
+    return res
 _MARCA = re.compile(r'\[(T|H)-(\d+)\]')
 
 
@@ -179,7 +209,7 @@ def reglas_citadas(fragmento):
 def ids_citados(fragmento):
     """Numeros #NNNNN mencionados en el texto (no en los href), sin repetir."""
     vistos = []
-    for c in _ID.findall(texto_plano(fragmento)):
+    for c in re.findall(r'(?<![\w/])#(' + ancho_id() + r')\b', texto_plano(fragmento)):
         if c not in vistos:
             vistos.append(c)
     return vistos
@@ -206,7 +236,7 @@ def marcas_lote(fragmento):
 
 _ENTIDAD_SUELTA = re.compile(r'&(?!(?:#\d+|#x[0-9a-fA-F]+|[a-zA-Z][a-zA-Z0-9]*);)')
 _ENCABEZADO_MD = re.compile(r'^ {0,3}#{1,6}[ \t]+\S', re.M)
-_BLOQUE_HTML = re.compile(r'<\s*(h[1-6]|p|ul|ol|li|table|tr|td|th|pre|hr|br|div)\b[^>]*>', re.I)
+_BLOQUE_HTML = re.compile(r'<\s*(h[1-6]|p|ul|ol|li|table|tr|td|th|pre|hr|br|div|b|i|u|em|strong|a|code|span|sub|sup|font)\b[^>]*>', re.I)
 _FENCE = re.compile(r'^ {0,3}(```|~~~)')
 _ITEM_MD = re.compile(r'^(\s*)([-*+]|\d{1,3}[.)])[ \t]+(.*)$')
 _SEP_TABLA = re.compile(r'^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$')
@@ -386,3 +416,10 @@ def markdown_a_texto(doc):
         t = t.replace('**', '').replace('__', '').replace('`', '')
         res.append(_escapar(t.rstrip()))
     return '\n'.join(res)
+
+
+def descripcion_markdown_a_html(doc):
+    """La Descripcion de una tarjeta en Markdown como HTML. El cuerpo de una tarjeta del tablero local trae su encabezado
+    ("# #4 Titulo", el id propio) y sus comentarios al final ("## Comentarios"): ni uno ni otros son la Descripcion."""
+    sin_comentarios = re.split(r'(?m)^## Comentarios[ \t]*$', (doc or '').replace('\r\n', '\n'))[0]
+    return markdown_a_html(re.sub(r'\A\s*# #\d+[^\n]*\n', '', sin_comentarios))

@@ -114,7 +114,7 @@ def main():
     rc, out = correr(h2, '--motor', 'playwright', '--salida', salida2, '--url', 'http://127.0.0.1:5173')
     t2 = open(os.path.join(salida2, 'historia-7-cancelar-una-reserva.spec.ts'), encoding='utf-8').read()
     caso('M-108: con --url, el esqueleto de Playwright no fija la URL (usa el ambiente de la suite) y el goto va con la ruta sola',
-         rc == 0 and '127.0.0.1' not in t2 and 'baseURL' in t2 and 'page.goto(RUTA)' in t2, out[:200])
+         rc == 0 and '127.0.0.1' not in t2 and 'baseURL' in t2 and 'page.goto(RUTA)' in t2 and 'E2E_AMBIENTE' not in t2 and 'AMBIENTE)' in t2, out[:200])
     caso('M-108: la linea Identificadores sale sin comillas invertidas, ni al borde ni en el medio',
          '// Identificadores: btn-guardar, btn-cancelar y input-sala' in t2 and '`' not in t2.split('test.describe')[0], t2[:600])
     rc, out = correr(h, '--motor', 'playwright', '--salida', salida)

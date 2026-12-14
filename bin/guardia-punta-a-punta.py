@@ -64,8 +64,17 @@ anterior), el entorno del hook o el `.env` de la suite (en ese orden; sin nada, 
 vuelve la corrida `externo`. Una corrida que no es local sin una marca de ese ambiente y de **esa URL** se frena, aunque la marca esté
 vigente: una marca de `local` no habilita `AMBIENTE=desa`, y una de `desa` no vale si la URL cambió. También cuenta como corrida
 `npm run auth:login` (abre el navegador contra la app).
-Límites de esto: la URL de la API (`E2E_API_URL`) no se compara; un ambiente que sale de un `.env` que no es el de la suite ni del
-entorno del hook (un `node --env-file=otro.env`) no se ve.
+`revisar` vuelve a preguntarle a `activo-autorizado.py` en cada corrida contra un ambiente que no es de esta máquina (la marca es un
+JSON que se puede escribir a mano y dura 120 minutos), y entiende `env`, `cross-env`, `npx dotenv -e <archivo> --` y `env-cmd -f`.
+
+ES UNA RED, NO UNA CERRADURA: frena las formas conocidas de correr la suite en el hook de Claude Code y avisa; no impide que una persona
+corra algo en su terminal, ni que alguien con acceso al repositorio edite la marca, el inventario o este archivo. Lo que no ve:
+  - la URL de la API (`E2E_API_URL`) y un `node --env-file=otro.env` (el ambiente que sale de un archivo que no es el `.env` de la suite,
+    ni uno que cargue `dotenv`/`env-cmd` con su ruta);
+  - un ambiente que fija un script propio, un `Makefile`, un `docker run`, un `sudo`, una función o alias de la terminal, o una variable
+    que sale de una sustitución (`AMBIENTE=$(…) npm test`);
+  - `dotenv -c` (cascada de archivos), un `env-cmd -e <nombre>` (lee un `.env-cmdrc`) y un `.env` con `AMBIENTE` armado por interpolación;
+  - que `AMBIENTE=desa` sea el ambiente que el dev quiso: la guardia compara contra el inventario, no decide por él.
 
 Códigos de `revisar`: 0 deja pasar; 2 frena (Claude Code muestra el motivo de stderr al modelo).
 Si el JSON del hook no se entiende, deja pasar: una guardia rota no puede frenar todos los
@@ -182,14 +191,84 @@ def _carpeta_tras_cd(actual, destino):
     return unida if unida != "." else base
 
 
+# Lo que se pone delante de un comando para darle variables de entorno: `env AMBIENTE=desa npm test`, `cross-env AMBIENTE=desa npm
+# test`, `npx dotenv -e .env.desa -- npm test`, `env-cmd -f .env.desa npm test`. Se leen para saber el ambiente y se mira el comando de
+# adentro, que es el que corre.
+_ENVOLTORIOS = ("env", "cross-env", "cross-env-shell", "dotenv", "dotenv-cli", "env-cmd")
+_LANZADORES_DE_PAQUETES = ("npx", "pnpx", "bunx")
+
+
+def _desenvolver(tramo):
+    """(tramo de adentro, variables que le dan los envoltorios y las asignaciones, archivos .env que le cargan)."""
+    entorno, archivos = {}, []
+    t = list(tramo)
+    while t:
+        p = _programa(t[0])
+        if _ASIGNACION.match(t[0]):
+            m = _ASIG_PARTES.match(t[0])
+            if m:
+                entorno[m.group(1).upper()] = m.group(2)
+            t = t[1:]
+        elif p in ("exec", "call", "time", "command", "nohup"):
+            t = t[1:]
+        elif p in _LANZADORES_DE_PAQUETES or (p in ("pnpm", "yarn") and t[1:2] and t[1].lower() in ("dlx", "exec")):
+            i = 2 if p in ("pnpm", "yarn") else 1
+            while i < len(t) and t[i].startswith("-"):
+                i += 1
+            if i < len(t) and _programa(t[i]) in _ENVOLTORIOS:
+                t = t[i:]
+            else:
+                break
+        elif p == "env":
+            i = 1
+            while i < len(t):
+                if t[i] in ("-u", "--unset", "-C", "--chdir") and i + 1 < len(t):
+                    i += 2
+                elif t[i].startswith("-"):
+                    i += 1
+                elif _ASIGNACION.match(t[i]):
+                    m = _ASIG_PARTES.match(t[i])
+                    entorno[m.group(1).upper()] = m.group(2)
+                    i += 1
+                else:
+                    break
+            t = t[i:]
+        elif p in ("cross-env", "cross-env-shell"):
+            i = 1
+            while i < len(t) and (t[i].startswith("-") or _ASIGNACION.match(t[i])):
+                m = _ASIG_PARTES.match(t[i]) if not t[i].startswith("-") else None
+                if m:
+                    entorno[m.group(1).upper()] = m.group(2)
+                i += 1
+            t = t[i:]
+        elif p in ("dotenv", "dotenv-cli", "env-cmd"):
+            i = 1
+            while i < len(t) and t[i] != "--":
+                if t[i] in ("-e", "-f", "--file", "--env") and i + 1 < len(t):
+                    archivos.append(t[i + 1])
+                    i += 2
+                elif t[i] in ("-v", "--var") and i + 1 < len(t):
+                    m = _ASIG_PARTES.match(t[i + 1])
+                    if m:
+                        entorno[m.group(1).upper()] = m.group(2)
+                    i += 2
+                elif t[i].startswith("-"):
+                    i += 1
+                else:
+                    break
+            t = t[i + 1:] if i < len(t) and t[i] == "--" else t[i:]
+        else:
+            break
+    return t, entorno, archivos
+
+
 def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
     """True si el tramo corre las pruebas de la SUITE. Un `playwright test` o un `scripts/correr.mjs` de otro proyecto (el
     front, un repositorio ajeno) no es una corrida de la suite: hace falta que el comando o la carpeta sean la suite
     (`contexto_e2e`). Si el comando trae su propia carpeta (`npm --prefix X`, `pnpm --dir X`), manda esa."""
     if "--list" in tramo:
         return False
-    while tramo and (_ASIGNACION.match(tramo[0]) or tramo[0].lower() in ("exec", "call", "time")):
-        tramo = tramo[1:]
+    tramo, _, _ = _desenvolver(tramo)
     if not tramo:
         return False
     programa, resto = _programa(tramo[0]), tramo[1:]
@@ -273,14 +352,11 @@ def _entorno_de(tramo):
 def _info_corrida(tramo, actual, acumulado):
     """Del tramo que corre las pruebas: la carpeta donde corre y las variables de entorno que le tocan (las de los tramos
     anteriores y las que lleva delante, `AMBIENTE=desa node scripts/evidencia.mjs 12`)."""
-    propias = {}
-    while tramo and (_ASIGNACION.match(tramo[0]) or tramo[0].lower() in ("exec", "call", "time")):
-        m = _ASIG_PARTES.match(tramo[0])
-        if m and _ASIGNACION.match(tramo[0]):
-            propias[m.group(1).upper()] = m.group(2)
-        tramo = tramo[1:]
+    tramo, propias, archivos = _desenvolver(tramo)
     if tramo and _programa(tramo[0]) == "corepack":
-        tramo = tramo[1:]
+        tramo, mas, otros = _desenvolver(tramo[1:])
+        propias.update(mas)
+        archivos += otros
     destino = None
     if tramo:
         programa, resto = _programa(tramo[0]), tramo[1:]
@@ -296,7 +372,7 @@ def _info_corrida(tramo, actual, acumulado):
         carpeta = actual
     else:
         carpeta = _carpeta_tras_cd(actual, destino)
-    return {"carpeta": carpeta, "entorno": {**acumulado, **propias}}
+    return {"carpeta": carpeta, "entorno": {**acumulado, **propias}, "archivos": archivos}
 
 
 def analizar(comando, carpeta="", entorno=None, _profundidad=0):
@@ -428,6 +504,9 @@ def ambiente_de(info, raiz=RAIZ, base=None):
     Prioridad: el comando (`AMBIENTE=desa node …`), el entorno del hook y el .env de la suite. Sin AMBIENTE, local."""
     suite = _suite_de(info.get("carpeta", ""), raiz)
     efectivo = _leer_env(os.path.join(suite, ".env")) if suite else {}
+    for archivo in info.get("archivos", []):   # `dotenv -e .env.desa`, `env-cmd -f …`: se lee el archivo que cargan
+        ruta = archivo if os.path.isabs(archivo) else os.path.join(info.get("carpeta") or suite or "", archivo)
+        efectivo.update(_leer_env(ruta))
     efectivo.update(_entorno_base() if base is None else base)
     efectivo.update({k: v for k, v in info.get("entorno", {}).items() if k in _CLAVES_ENTORNO})
     ambiente = (efectivo.get("AMBIENTE") or "").strip().lower() or "local"
@@ -477,7 +556,7 @@ MENSAJE_AMBIENTE = (
 )
 
 
-def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None):
+def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None, script=ACTIVO):
     """(codigo, mensaje) para el JSON del hook PreToolUse: 0 pasa, 2 frena (con el motivo para el modelo)."""
     try:
         datos = json.loads(entrada)
@@ -505,22 +584,28 @@ def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None):
             return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="la marca es de %s" % de_la_marca)
         if _norm_url(marca.get("url")) != _norm_url(url):
             return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="la marca se dio para otra URL")
+        # La marca es un JSON que cualquiera puede escribir a mano y dura 120 minutos: para un ambiente que no es de esta máquina
+        # se vuelve a preguntarle al inventario en cada corrida (un proceso de Python, bien dentro de los 15 s del hook).
+        codigo, texto = _autorizada_por_el_inventario(url, raiz, "", script, timeout=10)
+        if codigo != 0:
+            return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="el inventario autorizado ya no lo habilita: %s" % (
+                "FRENA" if codigo == 1 else "SIN DATOS"))
     return 0, ""
 
 
-def revisar(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None):
+def revisar(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None, script=ACTIVO):
     """Devuelve 0 (pasa) o 2 (frena) para el JSON del hook PreToolUse."""
-    return revisar_con_motivo(entrada, ruta, ahora, raiz, base)[0]
+    return revisar_con_motivo(entrada, ruta, ahora, raiz, base, script)[0]
 
 
-def _autorizada_por_el_inventario(url, raiz=RAIZ, modulo="", script=ACTIVO):
+def _autorizada_por_el_inventario(url, raiz=RAIZ, modulo="", script=ACTIVO, timeout=60):
     """(codigo, texto): lo que dice bin/activo-autorizado.py de esa URL para una prueba activa (la suite escribe datos).
     0 = autorizada, 1 = no, 2 = SIN DATOS (también si el script no corre)."""
     orden = [sys.executable, "-I", script, "--url", url, "--prueba", "activo", "--raiz", raiz]
     if modulo:
         orden += ["--modulo", modulo]
     try:
-        r = subprocess.run(orden, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        r = subprocess.run(orden, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout)
     except (OSError, subprocess.SubprocessError) as e:
         return 2, "SIN DATOS -- no pude correr bin/activo-autorizado.py (%s)" % type(e).__name__
     texto = (r.stdout + r.stderr).strip()

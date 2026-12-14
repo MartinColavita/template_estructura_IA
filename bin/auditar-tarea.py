@@ -273,7 +273,8 @@ _SIN_NUMERO = [
     re.compile(r'\(\s*Related\s*\)', re.I),
     re.compile(r'\bambas\s+en\s+Related\b', re.I),
 ]
-_REF_ID = re.compile(r'(?<![\w/])#\d{1,7}\b|\[T-\d+\]')
+def _ref_id():
+    return re.compile(r'(?<![\w/])#' + texto.ancho_id() + r'\b|\[T-\d+\]')
 
 
 def ch_ids(r, d, doc):
@@ -286,7 +287,7 @@ def ch_ids(r, d, doc):
             fin = plano.find('\n', m.end())
             fin = len(plano) if fin < 0 else fin
             ventana = plano[max(ini, m.start() - 25):min(fin, m.end() + 70)]
-            if not _REF_ID.search(ventana):
+            if not _ref_id().search(ventana):
                 r.hallazgo(c, 'menciona otra Tarea sin su #ID: "%s"' % m.group(0),
                            corto(plano[max(ini, m.start() - 40):min(fin, m.end() + 60)]))
                 vistos += 1
@@ -402,7 +403,7 @@ def ch_escenarios(r, d, capa, criterios, error_historia, ruta_historia):
                        'no paso su propio DoR; derivar Tareas de ella es prematuro')
         return
     padres = [e['titulo'] for e in esc]
-    num_hist = re.findall(r'(\d{5,7})', os.path.basename(ruta_historia or ''))
+    num_hist = texto.numeros_de_nombre(ruta_historia)
     if num_hist and d['sdd_padre'] and num_hist[0] not in d['sdd_padre']:
         r.aviso(c, 'la tabla dice Historia #%s y el archivo de --historia es de #%s'
                 % (d['sdd_padre'][0], num_hist[0]), 'revisar que sea el padre correcto')
@@ -680,7 +681,7 @@ def ch_contrato(r, d, capa):
             if como == 'suelto':
                 sueltos.append(e['valor'])
             elif not como:
-                if re.search(r'#\d{1,7}|\[T-\d+\]', e['comentario']):
+                if re.search(r'#' + texto.ancho_id() + r'|\[T-\d+\]', e['comentario']):
                     heredados.append(e['valor'])
                 else:
                     faltan.append(e['valor'])
@@ -1059,12 +1060,16 @@ def ch_e2e_bloques(r, secs, d):
         r.hallazgo('E2E-1', 'falta la seccion "Ambiente"')
     else:
         a = tarea.n(texto.texto_plano(amb)).lower()
-        falta = [x for x in ('local', 'desplegado') if not _afirma(a, x)]
-        if falta:
-            r.hallazgo('E2E-1', '"Ambiente" no afirma que corre en %s' % ' ni en '.join(falta),
-                       'fijo: corre en local y en el ambiente desplegado; el cierre, solo con la corrida en el desplegado')
+        # DEC-011: local siempre; el desplegado solo si hay uno autorizado (inventario) y lo decide el dev. Sin desplegado, la
+        # evidencia local queda en la tarjeta y el cierre no se propone: una Tarea que no lo nombra, o que lo condiciona, es valida.
+        if not _afirma(a, 'local'):
+            r.hallazgo('E2E-1', '"Ambiente" no afirma que corre en local',
+                       'fijo: corre en local; en el ambiente desplegado, solo si esta autorizado (DEC-011); el cierre, solo con la '
+                       'corrida en el desplegado en verde')
+        elif _afirma(a, 'desplegado'):
+            r.ok('E2E-1', '"Ambiente" dice local y, si esta autorizado, el desplegado')
         else:
-            r.ok('E2E-1', '"Ambiente" dice local y desplegado')
+            r.ok('E2E-1', '"Ambiente" dice local (el desplegado, solo si esta autorizado)')
     definidos, pendientes = [], []
     dac = ' '.join(x for x in d['datos_a_confirmar'] if x != 'Ninguno.')
     _, dat = tarea.buscar(secs, 'datos de prueba')
@@ -1174,7 +1179,7 @@ def auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia
 # Armado
 # ---------------------------------------------------------------------------------------
 
-def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=None,
+def _auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=None,
             indice=None, esqueleto=None, error_esqueleto=None, titulo=None, actividad=None,
             esqueleto_e2e=None, error_esqueleto_e2e=None, ficha=None, error_ficha=None, etiquetas=None,
             formato=None):
@@ -1201,8 +1206,7 @@ def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=Non
                            'juntas, o ninguna seccion): pasa --formato markdown o --formato html')
             return r
     if formato == 'markdown':
-        # El cuerpo de una tarjeta del tablero local trae sus comentarios al final ("## Comentarios"): no son la Descripcion.
-        doc = texto.markdown_a_html(re.split(r'(?m)^## Comentarios[ \t]*$', doc)[0])
+        doc = texto.descripcion_markdown_a_html(doc)   # sin el encabezado propio ni los "## Comentarios" de una tarjeta local
     if not re.search(r'<h3\b', doc, re.I):
         r.falta_insumo('la Tarea no tiene ninguna seccion %s: no parece la Descripcion de una '
                        'Tarea' % ('### (h3)' if formato == 'markdown' else '<h3>'))
@@ -1269,6 +1273,21 @@ def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=Non
     })
     r.para_el_auditor = list(PARA_EL_AUDITOR) + r.para_el_auditor
     return r
+
+
+def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=None,
+            indice=None, esqueleto=None, error_esqueleto=None, titulo=None, actividad=None,
+            esqueleto_e2e=None, error_esqueleto_e2e=None, ficha=None, error_ficha=None, etiquetas=None,
+            formato=None):
+    """Corre todos los chequeos sobre la Descripcion de la Tarea (ver _auditar). En Markdown los ids de tarjeta son de
+    1 a 7 cifras (#12 del tablero local o de GitLab); en HTML, de 5 a 7 (un "punto #1" de la prosa no es una tarjeta)."""
+    fmt = formato if formato in ('html', 'markdown') else texto.detectar_formato(doc or '')
+    anterior = texto.usar_ids_cortos(fmt == 'markdown')
+    try:
+        return _auditar(doc, ruta, criterios, error_historia, ruta_historia, indice, esqueleto, error_esqueleto,
+                        titulo, actividad, esqueleto_e2e, error_esqueleto_e2e, ficha, error_ficha, etiquetas, formato)
+    finally:
+        texto.usar_ids_cortos(anterior)
 
 
 def main(argv=None):

@@ -387,6 +387,49 @@ with tempfile.TemporaryDirectory() as tmp:
         pass
     esperar("sin marca, AMBIENTE=desa: frena con el mensaje de siempre", revisar_("AMBIENTE=desa npm test"), (2, g.MENSAJE))
 
+    # --- envoltorios de entorno: env, cross-env, npx dotenv, env-cmd (auditoria de la tanda de cierre)
+    escribir_archivo(os.path.join(suite, ".env.desa"), f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    ENVOLTORIOS = [
+        "env npm test", "env AMBIENTE=desa npm test", "env -i AMBIENTE=desa node scripts/evidencia.mjs 12",
+        "env -u FOO AMBIENTE=desa npm test", "cross-env AMBIENTE=desa npm test", "npx cross-env AMBIENTE=desa npm test",
+        "npx --yes cross-env AMBIENTE=desa npx playwright test", "npx dotenv -e .env.desa -- npm test", "dotenv -e .env.desa -- npm test",
+        "npx --yes dotenv-cli -e .env.desa -- npm run evidencia -- 12", "env-cmd -f .env.desa npm test",
+        "pnpm dlx cross-env AMBIENTE=desa pnpm test", "corepack pnpm exec cross-env AMBIENTE=desa pnpm test",
+    ]
+    for c in ENVOLTORIOS:
+        esperar(f"con envoltorio de entorno, es corrida (parado en la suite): {c}", g.es_corrida(c, suite), True)
+        esperar(f"con envoltorio de entorno, parado en el front no es corrida: {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+    for c in ("env", "env FOO=1 git status", "cross-env X=1 git status", "npx dotenv -e .env -- git status", "npx playwright install chromium",
+              "env AMBIENTE=desa grep x archivo", "npx cross-env X=1 npm ci", "dotenv -e .env.desa -- node scripts/cobertura.mjs"):
+        esperar(f"con envoltorio de entorno, no es corrida: {c}", g.es_corrida(c, suite), False)
+    for c, esperado in (("env AMBIENTE=desa npm test", ("desa", URL_DESA)), ("cross-env AMBIENTE=desa npm test", ("desa", URL_DESA)),
+                        ("npx cross-env AMBIENTE=desa node scripts/correr.mjs", ("desa", URL_DESA)),
+                        ("npx dotenv -e .env.desa -- npm test", ("desa", URL_DESA)), ("env-cmd -f .env.desa npm test", ("desa", URL_DESA)),
+                        ("dotenv -e .env.inexistente -- npm test", ("local", "")), ("env AMBIENTE=local npm test", ("local", "")),
+                        ("env E2E_BASE_URL=https://ajena.example.test npm test", ("externo", "https://ajena.example.test"))):
+        esperar(f"ambiente con envoltorio: {c}", ambiente_(c), esperado)
+    con_marca("local", "")
+    for c in ("env AMBIENTE=desa npm test", "cross-env AMBIENTE=desa npm test", "npx dotenv -e .env.desa -- npm test", "env-cmd -f .env.desa npm test"):
+        esperar(f"marca de local: frena {c}", revisar_(c)[0], 2)
+    esperar("marca de local, env npm test (local): pasa", revisar_("env npm test")[0], 0)
+    os.remove(marca)
+    esperar("sin marca, env npm test: frena (es una corrida)", revisar_("env npm test")[0], 2)
+
+    # --- la marca se escribe a mano: revisar vuelve a preguntarle al inventario en cada corrida contra un ambiente ajeno
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    con_marca("desa", URL_DESA)
+    esperar("marca de desa a mano con una URL que SI esta en el inventario: pasa", revisar_("npm test")[0], 0)
+    sin_la_fila = os.path.join(tmp, "raiz-sin-fila")
+    escribir_archivo(os.path.join(sin_la_fila, "cerebro-digital", "modulo-a", "operacion", "inventario.md"),
+                     "---\nid: inventario\n---\n\n" + CABECERA + FILAS_INV.replace(URL_DESA, "https://otra.example.test"))
+    cod, msg = g.revisar_con_motivo(corrida("npm test"), marca, ahora, sin_la_fila, VACIO)
+    esperar("marca de desa a mano, pero la URL no figura en el inventario: frena y lo dice", (cod, "inventario" in msg and "FRENA" in msg), (2, True))
+    cod, msg = g.revisar_con_motivo(corrida("npm test"), marca, ahora, os.path.join(tmp, "otra-raiz"), VACIO)
+    esperar("marca de desa a mano y sin inventario: frena (SIN DATOS)", (cod, "SIN DATOS" in msg), (2, True))
+    esperar("marca de desa a mano y el script del inventario no corre: frena", g.revisar(corrida("npm test"), marca, ahora, raiz, VACIO, os.path.join(tmp, "no-existe.py")), 2)
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    os.remove(marca)
+
     # --- marcar: el desplegado exige el OK de bin/activo-autorizado.py para la URL de E2E_URL_DESA
     def marcar_(ambiente="local", url="", base=VACIO, raiz_=None):
         return g.marcar(marca, ambiente, url, suite, raiz_ or raiz, "", base)
@@ -429,7 +472,7 @@ with tempfile.TemporaryDirectory() as tmp:
     esperar("marcar con un ambiente que no existe: 3", marcar_("produccion")[0], 3)
 
     # --- de punta a punta: marcar desa y recien ahi se corre el desplegado (la marca la escribe `marcar` con la hora real)
-    reloj[0] = dt.datetime.now(dt.timezone.utc)
+    reloj[0] = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)   # un reloj un poco adelante: marcar escribe la hora real y tarda
     escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
     esperar("el .env pide desa y no hay marca: frena", revisar_("npm test")[0], 2)
     esperar("marcar local no alcanza", (marcar_("local")[0], revisar_("npm test")[0]), (0, 2))

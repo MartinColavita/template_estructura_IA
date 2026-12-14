@@ -72,7 +72,7 @@ desplegado, `AMBIENTE=desa` con la URL de `E2E_URL_DESA` (y, si hace falta pisar
 **Un ambiente que corre contra algo real** (cualquier URL que no sea de esta máquina) se toca **sólo si figura en
 el inventario autorizado** (GATE de SERVIDOR de [[AGENTS]]: `bin/activo-autorizado.py`). Si no figura o no se
 puede saber, no se corre. Una prueba dinámica **nunca es activa contra producción** (GATE de PRUEBA ACTIVA), y la
-suite escribe datos, así que cuenta como **activa**. Lo hace cumplir un script, no esta skill: ver el punto siguiente.
+suite escribe datos, así que cuenta como **activa**. Lo respalda un script, no sólo esta skill (una red que frena las formas conocidas, no una cerradura): ver el punto siguiente.
 
 **Si el dev elige el ambiente desplegado (respuesta 2b), antes de seguir** se verifica con el script la URL de
 `E2E_URL_DESA` (la que leyó la skill del `.env`, nunca una que escriba la persona ni el modelo):

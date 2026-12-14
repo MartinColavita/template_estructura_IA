@@ -87,10 +87,11 @@ Las skills usan **el del tablero de `DEC-006`**, nunca el otro.
 
 ### Ambiente (fijo, no se pregunta)
 
-Siempre el mismo texto: **corre en local y en el ambiente desplegado de pruebas** (el de
-`arquitectura/ambientes.md`); **el cierre se propone sólo con la corrida en el desplegado en verde**. En local se
-corre mientras se escribe, y se deja la evidencia; en el desplegado, para cerrar (`DEC-011`). Nunca en test,
-preproducción ni producción.
+Siempre el mismo texto: **corre en local, y en el ambiente desplegado de pruebas sólo si hay uno autorizado** (el de
+`arquitectura/ambientes.md`, que figure en el inventario autorizado); **el cierre se propone sólo con la corrida en el
+desplegado en verde**. En local se corre mientras se escribe, y se deja la evidencia; en el desplegado, para cerrar
+(`DEC-011`). **Sin un desplegado autorizado se prueba en local** (lo decide el dev en el momento): la evidencia local
+queda en la tarjeta y **el cierre no se propone**, lo decide una persona. Nunca en test, preproducción ni producción.
 
 ### Datos de prueba
 
@@ -159,7 +160,7 @@ solo (el esqueleto en Markdown de abajo tiene que llevar las mismas secciones: l
 </table>
 <p><b>No cubre:</b> &lt;título del Escenario, textual&gt; (#NNNN) · ...</p>
 <hr>
-<h3>Ambiente</h3><p>Corre en local y en el ambiente desplegado de pruebas. El cierre se propone sólo con la corrida en el desplegado en verde <i>[DEC-011]</i>.</p>
+<h3>Ambiente</h3><p>Corre en local y, si hay un ambiente desplegado de pruebas autorizado, en el desplegado. El cierre se propone sólo con la corrida en el desplegado en verde; sin desplegado, la evidencia local queda en la tarjeta y el cierre lo decide una persona <i>[DEC-011]</i>.</p>
 <hr>
 <h3>Datos de prueba</h3><p>Ficticios, de la ficha <a href="URL/cerebro-digital/modulo-ejemplo/arquitectura/datos-de-prueba.md">datos-de-prueba.md</a>. Sin PHI.</p><ul><li><b>CLI-001</b>: documento <code>...</code> · nombre «...» · ...</li></ul>
 <hr>
@@ -169,7 +170,7 @@ solo (el esqueleto en Markdown de abajo tiene que llevar las mismas secciones: l
 <hr>
 <h3>Material de apoyo</h3><ul><li><b>Maqueta:</b> ‹pantalla› · Versión: ‹vX.Y› · <a href="URL">...</a> — la que declara la Historia; de ahí salen los textos literales</li><li><b>Documento fuente:</b> <a href="URL">...</a></li></ul>
 <hr>
-<h3>Definición de terminado</h3><ul><li>Los tests 1 a N pasan en el ambiente desplegado, sin dobles.</li><li>La evidencia y el comentario en la tarjeta <i>[DEC-011]</i>.</li><li>Las pruebas, mergeadas en la rama principal de la suite.</li></ul>
+<h3>Definición de terminado</h3><ul><li>Los tests 1 a N pasan en local, sin dobles, y en el ambiente desplegado si está autorizado.</li><li>La evidencia y el comentario en la tarjeta <i>[DEC-011]</i>.</li><li>Las pruebas, mergeadas en la rama principal de la suite.</li></ul>
 <hr>
 <h3>⚠ Datos a confirmar</h3><ul><li>&lt;pregunta o P-nnn&gt;. Bloquea el test N.</li></ul>
 ```
@@ -204,7 +205,7 @@ Probar con la app levantada, back y front juntos, el flujo de la Historia #NNNN:
 
 ### Ambiente
 
-Corre en local y en el ambiente desplegado de pruebas. El cierre se propone sólo con la corrida en el desplegado en verde *[DEC-011]*.
+Corre en local y, si hay un ambiente desplegado de pruebas autorizado, en el desplegado. El cierre se propone sólo con la corrida en el desplegado en verde; sin desplegado, la evidencia local queda en la tarjeta y el cierre lo decide una persona *[DEC-011]*.
 
 ---
 
@@ -237,7 +238,7 @@ Ficticios, de la ficha [datos-de-prueba.md](URL/cerebro-digital/modulo-ejemplo/a
 
 ### Definición de terminado
 
-- Los tests 1 a N pasan en el ambiente desplegado, sin dobles.
+- Los tests 1 a N pasan en local, sin dobles, y en el ambiente desplegado si está autorizado.
 - La evidencia y el comentario en la tarjeta *[DEC-011]*.
 - Las pruebas, mergeadas en la rama principal de la suite.
 
@@ -269,5 +270,5 @@ Ficticios, de la ficha [datos-de-prueba.md](URL/cerebro-digital/modulo-ejemplo/a
 > **⚠ Datos a confirmar:** P-0xx: el texto del aviso de turno tomado no está en la maqueta.
 > Bloquea el test 2.
 >
-> **Definición de terminado:** los tests 1 y 2 pasan en el ambiente desplegado; la evidencia y el comentario en
+> **Definición de terminado:** los tests 1 y 2 pasan en local y, si está autorizado, en el desplegado; la evidencia y el comentario en
 > la tarjeta `[DEC-011]`; las pruebas, mergeadas en la rama principal de la suite.
