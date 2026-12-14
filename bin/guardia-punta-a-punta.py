@@ -78,6 +78,10 @@ corra algo en su terminal, ni que alguien con acceso al repositorio edite la mar
   - un ambiente que fija un script propio, un `Makefile`, un `docker run`, un `sudo`, una función o alias de la terminal, o una variable
     que sale de una sustitución (`AMBIENTE=$(…) npm test`);
   - `dotenv -c` (cascada de archivos), un `env-cmd -e <nombre>` (lee un `.env-cmdrc`) y un `.env` con `AMBIENTE` armado por interpolación;
+  - `cmd /c` sin comillas (`cmd /c npm test`, `cmd /c set AMBIENTE=desa&& npm test`): sólo se entiende el texto entre comillas
+    (`cmd /c "npm test"`); `xargs` y `eval` no se siguen (`echo npm test | xargs …`, `eval "$COMANDO"`);
+  - los scripts de `package.json` con otro nombre que `test`, `evidencia` o `auth:login`: `npm run grabar` (el generador de código
+    interactivo), un `npm run e2e` propio o cualquier otro alias de la suite no se cubren;
   - un `.env` cargado con una opción de otro envoltorio que no se conoce (`dotenvx`, `direnv`, `docker compose --env-file`), y un
     intérprete anidado dentro de otro (`sh -c "bash -c '…'"`) más allá de tres niveles;
   - que `AMBIENTE=desa` sea el ambiente que el dev quiso: la guardia compara contra el inventario, no decide por él.
