@@ -14,7 +14,7 @@ author: "equipo"
 # Postmortem — cierre de la suite de punta a punta (agnóstica al tablero)
 
 > Escrito al cerrar la tanda, con lo que pasó. Premortem del mismo tema: `2026-12-14-premortem-qa-e2e-cierre.md`.
-> Quien construyó no certifica: la auditoría independiente la lanza el coordinador (abajo, «sin auditoría independiente»).
+> Quien construyó no certifica: la auditoría independiente la lanzó el coordinador sobre `f5bcb2d` (abajo, «Auditorías hechas»).
 
 ## Qué se planeó y qué pasó
 
@@ -52,7 +52,7 @@ author: "equipo"
 ## Qué se aprendió
 
 - Un detector de formato tiene que poder decir «no sé»: las dos señales juntas, o ninguna, es SIN DATOS y se pide el formato; adivinar daba OK de más.
-- Lo que hace cumplir una barrera tiene que leer de donde lee el programa que corre (el `.env` de la suite y el entorno), no de lo que dice quien la pide: la URL, el ambiente y la marca se comparan, no se declaran.
+- Una barrera de este tipo tiene que leer de donde lee el programa que corre (el `.env` de la suite y el entorno), no de lo que dice quien la pide: la URL, el ambiente y la marca se comparan, no se declaran. Y se la describe como lo que es: una red que frena las formas conocidas, no una cerradura (la auditoría encontró tres formas que se le escapaban).
 - «Probado de verdad» se hizo con servidores de Node en `127.0.0.1`: sirve para el flujo y los formatos, no para el MCP de GitLab o de Jira, que quedan con ⚠.
 
 ## Qué queda pendiente
@@ -62,7 +62,7 @@ author: "equipo"
 | Verificar contra un servidor real las herramientas de adjuntar y de «depende de» de Jira y de GitLab (hoy con ⚠) | `M-108` | No hay acceso a esos tableros desde acá y las barreras prohíben escribir en ellos |
 | La guardia no compara la URL de la API (`E2E_API_URL`) ni ve un `--env-file` de otro archivo | `M-108` | Límite conocido, documentado en el encabezado de la guardia y en `bin/README.md` |
 | Probar `E2E_CANAL=chrome` y el molde en Linux o Mac; las pruebas de escritorio y móvil | `M-108` | Fuera de lo pedido |
-| Auditoría independiente de esta tanda | `M-108` | La lanza el coordinador |
+| Re-verificación de las correcciones de la auditoría independiente | `M-108` | La lanza el coordinador |
 
 ## Auditorías hechas
 
@@ -70,4 +70,18 @@ Una línea por auditoría independiente, con su veredicto (OK · HALLAZGO · SIN
 
 | Qué se auditó | Quién (motor, contexto limpio, sólo lectura) | Veredicto | Qué se hizo |
 |---|---|---|---|
-| M-108, tanda de cierre (diez puntos, rama `m108-cierre-e2e`) | Sin otro agente todavía (sin auditoría independiente) | SIN DATOS | La lanza el coordinador con otro agente de contexto limpio y sólo lectura, que recibe el premortem, la fila y los archivos tocados, no la conclusión; la fila queda «sin auditoría independiente (SIN DATOS)» hasta entonces |
+| M-108, tanda de cierre (diez puntos, rama `m108-cierre-e2e`, sobre `f5bcb2d`) | Otro agente, contexto limpio y sólo lectura, lanzado por el coordinador | HALLAZGO: 0 altos, 4 medios y 5 bajos | Corregidos en `eb6aec3` (ver abajo); la re-verificación la lanza el coordinador |
+
+### Qué encontró la auditoría y cómo se corrigió
+
+| # | Hallazgo | Corrección y prueba |
+|---|---|---|
+| 1 (medio) | `analizar-tareas.py` y `auditar-tarea.py` seguían con ids de 5 a 7 cifras: con tablero local o GitLab no seguía punteros | Ancho de id único (`texto.ancho_id`, prendido sólo cuando se audita Markdown); `analizar-tareas` entiende Markdown; `probar-analizar-tareas` 52 casos (5 nuevos) |
+| 2 (medio) | El tablero visual leía sólo la primera línea de un comentario multilínea y no mostraba `depende_de` | `_comentarios` junta las líneas indentadas; ficha, panel y foto muestran `depende_de`; `probar-tablero-visual`, función nueva |
+| 3 (medio) | La guardia no veía `env`, `cross-env` ni `npx dotenv -e`; la marca editable a mano no se re-verificaba | Envoltorios entendidos (también `env-cmd`), `revisar` vuelve a preguntarle al inventario por cada corrida ajena; límites documentados y la redacción de DEC-011 y de la fila baja a «red, no cerradura»; `probar-guardia-punta-a-punta` 351 casos (52 nuevos) |
+| 4 (medio) | La plantilla y `E2E-1` exigían «local y desplegado»: sin desplegado autorizado la Tarea no se podía terminar | Plantilla, checklist, auditor y skills: local siempre, el desplegado sólo si está autorizado, sin él cierre sin propuesta; `E2E-1` sólo exige local; pruebas del auditor ajustadas |
+| 5 (bajo) | `casos-y-herramientas.md` decía que el adjunto en tarjeta congelada seguía en ⚠ | Corregido (decidido: sólo comentario) |
+| 6 (bajo) | El esqueleto nombraba `E2E_AMBIENTE`, que no existe | Es `AMBIENTE`; caso nuevo en `probar-armar-e2e` |
+| 7 (bajo) | Criterios de la Historia con sólo etiquetas en línea daban 0 Escenarios | `detectar_formato` reconoce HTML con etiquetas en línea; caso nuevo |
+| 8 (bajo) | `#1` de la prosa HTML y el encabezado propio `# #2 título` contaban como ids | Ids cortos sólo en Markdown y el encabezado propio se descarta; dos casos nuevos |
+| 9 (bajo) | `probar-auditar-punta-a-punta` dejaba un `aud-md-*` en `%TEMP%` por corrida | Lo borra; se limpiaron los viejos |
