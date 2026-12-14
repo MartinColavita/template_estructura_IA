@@ -119,7 +119,7 @@ Lo marcó la auditoría del cierre y está corregido (ver «Auditorías hechas»
 | La corrección de esa última ronda (`8e6504b`) | La cubrió la auditoría del cierre (fila de abajo), sobre `61343c6` | Incluida en el veredicto de esa auditoría | — |
 | Lo que se sumó al cierre (lo mejor de la fase 1 y `RES-001`), sobre `61343c6` | Otro agente, contexto limpio, sólo lectura | HALLAZGO: 1 medio y 4 bajos | Corregidos en `0b8cf37` (tabla de abajo) |
 | La corrección de esos cinco (`0b8cf37`): re-verificación | Otro agente, contexto limpio, sólo lectura | HALLAZGO: los cinco en OK; el arreglo de la guardia abrió dos agujeros bajos que antes frenaba: `cd qa\e2e && echo "a \"b" && npx playwright test` pasaba (al releer como bash, la `\` de la ruta de Windows se comía y quedaba `qae2e`) y `cd qa/e2e && echo don't --list && npx playwright test` pasaba (en la reserva, `--list` se buscaba en todo el comando) | Corregidos en `af8717f`: antes de releer como bash, la barra que no escapa una comilla ni otra barra pasa a `/`; en la reserva, `--list` cuenta sólo en el tramo de la corrida. `probar-guardia-punta-a-punta` pasó de 217 a 226 casos; los nuevos fallan 6 contra `0b8cf37` |
-| La segunda corrección (`af8717f`) | — | SIN DATOS: re-verificación pendiente; la verifican `probar-guardia-punta-a-punta` (226 casos) y los verificadores | — |
+| La segunda corrección (`af8717f`): segunda re-verificación | El mismo agente independiente, contexto limpio, sólo lectura | OK: los dos agujeros frenan de nuevo; sus 27 casos y 22 nuevos (rutas con `\` mezcladas con `\"`, `--list` detrás de una tubería, `;` y `&&`) sin fallas; `probar-guardia-punta-a-punta` 226, `verificar-revisiones` y `verificar-staged --todo` en OK | — |
 
 ### La auditoría del cierre: qué se hizo
 
