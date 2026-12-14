@@ -77,6 +77,8 @@ Si aun así el tipo es ambiguo, proponer uno y **preguntar** antes de seguir.
 
 > **Tarea = momento dev/planning.** Con `DEC-006` fijada en modo solo no se pregunta: quien la pide es quien la desarrolla, y se redacta con la plantilla detallada. En modo equipo, o con la DEC en `⚠`, si el pedido es **crear una Tarea nueva** y **no** viene declarado un contexto de desarrollo/planning explícito (p. ej. "soy dev", "estamos en planning"), **no la cierres como Tarea**: proponé la **Historia** que la engloba, o pedí esa declaración en criollo: que son tareas técnicas para el equipo de desarrollo, y a qué Historia vale. **El pedido mismo no es la declaración**: «desglosá / creá las tareas de la Historia #NNNN» no alcanza. La pregunta del nivel (o la propuesta de la Historia) **cierra el turno**: no se adjunta un borrador de la Tarea «mientras tanto», **ni el molde vacío** de cómo quedaría. **Corregir una Tarea que ya existe no pasa por acá**: su nivel ya se decidió al crearla (ver el arreglo que pide [[auditar-tarea]]). El default es funcional (hasta Historia); las Tareas técnicas las arma Desarrollo.
 
+> **Una Tarea de prueba de punta a punta no se redacta acá.** Con **Actividad `Testing`** y título «Prueba de punta a punta: ‹flujo›» (el criterio único) la redacta **sólo** [[redactar-prueba-punta-a-punta]], con su plantilla ([[plantillas/tarea-punta-a-punta]]): se le pasa el pedido y se sigue por ella. La plantilla general la deja sin datos de prueba ni ambiente.
+
 ### 3. Redactar según la plantilla
 Tomar la estructura del dominio y las convenciones de [[conocimiento/00-index]]
 (glosario, roles, DoR/DoD, estimación, RNF, antipatrones) y llenar la plantilla

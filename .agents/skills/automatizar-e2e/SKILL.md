@@ -35,6 +35,16 @@ capa está en [pruebas-de-aceptacion.md](../../skills/desarrollo/references/meto
 
 Si `DEC-003` no fijó el tipo, **se pregunta** y se escribe ahí; la skill no elige.
 
+## Web y Electron: por Tarea, con el circuito de punta a punta
+
+Cuando el motor es Playwright (web o Electron) y la Historia tiene su **Tarea de prueba de punta a punta**, el
+trabajo va por ese circuito y no se repite acá: [[redactar-prueba-punta-a-punta]] la redacta,
+[[escribir-pruebas-punta-a-punta]] escribe los tests en la suite (`describe` con `#<Tarea>`, `[RN-…]` al final de
+cada título y, encima, la traza `Historia #<id> · Escenario: <título>` de abajo) y [[probar-punta-a-punta]] las
+corre y deja la evidencia (puerta: [[pruebas-punta-a-punta]]). El esqueleto de `bin/armar-e2e.py` y la
+cobertura de `bin/cobertura-e2e.py` siguen valiendo para armar y medir **por Historia**. Los demás motores (los de
+la tabla de arriba) siguen los pasos de esta skill.
+
 ## Dónde viven
 
 `qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones), versionadas en este repositorio (M-045): `tests/` (un archivo por

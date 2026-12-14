@@ -271,3 +271,24 @@ scripts usan el valor por defecto que declaran y lo dicen. **`DEC-005` no autori
 El método, en la skill `gestion-de-gitlab`.
 
 _Últ. modif.: 2026-12-01 — @equipo — propuesta del template, a decidir (M-051); configuración como código, ⚠ a decidir (M-057)_
+
+## DEC-011 — Pruebas de punta a punta: de desarrollo y de un equipo de QA propio
+
+**Estado:** ⚠ **A decidir: propuesta del template (M-108).** La decide el equipo (o quien instanció, en modo solo) y la
+escribe `cerebro-curator` con su «sí». Mientras una fila esté en `⚠`, rige lo que dice la columna «Recomendación» y lo
+que dependa de ella es `SIN DATOS`. **`DEC-005` no autoriza nada de lo que esta decisión fija.**
+
+| Tema | Recomendación (⚠ a decidir) | Decisión |
+|---|---|---|
+| Dónde viven las pruebas de punta a punta | `qa/e2e/` de este repositorio (con varias aplicaciones, `qa/<app>-e2e/`), versionadas (M-045); si QA tiene su propio repositorio, la variable de entorno `E2E_PROYECTO` lo apunta y `bin/repo-e2e.py` lo toma | — |
+| Quién las escribe y las corre | Las **de desarrollo**: el equipo que desarrolla, con la IA, por Tarea de prueba de punta a punta (`redactar-prueba-punta-a-punta` → `escribir-pruebas-punta-a-punta` → `probar-punta-a-punta`), con el motor de `DEC-003`, sólo cuando un dev lo pide | — |
+| Las pruebas automatizadas de un equipo de QA propio (otra herramienta, otro repositorio, otro equipo) | La IA **no las corre, no las escribe y no publica su resultado**: son de ese equipo. Ante un pedido ambiguo, se pregunta cuáles | — |
+| Ambientes de la corrida | **Local** y **el ambiente desplegado de pruebas** (el de `ambientes.md`); un ambiente real se toca sólo si figura en el inventario autorizado (GATE de SERVIDOR), y una prueba activa nunca va contra producción | — |
+| Cuándo se propone cerrar la Tarea de prueba | Sólo con la corrida en el ambiente desplegado en verde y sus pruebas mergeadas; el Estado lo cambia una persona | — |
+| Qué se publica en el tablero de `DEC-006` | Local: el informe (si el tablero admite adjuntar) y el comentario completo. Desplegado: sólo el comentario con las cifras, salvo una corrida pedida con datos de prueba. Externo: sólo las cifras. Una tarjeta congelada recibe sólo el comentario | — |
+| Adjuntar la evidencia en una tarjeta congelada | **No** (⚠ excepción a decidir: el GATE de TARJETA CONGELADA sólo admite el comentario) | — |
+
+El método, en la skill `pruebas-punta-a-punta`; los pasos, en `redactar-prueba-punta-a-punta`, `escribir-pruebas-punta-a-punta` y
+`probar-punta-a-punta`.
+
+_Últ. modif.: 2026-12-14 — @equipo — propuesta del template, a decidir (M-108)_

@@ -26,6 +26,44 @@ def raiz_repo():
     return RAIZ
 
 
+def es_repo_e2e(carpeta):
+    """Es la suite de pruebas de punta a punta si tiene su configuracion de Playwright. La carpeta del
+    molde (qa/plantillas/playwright) tambien la tiene, pero no es una suite: la descarta suites_e2e."""
+    return bool(carpeta) and os.path.isfile(os.path.join(carpeta, 'playwright.config.ts'))
+
+
+def suites_e2e(raiz=None):
+    """Las suites del repositorio: qa/e2e y qa/<app>-e2e (M-045) que son una suite (es_repo_e2e), con
+    qa/e2e primero. El molde, qa/plantillas/, no cuenta."""
+    base = os.path.join(raiz or RAIZ, 'qa')
+    try:
+        nombres = sorted(os.listdir(base))
+    except OSError:
+        return []
+    suites = [os.path.join(base, n) for n in nombres if re.fullmatch(r'(?:[a-z0-9][a-z0-9.-]*-)?e2e', n)]
+    suites = [c for c in suites if es_repo_e2e(c)]
+    return sorted(suites, key=lambda c: (os.path.basename(c) != 'e2e', c))
+
+
+def repo_e2e(desde=None, entorno=None, app=None):
+    """La carpeta de la suite de punta a punta, o None si no esta (o si hay varias y no se dijo cual).
+    En orden: la variable de entorno E2E_PROYECTO (el repositorio propio de QA, con o sin copia local en
+    el Cerebro); qa/e2e del repositorio; y qa/<app>-e2e (la unica que haya, o la que dice `app`). Las
+    skills de punta a punta la usan desde ahi. Lo usan bin/repo-e2e.py y bin/lote.py."""
+    entorno = os.environ if entorno is None else entorno
+    propio = entorno.get('E2E_PROYECTO', '')
+    if propio:
+        return os.path.abspath(propio) if es_repo_e2e(propio) else None
+    suites = suites_e2e(desde)
+    if app:
+        suites = [c for c in suites if os.path.basename(c) in (app, app + '-e2e')]
+    if len(suites) == 1:
+        return os.path.abspath(suites[0])
+    if not app and suites and os.path.basename(suites[0]) == 'e2e':
+        return os.path.abspath(suites[0])      # qa/e2e es la de siempre, aunque haya otras
+    return None
+
+
 def indice_reglas(raiz=None):
     """{codigo: ruta_relativa_del_primer_archivo_donde_aparece}."""
     raiz = raiz or RAIZ

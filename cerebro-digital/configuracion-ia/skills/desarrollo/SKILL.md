@@ -24,7 +24,7 @@ se escribe, qué cuenta como evidencia, quién verifica y qué frena la entrega.
 del tablero define (**qué** hay que hacer: contrato, Escenarios, tests a escribir primero) manda
 antes; recién después entra esto.
 
-Atiende también la QA (`disenar-pruebas`, `automatizar-e2e`) y el desarrollo en paralelo (`desarrollar-asignadas`).
+Atiende también la QA (`disenar-pruebas`, `automatizar-e2e`, y el circuito por Tarea de [[pruebas-punta-a-punta]]) y el desarrollo en paralelo (`desarrollar-asignadas`).
 Las skills de esta sección, con para qué sirve cada una: `references/indice-seccion.md` (lo genera
 `bin/puerta-skills.py`); leelo cuando el pedido no nombra la skill.
 

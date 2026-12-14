@@ -99,6 +99,7 @@ de empezar y acotar el alcance de la auditoría.
 python bin/auditar-tarea.py <tarea.html> --historia <criterios-del-padre.html> --json
 ```
 
+(**Una Tarea de prueba de punta a punta** —Actividad `Testing`, título «Prueba de punta a punta: …»— se audita con `--titulo "<título>" --actividad Testing`: el script usa su plantilla y los chequeos `E2E-n`; sin esos dos datos la mide con la plantilla general y lo avisa.)
 (La Tarea y los Criterios del padre van como archivos: en modo lote son los borradores; si no,
 se guardan desde el tablero.) El script hace los chequeos de **conteo y forma**: secciones,
 numeración, Escenarios del padre contra la tabla y la línea «No cubre», reglas que existen,
