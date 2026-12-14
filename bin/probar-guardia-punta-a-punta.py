@@ -263,6 +263,185 @@ with tempfile.TemporaryDirectory() as tmp:
     esperar("entrada rota", g.revisar("{no es json", marca, ahora), 0)
     esperar("sin tool_input", g.revisar(json.dumps({"tool_name": "Bash"}), marca, ahora), 0)
 
+# ---------------------------------------------------------------------------------------------------------------------
+# M-108: el ambiente de la corrida. Sin ambiente desplegado autorizado se prueba en local (lo decide el dev); la marca guarda el
+# ambiente elegido, y el desplegado exige el OK de bin/activo-autorizado.py para la URL de E2E_URL_DESA.
+# ---------------------------------------------------------------------------------------------------------------------
+CABECERA = ("| Alias | Tipo | Ambiente | Destino | Expuesto a internet | Criticidad | Nivel máximo para la IA | Pruebas dinámicas | "
+            "Ventana de cambios | Dueño (rol) |\n|---|---|---|---|---|---|---|---|---|---|\n")
+URL_DESA = "https://desa.example.test"
+FILAS_INV = (
+    f"| `app-desa` | url | prueba | {URL_DESA} | sí | media | N0 | activo | | producto |\n"
+    "| `app-pasiva` | url | prueba | https://pasiva.example.test | sí | media | N0 | pasivo | | producto |\n"
+    "| `app-prod` | url | produccion | https://prod.example.test | sí | alta | N0 | activo | | producto |\n"
+    "| `app-ajena` | url | prueba | https://ajena.example.test | sí | media | N0 | activo | | producto |\n"
+)
+
+
+def escribir_archivo(ruta, texto):
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+        f.write(texto)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    raiz = os.path.join(tmp, "raiz")
+    suite = os.path.join(raiz, "qa", "e2e")
+    escribir_archivo(os.path.join(suite, "playwright.config.ts"), "// suite\n")
+    escribir_archivo(os.path.join(raiz, "cerebro-digital", "modulo-a", "operacion", "inventario.md"),
+                     "---\nid: inventario\n---\n\n" + CABECERA + FILAS_INV)
+    entorno_env = os.path.join(suite, ".env")
+    marca = os.path.join(tmp, ".claude", "guardia.json")
+    ahora = dt.datetime(2026, 12, 14, 12, 0, tzinfo=dt.timezone.utc)
+    VACIO = {}   # el entorno del hook, sin AMBIENTE ni URLs
+
+    def corrida(comando, cwd=suite):
+        return json.dumps({"tool_name": "Bash", "cwd": cwd, "tool_input": {"command": comando}})
+
+    reloj = [ahora]
+
+    def revisar_(comando, cwd=suite, base=VACIO):
+        return g.revisar_con_motivo(corrida(comando, cwd), marca, reloj[0], raiz, base)
+
+    def con_marca(ambiente=None, url=""):
+        d = {"desde": ahora.isoformat()}
+        if ambiente is not None:
+            d.update({"ambiente": ambiente, "url": url})
+        escribir_archivo(marca, json.dumps(d))
+
+    def ambiente_(comando, cwd=suite, base=VACIO):
+        cs = g.analizar(comando, cwd)
+        return g.ambiente_de(cs[0], raiz, base) if cs else None
+
+    # --- qué ambiente va a tener la corrida
+    escribir_archivo(entorno_env, f"# la suite\nE2E_URL_DESA={URL_DESA}\n")
+    esperar("sin AMBIENTE: local", ambiente_("npm test"), ("local", ""))
+    esperar("AMBIENTE=desa delante del comando: desa y su URL", ambiente_("AMBIENTE=desa node scripts/evidencia.mjs 12"), ("desa", URL_DESA))
+    esperar("AMBIENTE=DESA (mayusculas): desa", ambiente_("AMBIENTE=DESA npm test"), ("desa", URL_DESA))
+    esperar("$env:AMBIENTE='desa'; en un tramo anterior (PowerShell)", ambiente_("$env:AMBIENTE='desa'; npm test"), ("desa", URL_DESA))
+    esperar("$env:AMBIENTE = 'desa' con espacios (PowerShell)", ambiente_("$env:AMBIENTE = 'desa'; node scripts/correr.mjs"), ("desa", URL_DESA))
+    esperar("export AMBIENTE=desa && (bash)", ambiente_("export AMBIENTE=desa && npm test"), ("desa", URL_DESA))
+    esperar("set AMBIENTE=desa&& (cmd)", ambiente_("set AMBIENTE=desa&& npm test"), ("desa", URL_DESA))
+    esperar("AMBIENTE=desa en un tramo propio de bash", ambiente_("AMBIENTE=desa; npx playwright test"), ("desa", URL_DESA))
+    esperar("AMBIENTE=local delante pisa al .env con desa", (escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n"), ambiente_("AMBIENTE=local npm test"))[1], ("local", ""))
+    esperar("el .env con AMBIENTE=desa y sin nada en el comando: desa", ambiente_("npm test"), ("desa", URL_DESA))
+    esperar("AMBIENTE='desa' con comillas y comentario en el .env", (escribir_archivo(entorno_env, f"AMBIENTE='desa'   # el desplegado\nexport E2E_URL_DESA=\"{URL_DESA}\"\n"), ambiente_("npm test"))[1], ("desa", URL_DESA))
+    esperar("el entorno del hook (AMBIENTE) pisa al .env", ambiente_("npm test", base={"AMBIENTE": "local"}), ("local", ""))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    esperar("E2E_BASE_URL de otra maquina con AMBIENTE=local: externo", ambiente_("E2E_BASE_URL=https://ajena.example.test npm test"), ("externo", "https://ajena.example.test"))
+    esperar("E2E_BASE_URL a localhost: sigue siendo local", ambiente_("E2E_BASE_URL=http://localhost:3000 npm test"), ("local", ""))
+    esperar("AMBIENTE=desa con E2E_BASE_URL: la URL que cuenta es la de E2E_BASE_URL", ambiente_("AMBIENTE=desa E2E_BASE_URL=https://ajena.example.test npm test"), ("desa", "https://ajena.example.test"))
+    esperar("AMBIENTE=desa sin E2E_URL_DESA en ningun lado: desa sin URL", (escribir_archivo(entorno_env, "# vacio\n"), ambiente_("AMBIENTE=desa npm test"))[1], ("desa", ""))
+    esperar("un AMBIENTE que no existe no es local", ambiente_("AMBIENTE=prod npm test")[0], "prod")
+    esperar("parado en otra carpeta, el .env de la suite sale de --prefix", ambiente_("AMBIENTE=desa npm --prefix qa/e2e test", raiz)[0], "desa")
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+
+    # --- npm run auth:login es una corrida (abre el navegador contra la app)
+    for c in ("npm run auth:login", "pnpm auth:login", "pnpm run auth:login", "yarn run auth:login", "corepack pnpm run auth:login"):
+        esperar(f"auth:login en la suite es una corrida: {c}", g.es_corrida(c, suite), True)
+        esperar(f"auth:login en otro proyecto no lo es: {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+    esperar("npm --prefix qa/e2e run auth:login es una corrida", g.es_corrida("npm --prefix qa/e2e run auth:login", raiz), True)
+    esperar("auth:login sin marca: frena", revisar_("npm run auth:login")[0], 2)
+    con_marca("local", "")
+    esperar("auth:login con marca de local: pasa", revisar_("npm run auth:login")[0], 0)
+    esperar("auth:login con AMBIENTE=desa y marca de local: frena", revisar_("AMBIENTE=desa npm run auth:login")[0], 2)
+
+    # --- revisar: la marca autoriza un ambiente y una URL
+    esperar("marca de local, corrida local: pasa", revisar_("npm test")[0], 0)
+    cod, msg = revisar_("AMBIENTE=desa node scripts/evidencia.mjs 12")
+    esperar("marca de local, AMBIENTE=desa en el comando: frena y dice por que", (cod, "la marca es de local" in msg, URL_DESA in msg), (2, True, True))
+    esperar("marca de local, AMBIENTE=desa en un export: frena", revisar_("export AMBIENTE=desa && npm test")[0], 2)
+    esperar("marca de local, $env:AMBIENTE='desa' (PowerShell): frena", revisar_("$env:AMBIENTE='desa'; node scripts/evidencia.mjs 12")[0], 2)
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    esperar("marca de local, AMBIENTE=desa en el .env de la suite: frena", revisar_("npm test")[0], 2)
+    esperar("marca de local, AMBIENTE=desa en el .env pero el comando lo pisa con local: pasa", revisar_("AMBIENTE=local npm test")[0], 0)
+    con_marca(None)
+    esperar("una marca vieja (sin ambiente) vale como local: no habilita desa", revisar_("npm test")[0], 2)
+    esperar("una marca vieja (sin ambiente) deja correr en local", revisar_("AMBIENTE=local npm test")[0], 0)
+    con_marca("desa", URL_DESA)
+    esperar("marca de desa con su URL, AMBIENTE=desa: pasa", revisar_("npm test")[0], 0)
+    esperar("marca de desa con su URL (con barra y mayusculas en el host): pasa", (con_marca("desa", "HTTPS://Desa.Example.test/"), revisar_("npm test")[0])[1], 0)
+    con_marca("desa", "https://otra.example.test")
+    cod, msg = revisar_("npm test")
+    esperar("marca de desa para otra URL: frena", (cod, "otra URL" in msg), (2, True))
+    con_marca("desa", URL_DESA)
+    escribir_archivo(entorno_env, "AMBIENTE=desa\nE2E_URL_DESA=https://cambiada.example.test\n")
+    esperar("la URL del .env cambio despues de marcar: frena", revisar_("npm test")[0], 2)
+    esperar("E2E_BASE_URL a otra URL con la marca de desa: frena", revisar_("E2E_BASE_URL=https://ajena.example.test npm test")[0], 2)
+    escribir_archivo(entorno_env, "AMBIENTE=desa\n")
+    cod, msg = revisar_("npm test")
+    esperar("AMBIENTE=desa sin E2E_URL_DESA: frena aunque haya marca de desa", (cod, "E2E_URL_DESA" in msg), (2, True))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    esperar("marca de desa y una corrida local: pasa", revisar_("npm test")[0], 0)
+    con_marca("externo", "https://ajena.example.test")
+    esperar("marca externo para esa URL: pasa", revisar_("E2E_BASE_URL=https://ajena.example.test npm test")[0], 0)
+    esperar("marca externo y AMBIENTE=desa: frena", revisar_("AMBIENTE=desa npm test")[0], 2)
+    con_marca("local", "")
+    esperar("marca de local y una URL externa: frena", revisar_("E2E_BASE_URL=https://ajena.example.test npm test")[0], 2)
+    esperar("un comando que no es una corrida nunca se frena por el ambiente", revisar_("AMBIENTE=desa git status")[0], 0)
+    esperar("una corrida listada (--list) con AMBIENTE=desa no se frena", revisar_("AMBIENTE=desa npx playwright test --list")[0], 0)
+    esperar("AMBIENTE=desa en otra carpeta que no es la suite, no es una corrida", revisar_("AMBIENTE=desa npm test", "C:/x/proyecto/front/app")[0], 0)
+    try:
+        os.remove(marca)
+    except OSError:
+        pass
+    esperar("sin marca, AMBIENTE=desa: frena con el mensaje de siempre", revisar_("AMBIENTE=desa npm test"), (2, g.MENSAJE))
+
+    # --- marcar: el desplegado exige el OK de bin/activo-autorizado.py para la URL de E2E_URL_DESA
+    def marcar_(ambiente="local", url="", base=VACIO, raiz_=None):
+        return g.marcar(marca, ambiente, url, suite, raiz_ or raiz, "", base)
+
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    cod, msg = marcar_()
+    d = g.marca_datos(marca)
+    esperar("marcar (local): escribe la marca con ambiente local", (cod, d.get("ambiente"), d.get("url"), g.marca_vigente(marca, ahora=dt.datetime.now(dt.timezone.utc))), (0, "local", "", True))
+    cod, msg = marcar_("desa")
+    d = g.marca_datos(marca)
+    esperar("marcar desa con la URL del .env en el inventario (activo, no produccion): escribe la marca con su URL",
+            (cod, d.get("ambiente"), d.get("url")), (0, "desa", URL_DESA))
+    os.remove(marca)
+    escribir_archivo(entorno_env, "# sin URL\n")
+    cod, msg = marcar_("desa")
+    esperar("marcar desa sin E2E_URL_DESA: 3 y no escribe nada, y se ofrece local", (cod, os.path.exists(marca), "local" in msg), (3, False, True))
+    cod, msg = marcar_("desa", "https://ajena.example.test")
+    esperar("marcar desa con una URL pasada a mano no la usa (sigue sin URL del .env): 3", (cod, os.path.exists(marca)), (3, False))
+    escribir_archivo(entorno_env, "E2E_URL_DESA=https://nadie.example.test\n")
+    cod, msg = marcar_("desa")
+    esperar("marcar desa con una URL que no figura en el inventario: 1 y no escribe", (cod, os.path.exists(marca), "inventario" in msg), (1, False, True))
+    escribir_archivo(entorno_env, "E2E_URL_DESA=https://pasiva.example.test\n")
+    esperar("marcar desa con una fila que sólo admite pruebas pasivas (la suite escribe datos): 1", (marcar_("desa")[0], os.path.exists(marca)), (1, False))
+    escribir_archivo(entorno_env, "E2E_URL_DESA=https://prod.example.test\n")
+    esperar("marcar desa contra produccion: 1, nunca", (marcar_("desa")[0], os.path.exists(marca)), (1, False))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    esperar("marcar desa con la URL en el entorno del hook en lugar del .env: usa la del entorno", marcar_("desa", base={"E2E_URL_DESA": "https://nadie.example.test"})[0], 1)
+    sin_inventario = os.path.join(tmp, "otra-raiz")
+    escribir_archivo(os.path.join(sin_inventario, "cerebro-digital", "modulo-a", "x.md"), "x\n")
+    cod, msg = marcar_("desa", raiz_=sin_inventario)
+    esperar("marcar desa sin inventario: SIN DATOS (2), no escribe", (cod, os.path.exists(marca)), (2, False))
+    cod, msg = g.marcar(marca, "desa", "", suite, raiz, "", VACIO, script=os.path.join(tmp, "no-existe.py"))
+    esperar("marcar desa con el script del inventario que no corre: SIN DATOS (2), no escribe", (cod, os.path.exists(marca)), (2, False))
+    esperar("marcar externo sin --url: 3", marcar_("externo")[0], 3)
+    cod, msg = marcar_("externo", "https://ajena.example.test")
+    d = g.marca_datos(marca)
+    esperar("marcar externo con una URL del inventario: escribe la marca", (cod, d.get("ambiente"), d.get("url")), (0, "externo", "https://ajena.example.test"))
+    os.remove(marca)
+    esperar("marcar externo con una URL que no figura: 1", (marcar_("externo", "https://nadie.example.test")[0], os.path.exists(marca)), (1, False))
+    esperar("marcar con un ambiente que no existe: 3", marcar_("produccion")[0], 3)
+
+    # --- de punta a punta: marcar desa y recien ahi se corre el desplegado (la marca la escribe `marcar` con la hora real)
+    reloj[0] = dt.datetime.now(dt.timezone.utc)
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    esperar("el .env pide desa y no hay marca: frena", revisar_("npm test")[0], 2)
+    esperar("marcar local no alcanza", (marcar_("local")[0], revisar_("npm test")[0]), (0, 2))
+    esperar("marcar desa autoriza esa corrida", (marcar_("desa")[0], revisar_("npm test")[0], revisar_("npm run auth:login")[0]), (0, 0, 0))
+    esperar("la marca de desa deja correr lo local con AMBIENTE=local", revisar_("AMBIENTE=local npm test")[0], 0)
+
+    # --- el script como lo llama la skill (marcar sin argumentos y estado)
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(AQUI, "guardia-punta-a-punta.py"), "marcar", "--ambiente", "oro"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    esperar("el script: un ambiente que no existe sale con 3 y no toca la marca real", r.returncode, 3)
+
 if fallas:
     print(f"FALLAN {len(fallas)} caso(s):")
     for f in fallas:

@@ -12,7 +12,7 @@ respuestas, el comando que corre las pruebas se frena.
 Antes, sin preguntar:
 
 - Leer del `.env` de la suite **sólo estas variables**, con este patrón exacto:
-  `^(AMBIENTE|E2E_(VELOCIDAD|SIN_PANTALLA|IA|IA_FUERA_DE_LOCAL|IA_MODELO|IA_TIMEOUT|IA_RESUMEN|ABRIR_INFORME|LENTITUD|PAUSA_PASO|BASE_URL|API_URL|RUTA_BACK|RUTA_FRONT|IGNORAR_HTTPS|CANAL|AUTH|AUTH_HORAS))=`.
+  `^(AMBIENTE|E2E_(VELOCIDAD|SIN_PANTALLA|IA|IA_FUERA_DE_LOCAL|IA_MODELO|IA_TIMEOUT|IA_RESUMEN|ABRIR_INFORME|LENTITUD|PAUSA_PASO|URL_DESA|BASE_URL|API_URL|RUTA_BACK|RUTA_FRONT|IGNORAR_HTTPS|CANAL|AUTH|AUTH_HORAS))=`.
   Ninguna es una credencial; un patrón más amplio las traería (por ejemplo, `E2E_USUARIO` o `E2E_CLAVE`). **El
   `.env` se lee con la terminal**, porque está en `.gitignore` y algunas herramientas no lo dejan leer con la
   herramienta de archivos:
@@ -40,8 +40,9 @@ orden, con la recomendación en cada una, y **se termina el turno sin correr nad
 > 2. **¿En qué ambiente?**
 >    a. Local (recomendado): tu máquina, con datos de prueba. Se deja la evidencia en la tarjeta, pero **el
 >       cierre se propone recién con la prueba en el ambiente desplegado**.
->    b. El ambiente desplegado de pruebas (el de `arquitectura/ambientes.md`). Si todo pasa, te propongo el
->       cierre. Como usa los datos de su base, a la tarjeta va sólo un comentario con las cifras, sin el informe.
+>    b. El ambiente desplegado de pruebas (el de `arquitectura/ambientes.md`), **sólo si su dirección está en el
+>       inventario autorizado**: antes de armar esta pregunta lo verifico (abajo); si no está, te lo digo y te
+>       ofrezco correr en local, y lo decidís vos. Si todo pasa, te propongo el cierre. Como usa los datos de su base, a la tarjeta va sólo un comentario con las cifras, sin el informe.
 >       Si esta corrida es con datos de prueba (mockeados), decímelo así, ahora, y va el comentario completo con
 >       el informe.
 >
@@ -69,9 +70,29 @@ solo, así que **la skill levanta back y front** con `entorno-local.mjs`, paso 4
 desplegado, `AMBIENTE=desa` con la URL de `E2E_URL_DESA` (y, si hace falta pisarla, `E2E_BASE_URL` con esa misma).
 
 **Un ambiente que corre contra algo real** (cualquier URL que no sea de esta máquina) se toca **sólo si figura en
-el inventario autorizado** (GATE de SERVIDOR de [[AGENTS]]: `bin/activo-autorizado.py`), por su alias exacto. Si
-no figura o no se puede saber, no se corre. Una prueba dinámica **nunca es activa contra producción** (GATE de
-PRUEBA ACTIVA).
+el inventario autorizado** (GATE de SERVIDOR de [[AGENTS]]: `bin/activo-autorizado.py`). Si no figura o no se
+puede saber, no se corre. Una prueba dinámica **nunca es activa contra producción** (GATE de PRUEBA ACTIVA), y la
+suite escribe datos, así que cuenta como **activa**. Lo hace cumplir un script, no esta skill: ver el punto siguiente.
+
+**Si el dev elige el ambiente desplegado (respuesta 2b), antes de seguir** se verifica con el script la URL de
+`E2E_URL_DESA` (la que leyó la skill del `.env`, nunca una que escriba la persona ni el modelo):
+
+```
+python -I bin/activo-autorizado.py --url "<E2E_URL_DESA>" --prueba activo
+```
+
+- **Sale 0:** la URL es el Destino exacto de una fila de tipo `url` del inventario, que admite pruebas activas y no es
+  producción. Se sigue con el chequeo de que responde (abajo) y, en el paso 4, `marcar --ambiente desa` repite esta
+  verificación y guarda el ambiente en la marca.
+- **No hay `E2E_URL_DESA` en el `.env`, no figura en el inventario (sale 1) o da SIN DATOS (sale 2; también si el
+  inventario está vacío, como nace el del template):** **no se corre contra ese ambiente.** Se le dice al dev, en
+  criollo y con el motivo, y se le ofrece correr en local; **lo decide él en el momento**, y se termina el turno
+  esperando su respuesta. Ejemplo: *«No puedo correr contra el ambiente desplegado: su dirección no figura en el
+  inventario de activos autorizados (el script dice: ‹motivo›). ¿Corro en local, con datos de prueba? Si querés
+  el desplegado, primero hay que cargar esa dirección en el inventario (lo hace una persona).»* No se pasa al
+  desplegado «para probar» ni se cambia solo a local.
+- **La corrida externa** (una `E2E_BASE_URL` que no es de `localhost`) tiene la misma barrera: su URL se verifica con
+  el mismo comando y, en el paso 4, `marcar --ambiente externo --url <esa URL>`.
 
 **Si la respuesta 2 es el desplegado**, antes de seguir se verifica que responda, con un comando que anda igual en
 bash y en PowerShell:

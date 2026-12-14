@@ -2,10 +2,20 @@
 
 Paso 4 de [probar-punta-a-punta](../SKILL.md). Todos los comandos, con la suite como directorio de trabajo.
 
-- **Primero, la marca de la guardia**, con las respuestas del paso 1 y el «sí» de la lista del paso 2:
-  `bash bin/guardia-punta-a-punta.sh marcar` (desde la raíz del repositorio). Habilita las corridas por 120
-  minutos; sin ella, el hook de `.claude/settings.json` frena `evidencia.mjs`, `correr.mjs` y el motor. **Nunca se
-  escribe sin las respuestas de la persona**: escribirla para destrabar un comando frenado es saltear la skill.
+- **Primero, la marca de la guardia**, con las respuestas del paso 1 y el «sí» de la lista del paso 2, **con el
+  ambiente elegido** (desde la raíz del repositorio):
+  - local: `bash bin/guardia-punta-a-punta.sh marcar --ambiente local`;
+  - el ambiente desplegado: `bash bin/guardia-punta-a-punta.sh marcar --ambiente desa`. Lee la URL de `E2E_URL_DESA` del `.env`
+    de la suite y exige el OK de `bin/activo-autorizado.py` (inventario autorizado, pruebas activas, no producción). **Si sale con
+    1, 2 o 3, no se escribió la marca y no se corre contra ese ambiente**: se le dice al dev el motivo que imprime y se le ofrece
+    local, y decide él (paso 1);
+  - una corrida externa: `bash bin/guardia-punta-a-punta.sh marcar --ambiente externo --url <la URL exacta>`, con la misma regla.
+
+  Habilita las corridas de **ese ambiente** (y las locales) por 120 minutos; sin ella, o con una de otro ambiente o de otra URL,
+  el hook de `.claude/settings.json` frena `evidencia.mjs`, `correr.mjs`, `npm run auth:login` y el motor: una corrida con
+  `AMBIENTE=desa` (en el comando o en el `.env` de la suite) no pasa con una marca de local. **Nunca se escribe sin las respuestas
+  de la persona**: escribirla para destrabar un comando frenado es saltear la skill. `npm run auth:login` (abre el navegador
+  contra la app) también pasa por esta marca y por esta pregunta de ambiente.
 - **La rama y el commit con que se corre**, anotados antes de cada Tarea (cambian si una Tarea se corre desde su
   rama, paso 2): `git branch --show-current` y `git rev-parse HEAD`. Van al cierre y deciden la propuesta de
   cierre (paso 6).

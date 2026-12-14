@@ -154,6 +154,34 @@ def main():
     rc, out = correr()
     caso('el script: sin --alias ni --listar, SIN DATOS', rc == 2)
 
+    # M-108 cierre: por la URL exacta del Destino (la URL del ambiente desplegado de una suite), no por el alias
+    bu = inventario.buscar_url
+    e, a_, m = bu(inv, 'https://prueba.example.com')
+    caso('por URL: la URL exacta de una fila de tipo url la encuentra (OK, su alias)', e == 'OK' and a_['alias'] == 'app-prueba', m)
+    caso('por URL: una barra al final y el host en mayusculas son la misma URL', bu(inv, 'HTTPS://Prueba.Example.com/')[0] == 'OK')
+    caso('por URL: otro camino u otro host no es la misma (FRENA)', all(bu(inv, u)[0] == 'FRENA' for u in (
+        'https://prueba.example.com/otra', 'https://prueba.example.com:8443', 'https://prueba.example.org', 'http://prueba.example.com')))
+    caso('por URL: una URL que no figura FRENA y lo dice', bu(inv, 'https://nadie.example.com')[0] == 'FRENA' and 'no figura' in bu(inv, 'https://nadie.example.com')[2])
+    caso('por URL: vacia o sin esquema: SIN DATOS, nunca OK', bu(inv, '')[0] == 'SIN DATOS' and bu(inv, 'prueba.example.com')[0] == 'SIN DATOS')
+    caso('por URL: un servidor cuyo Destino no es una URL no se encuentra por URL', bu(inv, 'web-prueba-1')[0] == 'SIN DATOS')
+    caso('por URL: sin inventario, SIN DATOS', bu(os.path.join(tmp, 'no.md'), 'https://prueba.example.com')[0] == 'SIN DATOS')
+    dup = escribir(os.path.join(tmp, 'cerebro-digital', 'modulo-d', 'operacion', 'inventario.md'),
+                   '# Inv\n\n' + CABECERA + '| `a` | url | prueba | https://dup.example.com | no | baja | N0 | activo | | x |\n'
+                   '| `b` | url | prueba | https://dup.example.com/ | no | baja | N0 | activo | | x |\n')
+    caso('por URL: la misma URL en dos filas es SIN DATOS (no se sabe cual vale)', bu(dup, 'https://dup.example.com')[0] == 'SIN DATOS')
+    rc, out = correr('--url', 'https://prueba.example.com', '--prueba', 'pasivo', '--raiz', tmp, '--modulo', 'modulo-a')
+    caso('el script --url: la URL de una fila con pruebas pasivo, y se pide pasivo: OK (0)', rc == 0 and 'app-prueba' in out, out[:300])
+    rc, out = correr('--url', 'https://prueba.example.com', '--prueba', 'activo', '--raiz', tmp, '--modulo', 'modulo-a')
+    caso('el script --url: se pide activo y la fila dice pasivo: FRENA (1)', rc == 1, out[:300])
+    rc, out = correr('--url', 'https://activa.example.com', '--prueba', 'activo', '--raiz', tmp, '--modulo', 'modulo-a')
+    caso('el script --url: una fila con pruebas activo y ambiente de prueba, activo: OK (0)', rc == 0, out[:300])
+    rc, out = correr('--url', 'https://www.example.com', '--prueba', 'activo', '--raiz', tmp, '--modulo', 'modulo-a')
+    caso('el script --url: produccion, activo: FRENA (1), nunca', rc == 1 and 'produccion' in out, out[:300])
+    rc, out = correr('--url', 'https://nadie.example.com', '--prueba', 'activo', '--raiz', tmp, '--modulo', 'modulo-a')
+    caso('el script --url: una URL que no figura: FRENA (1)', rc == 1 and 'no figura' in out, out[:300])
+    rc, out = correr('--url', 'https://prueba.example.com', '--alias', 'app-prueba', '--raiz', tmp, '--modulo', 'modulo-a')
+    caso('el script: --alias y --url juntos: SIN DATOS (2)', rc == 2, out[:200])
+
     raiz = os.path.dirname(AQUI)
     plantilla = os.path.join(raiz, 'cerebro-digital', 'modulo-ejemplo', 'operacion', 'inventario.md')
     if os.path.isfile(plantilla):

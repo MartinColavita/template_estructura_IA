@@ -200,6 +200,34 @@ def buscar(ruta, alias):
     return OK, iguales[0], ''
 
 
+def normalizar_url(url):
+    """La URL para compararla EXACTA: sin espacios, sin barras al final y sin distinguir mayusculas del esquema y el host.
+    (El camino de la URL si distingue: no se compara a ojo.)"""
+    u = (url or '').strip()
+    m = re.match(r'^(https?://[^/?#]+)(.*)$', u, re.I)
+    if not m:
+        return u
+    return (m.group(1).lower() + m.group(2)).rstrip('/')
+
+
+def buscar_url(ruta, url):
+    """(estado, activo, motivo): la fila de tipo url del inventario cuyo Destino es EXACTAMENTE esa URL (una sola).
+    Es lo que pasa cuando lo que se tiene es una URL y no un alias (la URL del ambiente desplegado de una suite)."""
+    if not re.match(r'^https?://[^\s/]+', (url or '').strip(), re.I):
+        return SIN_DATOS, None, 'no hay una URL (http o https) para buscar en el inventario'
+    activos, motivo = cargar(ruta)
+    if activos is None:
+        return SIN_DATOS, None, motivo
+    buscada = normalizar_url(url)
+    iguales = [a for a in activos if a['tipo'] == 'url' and normalizar_url(a['destino']) == buscada]
+    if len(iguales) > 1:
+        return SIN_DATOS, None, 'la URL figura en %d filas del inventario (%s): no se puede saber cual vale' % (
+            len(iguales), ', '.join(a['alias'] for a in iguales))
+    if not iguales:
+        return FRENA, None, 'esa URL no figura como Destino de ninguna fila de tipo url del inventario autorizado: para la IA no existe, ni para leerla'
+    return OK, iguales[0], ''
+
+
 def autorizar(ruta, alias, nivel='N0'):
     """(estado, activo, motivo) para tocar <alias> con el nivel pedido (N0 leer, N1, N2)."""
     if nivel == 'N3':

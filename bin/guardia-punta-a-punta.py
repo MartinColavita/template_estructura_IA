@@ -2,7 +2,7 @@
 """Guardia de las pruebas de punta a punta: ninguna corrida de la suite sin la tanda de preguntas.
 
     python bin/guardia-punta-a-punta.py revisar   # hook PreToolUse de Claude Code (lee el JSON por stdin)
-    python bin/guardia-punta-a-punta.py marcar    # la skill probar-punta-a-punta, con las preguntas contestadas
+    python bin/guardia-punta-a-punta.py marcar [--ambiente local|desa|externo] [--url <url>]   # la skill probar-punta-a-punta, con las preguntas contestadas
     python bin/guardia-punta-a-punta.py limpiar   # la skill, al terminar la corrida
     python bin/guardia-punta-a-punta.py estado    # dice si hay una marca vigente
 
@@ -52,22 +52,44 @@ Límites conocidos (lo que esta guardia NO ve; la regla sigue siendo entrar por 
     una carpeta, así que no se sabe si es la suite (fuera de la suite, mientras el comando y la carpeta de trabajo no sean
     la suite, no se frena).
 
+AMBIENTE de la corrida (M-108, decisión del dueño: sin ambiente desplegado autorizado se prueba en local, y lo decide el dev).
+La marca guarda el ambiente elegido: `marcar` (o `marcar --ambiente local`) habilita sólo corridas locales; `marcar --ambiente desa`
+habilita el ambiente desplegado **sólo si** la URL de `E2E_URL_DESA` (la del `.env` de la suite o del entorno, nunca una que se pase
+a mano) es el Destino exacto de una fila de tipo url del inventario autorizado y esa fila admite pruebas activas (la suite escribe
+datos) y no es producción: lo decide `bin/activo-autorizado.py --url <url> --prueba activo`. Sin `E2E_URL_DESA`, sin esa fila o con
+SIN DATOS, `marcar` no escribe la marca (sale con 1 o 2) y la skill le dice al dev que no se corre contra ese ambiente y le ofrece
+correr en local. `marcar --ambiente externo --url <url>` hace lo mismo para una corrida contra otra URL (`E2E_BASE_URL`).
+`revisar` mira el ambiente que va a tener la corrida: `AMBIENTE=` del propio tramo (o `$env:AMBIENTE=` / `export` / `set` de un tramo
+anterior), el entorno del hook o el `.env` de la suite (en ese orden; sin nada, `local`), y una `E2E_BASE_URL` que no sea de esta máquina
+vuelve la corrida `externo`. Una corrida que no es local sin una marca de ese ambiente y de **esa URL** se frena, aunque la marca esté
+vigente: una marca de `local` no habilita `AMBIENTE=desa`, y una de `desa` no vale si la URL cambió. También cuenta como corrida
+`npm run auth:login` (abre el navegador contra la app).
+Límites de esto: la URL de la API (`E2E_API_URL`) no se compara; un ambiente que sale de un `.env` que no es el de la suite ni del
+entorno del hook (un `node --env-file=otro.env`) no se ve.
+
 Códigos de `revisar`: 0 deja pasar; 2 frena (Claude Code muestra el motivo de stderr al modelo).
 Si el JSON del hook no se entiende, deja pasar: una guardia rota no puede frenar todos los
 comandos. Si el motor falla de otra forma, el envoltorio .sh frena lo que parece una corrida.
 """
 
+import argparse
 import datetime as dt
 import json
 import os
 import posixpath
 import re
 import shlex
+import subprocess
 import sys
+from urllib.parse import urlsplit
 
 VIGENCIA_MINUTOS = 120
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARCA = os.path.join(RAIZ, ".claude", "guardia-punta-a-punta.json")
+ACTIVO = os.path.join(RAIZ, "bin", "activo-autorizado.py")
+AMBIENTES_MARCA = ("local", "desa", "externo")
+# De todo el entorno sólo se miran estas variables (el ambiente de la corrida y su URL).
+_CLAVES_ENTORNO = ("AMBIENTE", "E2E_URL_DESA", "E2E_BASE_URL")
 
 # La suite: qa/e2e o qa/<app>-e2e (M-045) en el comando o en la carpeta de trabajo, o la de E2E_PROYECTO
 # (el repositorio propio de QA). La carpeta del molde (qa/plantillas/playwright) no es una suite.
@@ -75,6 +97,8 @@ _E2E = re.compile(r"(?:^|[\\/\s\"'=])qa[\\/](?:[\w.-]+-)?e2e(?![\w-])", re.I)
 _SCRIPT_E2E = re.compile(r"(^|/)scripts/(evidencia|correr)\.mjs$", re.I)
 _CLI_PLAYWRIGHT = re.compile(r"@playwright/test/cli\.js$", re.I)
 _ASIGNACION = re.compile(r"^(\$env:)?[A-Za-z_][\w]*=", re.I)
+_ASIG_PARTES = re.compile(r"^(?:\$env:)?([A-Za-z_]\w*)=(.*)$", re.I | re.S)
+_ASIG_PS = re.compile(r"^\$env:([A-Za-z_]\w*)$", re.I)
 _HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1[^\n]*\n.*?^[ \t]*\2[ \t]*$", re.S | re.M)
 _SEPARADORES = {"&&", "||", ";", "|", "&", "\n", "(", ")", ";;", "|&"}
 _LANZADORES = {"--command", "-command", "-c", "/c"}
@@ -189,15 +213,15 @@ def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
             args = args[1:]
         if args and args[0].startswith("playwright") and args[1:2] == ["test"]:
             return True
-        if programa in ("pnpm", "yarn") and args and args[0] in ("test", "t", "tst"):
+        if programa in ("pnpm", "yarn") and args and args[0] in ("test", "t", "tst", "auth:login"):
             return True
-        return bool(programa in ("pnpm", "yarn") and args[:1] == ["run"] and args[1:2] and re.match(r"^(test|evidencia)\b", args[1]))
+        return bool(programa in ("pnpm", "yarn") and args[:1] == ["run"] and args[1:2] and re.match(r"^(test|evidencia|auth:login)\b", args[1]))
     if programa == "npm" and args:
         if args[0] in ("exec", "x") and args[1:2] and args[1].startswith("playwright") and args[2:3] == ["test"]:
             return True
         if args[0] in ("test", "t", "tst"):
             return True
-        return bool(args[0] in ("run", "run-script") and args[1:2] and re.match(r"^(test|evidencia)\b", args[1]))
+        return bool(args[0] in ("run", "run-script") and args[1:2] and re.match(r"^(test|evidencia|auth:login)\b", args[1]))
     return False
 
 
@@ -222,9 +246,68 @@ def es_corrida(comando, carpeta="", _profundidad=0):
     `carpeta` es el directorio de trabajo del hook (`cwd`): un `npm test` parado en la suite (qa/e2e)
     también es una corrida, aunque el comando no lo nombre.
     """
+    return bool(analizar(comando, carpeta, None, _profundidad))
+
+
+def _entorno_de(tramo):
+    """Las variables que fija un tramo que SOLO asigna (`export A=b`, `set A=b`, `$env:A='b'`, `$env:A = 'b'`, `A=b`), o None."""
+    t = list(tramo)
+    if t and t[0].lower() in ("export", "set", "declare", "typeset"):
+        t = t[1:]
+    res, i = {}, 0
+    while i < len(t):
+        m = _ASIG_PARTES.match(t[i])
+        if m:
+            res[m.group(1).upper()] = m.group(2)
+            i += 1
+            continue
+        ps = _ASIG_PS.match(t[i])
+        if ps and i + 2 < len(t) and t[i + 1] == "=":
+            res[ps.group(1).upper()] = t[i + 2]
+            i += 3
+            continue
+        return None
+    return res or None
+
+
+def _info_corrida(tramo, actual, acumulado):
+    """Del tramo que corre las pruebas: la carpeta donde corre y las variables de entorno que le tocan (las de los tramos
+    anteriores y las que lleva delante, `AMBIENTE=desa node scripts/evidencia.mjs 12`)."""
+    propias = {}
+    while tramo and (_ASIGNACION.match(tramo[0]) or tramo[0].lower() in ("exec", "call", "time")):
+        m = _ASIG_PARTES.match(tramo[0])
+        if m and _ASIGNACION.match(tramo[0]):
+            propias[m.group(1).upper()] = m.group(2)
+        tramo = tramo[1:]
+    if tramo and _programa(tramo[0]) == "corepack":
+        tramo = tramo[1:]
+    destino = None
+    if tramo:
+        programa, resto = _programa(tramo[0]), tramo[1:]
+        _, carpeta_cmd = _separar_carpeta(resto, programa)
+        if carpeta_cmd is not None:
+            destino = carpeta_cmd
+        elif programa == "node":
+            primero = next((t for t in resto if not t.startswith("-")), "")
+            ruta = primero.replace("\\", "/")
+            if _SCRIPT_E2E.search(ruta):
+                destino = posixpath.dirname(posixpath.dirname(ruta))
+    if destino is None or destino.replace("\\", "/").rstrip("/") in ("", "."):
+        carpeta = actual
+    else:
+        carpeta = _carpeta_tras_cd(actual, destino)
+    return {"carpeta": carpeta, "entorno": {**acumulado, **propias}}
+
+
+def analizar(comando, carpeta="", entorno=None, _profundidad=0):
+    """Las corridas de las pruebas que hace el comando: una lista de {"carpeta", "entorno"} (vacía si no corre ninguna).
+
+    La carpeta es donde cae cada corrida (la del hook, los `cd` encadenados, `--prefix`) y el entorno, las variables que le
+    tocan por una asignación del propio comando (`AMBIENTE=desa`, `$env:AMBIENTE='desa'`, `export`, `set`)."""
     if not comando or _profundidad > 3:
-        return False
+        return []
     actual = carpeta or ""  # la carpeta de trabajo, que un `cd` del propio comando va cambiando
+    acumulado = dict(entorno or {})
     sin_heredocs = _HEREDOC.sub("", comando)
     tokens = None
     for como_bash in (False, True):
@@ -242,28 +325,120 @@ def es_corrida(comando, carpeta="", _profundidad=0):
         # una comilla suelta y un Playwright de otro proyecto no se frena (limite: dentro de la suite, del lado seguro).
         # `--list` cuenta sólo en el mismo tramo que la corrida (hasta el próximo ; & | o salto de línea).
         if not (_es_contexto_e2e(comando) or _es_contexto_e2e(actual)):
-            return False
-        return bool(re.search(r"(\bnode\S*\s+\S*scripts[/\\](evidencia|correr)\.mjs|playwright\S*\s+test\b)(?![^;&|\n]*--list)",
-                              comando, re.I))
+            return []
+        if re.search(r"(\bnode\S*\s+\S*scripts[/\\](evidencia|correr)\.mjs|playwright\S*\s+test\b)(?![^;&|\n]*--list)",
+                     comando, re.I):
+            return [{"carpeta": actual, "entorno": acumulado}]
+        return []
+    corridas = []
     tramo = []
     for i, t in enumerate(tokens + ["\n"]):
         if t.lower() in _LANZADORES and i + 1 < len(tokens):
-            if es_corrida(tokens[i + 1], actual, _profundidad + 1):
-                return True
+            corridas.extend(analizar(tokens[i + 1], actual, acumulado, _profundidad + 1))
         if t in _SEPARADORES or set(t) <= set("();<>|&"):
             # El contexto es por tramo: la suite tiene que estar en ESTE tramo o en la carpeta que dejaron los `cd`.
             # Un `qa/e2e` en otro tramo (un mensaje de commit, un grep) no convierte en suite al resto.
             contexto_cwd = _es_contexto_e2e(actual)
             contexto_tramo = _es_contexto_e2e(" ".join(tramo))
             if _tramo_es_corrida(tramo, contexto_tramo or contexto_cwd, contexto_cwd):
-                return True
+                corridas.append(_info_corrida(tramo, actual, acumulado))
+            else:
+                nuevas = _entorno_de(tramo)
+                if nuevas:
+                    acumulado.update(nuevas)
             destino = _cd_a(tramo)
             if destino is not None:
                 actual = _carpeta_tras_cd(actual, destino)
             tramo = []
         else:
             tramo.append(t)
-    return False
+    return corridas
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# El ambiente de la corrida
+# ---------------------------------------------------------------------------------------------------------------------
+
+def _leer_env(ruta):
+    """Las variables de interés de un .env (KEY=VALUE, con o sin `export`, comillas y comentarios), en mayúsculas."""
+    try:
+        with open(ruta, encoding="utf-8-sig") as f:
+            lineas = f.read().splitlines()
+    except OSError:
+        return {}
+    res = {}
+    for linea in lineas:
+        linea = linea.strip()
+        if not linea or linea.startswith("#"):
+            continue
+        m = re.match(r"^(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*)$", linea)
+        if not m or m.group(1).upper() not in _CLAVES_ENTORNO:
+            continue
+        valor = m.group(2).strip()
+        entre_comillas = re.match(r"^(['\"])(.*?)\1", valor)
+        if entre_comillas:
+            valor = entre_comillas.group(2)
+        else:
+            valor = re.split(r"\s+#", valor, maxsplit=1)[0].strip()
+        res[m.group(1).upper()] = valor
+    return res
+
+
+def _suite_de(carpeta, raiz=RAIZ):
+    """La carpeta de la suite para leer su .env: la de la corrida si es una suite (tiene playwright.config.ts); si no, la que
+    da bin/repo-e2e.py (E2E_PROYECTO o qa/e2e de este repositorio). None si no se encuentra."""
+    candidatas = []
+    if carpeta:
+        candidatas.append(os.path.abspath(carpeta))
+    for c in candidatas:
+        if os.path.isfile(os.path.join(c, "playwright.config.ts")):
+            return c
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from auditoria import cerebro
+        return cerebro.repo_e2e(raiz)
+    except Exception:
+        return None
+    finally:
+        if sys.path and sys.path[0] == os.path.dirname(os.path.abspath(__file__)):
+            sys.path.pop(0)
+
+
+def _entorno_base():
+    return {k.upper(): v for k, v in os.environ.items() if k.upper() in _CLAVES_ENTORNO}
+
+
+def _es_de_esta_maquina(url):
+    try:
+        host = (urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return False
+    return host in ("localhost", "127.0.0.1", "::1")
+
+
+def _norm_url(url):
+    """La URL para compararla exacta (igual que bin/operacion/inventario.py): sin barras al final y con el host en minúsculas."""
+    u = (url or "").strip()
+    m = re.match(r"^(https?://[^/?#]+)(.*)$", u, re.I)
+    return (m.group(1).lower() + m.group(2)).rstrip("/") if m else u
+
+
+def ambiente_de(info, raiz=RAIZ, base=None):
+    """(ambiente, url) con que va a correr la corrida: `local`, `desa` o `externo` y la URL a la que le pega (vacía en local).
+    Prioridad: el comando (`AMBIENTE=desa node …`), el entorno del hook y el .env de la suite. Sin AMBIENTE, local."""
+    suite = _suite_de(info.get("carpeta", ""), raiz)
+    efectivo = _leer_env(os.path.join(suite, ".env")) if suite else {}
+    efectivo.update(_entorno_base() if base is None else base)
+    efectivo.update({k: v for k, v in info.get("entorno", {}).items() if k in _CLAVES_ENTORNO})
+    ambiente = (efectivo.get("AMBIENTE") or "").strip().lower() or "local"
+    base_url = (efectivo.get("E2E_BASE_URL") or "").strip()
+    if ambiente == "local":
+        if base_url and not _es_de_esta_maquina(base_url):
+            return "externo", base_url
+        return "local", ""
+    if ambiente == "desa":
+        return "desa", base_url or (efectivo.get("E2E_URL_DESA") or "").strip()
+    return ambiente, base_url  # un ambiente que no existe: la corrida falla sola, y la marca no lo habilita
 
 
 def _ahora():
@@ -283,17 +458,102 @@ def marca_vigente(ruta=MARCA, ahora=None):
     return dt.timedelta(0) <= edad <= dt.timedelta(minutes=VIGENCIA_MINUTOS)
 
 
-def revisar(entrada, ruta=MARCA, ahora=None):
-    """Devuelve 0 (pasa) o 2 (frena) para el JSON del hook PreToolUse."""
+def marca_datos(ruta=MARCA):
+    """El contenido de la marca ({} si no se lee). Una marca vieja, sin `ambiente`, vale como `local`."""
+    try:
+        with open(ruta, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+MENSAJE_AMBIENTE = (
+    "FRENADO por la guardia de las pruebas de punta a punta (bin/guardia-punta-a-punta.py).\n"
+    "Esta corrida va contra {donde} y la marca vigente no la autoriza ({motivo}).\n"
+    "Fuera de local se corre sólo si la URL figura en el inventario autorizado (GATE de SERVIDOR, bin/activo-autorizado.py) y la\n"
+    "persona lo eligió en la tanda de preguntas de la skill probar-punta-a-punta. Si no hay un ambiente desplegado autorizado, se\n"
+    "prueba en local, y eso lo decide el dev en el momento: pregúntaselo, no lo decidas por él."
+)
+
+
+def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None):
+    """(codigo, mensaje) para el JSON del hook PreToolUse: 0 pasa, 2 frena (con el motivo para el modelo)."""
     try:
         datos = json.loads(entrada)
         comando = (datos.get("tool_input") or {}).get("command") or ""
         carpeta = datos.get("cwd") or ""
     except (ValueError, AttributeError):
-        return 0
-    if not isinstance(comando, str) or not es_corrida(comando, str(carpeta)) or marca_vigente(ruta, ahora):
-        return 0
-    return 2
+        return 0, ""
+    if not isinstance(comando, str):
+        return 0, ""
+    corridas = analizar(comando, str(carpeta))
+    if not corridas:
+        return 0, ""
+    if not marca_vigente(ruta, ahora):
+        return 2, MENSAJE
+    marca = marca_datos(ruta)
+    de_la_marca = str(marca.get("ambiente") or "local").strip().lower()
+    for c in corridas:
+        ambiente, url = ambiente_de(c, raiz, base)
+        if ambiente == "local":
+            continue
+        donde = "el ambiente %s%s" % (ambiente, " (%s)" % url if url else "")
+        if not url:
+            return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="no hay una URL de ese ambiente: falta E2E_URL_DESA")
+        if de_la_marca != ambiente:
+            return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="la marca es de %s" % de_la_marca)
+        if _norm_url(marca.get("url")) != _norm_url(url):
+            return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="la marca se dio para otra URL")
+    return 0, ""
+
+
+def revisar(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None):
+    """Devuelve 0 (pasa) o 2 (frena) para el JSON del hook PreToolUse."""
+    return revisar_con_motivo(entrada, ruta, ahora, raiz, base)[0]
+
+
+def _autorizada_por_el_inventario(url, raiz=RAIZ, modulo="", script=ACTIVO):
+    """(codigo, texto): lo que dice bin/activo-autorizado.py de esa URL para una prueba activa (la suite escribe datos).
+    0 = autorizada, 1 = no, 2 = SIN DATOS (también si el script no corre)."""
+    orden = [sys.executable, "-I", script, "--url", url, "--prueba", "activo", "--raiz", raiz]
+    if modulo:
+        orden += ["--modulo", modulo]
+    try:
+        r = subprocess.run(orden, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    except (OSError, subprocess.SubprocessError) as e:
+        return 2, "SIN DATOS -- no pude correr bin/activo-autorizado.py (%s)" % type(e).__name__
+    texto = (r.stdout + r.stderr).strip()
+    return (r.returncode if r.returncode in (0, 1, 2) else 2), texto
+
+
+def marcar(ruta=MARCA, ambiente="local", url="", suite="", raiz=RAIZ, modulo="", base=None, script=ACTIVO):
+    """Escribe la marca. (codigo, mensaje): 0 escrita, 1 el inventario no autoriza el ambiente, 2 SIN DATOS (no se pudo saber),
+    3 falta la URL. Para `desa`, la URL es la de E2E_URL_DESA del .env de la suite o del entorno, nunca una pasada a mano."""
+    ambiente = (ambiente or "local").strip().lower()
+    if ambiente not in AMBIENTES_MARCA:
+        return 3, "el ambiente de la marca es local, desa o externo (vino %r)" % ambiente
+    if ambiente == "desa":
+        sede = suite or _suite_de("", raiz)
+        efectivo = _leer_env(os.path.join(sede, ".env")) if sede else {}
+        efectivo.update(_entorno_base() if base is None else base)
+        url = (efectivo.get("E2E_URL_DESA") or "").strip()
+        if not url:
+            return 3, ("No hay E2E_URL_DESA (ni en el .env de la suite ni en el entorno): no se corre contra el ambiente desplegado. "
+                       "Se le ofrece al dev correr en local, y decide él.")
+    elif ambiente == "externo" and not url.strip():
+        return 3, "una corrida externa pide la URL exacta (--url): no se corre sin ella."
+    if ambiente != "local":
+        codigo, texto = _autorizada_por_el_inventario(url, raiz, modulo, script)
+        if codigo != 0:
+            return codigo, ("No se corre contra %s: el inventario autorizado no lo habilita (%s).\n%s\n"
+                            "Se le dice al dev y se le ofrece correr en local; decide él en el momento." % (
+                                "el ambiente " + ambiente, "FRENA" if codigo == 1 else "SIN DATOS", texto))
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "w", encoding="utf-8") as f:
+        json.dump({"desde": _ahora().isoformat(timespec="seconds"), "ambiente": ambiente,
+                   "url": url.strip() if ambiente != "local" else ""}, f)
+    return 0, "Marca escrita (ambiente %s): la corrida queda habilitada por %d minutos." % (ambiente, VIGENCIA_MINUTOS)
 
 
 def main(argv):
@@ -302,16 +562,20 @@ def main(argv):
             flujo.reconfigure(encoding="utf-8")
     accion = argv[1] if len(argv) > 1 else ""
     if accion == "revisar":
-        codigo = revisar(sys.stdin.read())
+        codigo, mensaje = revisar_con_motivo(sys.stdin.read())
         if codigo == 2:
-            print(MENSAJE, file=sys.stderr)
+            print(mensaje, file=sys.stderr)
         return codigo
     if accion == "marcar":
-        os.makedirs(os.path.dirname(MARCA), exist_ok=True)
-        with open(MARCA, "w", encoding="utf-8") as f:
-            json.dump({"desde": _ahora().isoformat(timespec="seconds")}, f)
-        print(f"Marca escrita: la corrida queda habilitada por {VIGENCIA_MINUTOS} minutos.")
-        return 0
+        ap = argparse.ArgumentParser(prog="guardia-punta-a-punta.py marcar")
+        ap.add_argument("--ambiente", default="local", help="local (por defecto), desa o externo")
+        ap.add_argument("--url", default="", help="sólo para externo: la URL exacta a la que va a pegar la corrida")
+        ap.add_argument("--suite", default="", help="la carpeta de la suite (para leer su .env); por defecto, la de bin/repo-e2e.py")
+        ap.add_argument("--modulo", default="", help="el módulo del inventario, si hay varios")
+        a = ap.parse_args(argv[2:])
+        codigo, mensaje = marcar(MARCA, a.ambiente, a.url, a.suite, RAIZ, a.modulo)
+        print(mensaje, file=sys.stdout if codigo == 0 else sys.stderr)
+        return codigo
     if accion == "limpiar":
         try:
             os.remove(MARCA)
@@ -320,7 +584,7 @@ def main(argv):
         print("Marca borrada: la próxima corrida vuelve a pasar por las preguntas.")
         return 0
     if accion == "estado":
-        print("vigente" if marca_vigente() else "sin marca vigente")
+        print("vigente (ambiente %s)" % (str(marca_datos().get("ambiente") or "local")) if marca_vigente() else "sin marca vigente")
         return 0
     print(__doc__.split("\n\n")[1], file=sys.stderr)
     return 64
