@@ -45,8 +45,8 @@ redacta: `redactar-prueba-punta-a-punta`.
 - [ ] La carga base alcanza para completar lo que la prueba no verifica.
 - [ ] Dos Historias que se contradicen: se preguntó, no se eligió una.
 - [ ] Nunca dos Tareas de punta a punta para la misma Historia (dedup).
-- [ ] Es una tarjeta aparte, vinculada a lo que cubre (`DEC-011`): Historia padre = la que prueba; «relacionada con» = las
-      demás Historias de la misma Feature, si cubre varias (⚠ a confirmar por el dueño, `DEC-011`); «depende de» = las Tareas de desarrollo que prueba.
+- [ ] Es una tarjeta aparte, vinculada a lo que cubre (`DEC-011`): Historia padre = la que prueba (una sola: no cubre varias ni se
+      vincula a la Feature); «depende de» = las Tareas de desarrollo que prueba.
 - [ ] Sin dato real de una persona: marcadores (`<documento>`, `<persona>`).
 
 ## Antes de cargarla al tablero

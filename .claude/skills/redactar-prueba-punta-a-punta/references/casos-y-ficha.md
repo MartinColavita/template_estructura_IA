@@ -32,8 +32,8 @@ entrega y no se citan valores que no coinciden. Sin la suite, el chequeo es NO_A
 |---|---|
 | La Historia no tiene Escenarios | No se redacta: sin Escenarios no hay qué probar. Primero hay que completar la Historia ([[auditar-historia]]) |
 | Hay que preguntar el nivel y no hay una frase del humano que lo declare | Se pregunta el nivel y se termina el turno (paso 0): el pedido no alcanza |
-| La Historia ya tiene su Tarea de punta a punta (propia, o una de la Feature que la cubre) | Se frena y se pregunta si se actualiza (paso 2) |
-| Piden una Tarea que cubra varias Historias de la misma Feature | Se redacta una sola, con Historia padre = una y «relacionada con» = las demás, si ninguna ya está cubierta (⚠ a confirmar por el dueño; `DEC-011` lo recomienda así) |
+| La Historia ya tiene su Tarea de punta a punta | Se frena y se pregunta si se actualiza (paso 2) |
+| Piden una Tarea que cubra varias Historias | No: una por Historia, nunca dos (`DEC-011`). Se ofrece redactar una por cada Historia, cada una con su «sí» |
 | El pedido es de un equipo de QA con pruebas propias | No es esta skill: se dice y no se redacta nada |
 | El pedido es ambiguo («las pruebas de la #NNNN») | Se pregunta: ¿de punta a punta de desarrollo, o de ese otro equipo? |
 | Dos Historias se contradicen | Se pregunta con las dos citas; el test queda con su `⚠` hasta la respuesta |

@@ -273,7 +273,7 @@ _SIN_NUMERO = [
     re.compile(r'\(\s*Related\s*\)', re.I),
     re.compile(r'\bambas\s+en\s+Related\b', re.I),
 ]
-_REF_ID = re.compile(r'(?<![\w/])#\d{5,7}\b|\[T-\d+\]')
+_REF_ID = re.compile(r'(?<![\w/])#\d{1,7}\b|\[T-\d+\]')
 
 
 def ch_ids(r, d, doc):
@@ -505,8 +505,11 @@ def ch_rutas(r, doc):
 _TAGS_PRE = re.compile(r'</?(?:a|b|i|u|em|strong|br|span|code|font|sub|sup)\b[^>]*>', re.I)
 
 
-def ch_markdown(r, doc):
+def ch_markdown(r, doc, formato='html'):
     c = '2b-9'
+    if formato == 'markdown':
+        r.ok(c, 'la Descripcion es markdown (el formato del tablero): no se busca markdown crudo')
+        return
     malos = 0
     if '```' in doc:
         r.hallazgo(c, 'hay fences de markdown (```): Azure los muestra literales')
@@ -677,7 +680,7 @@ def ch_contrato(r, d, capa):
             if como == 'suelto':
                 sueltos.append(e['valor'])
             elif not como:
-                if re.search(r'#\d{5,7}|\[T-\d+\]', e['comentario']):
+                if re.search(r'#\d{1,7}|\[T-\d+\]', e['comentario']):
                     heredados.append(e['valor'])
                 else:
                     faltan.append(e['valor'])
@@ -1132,7 +1135,7 @@ def ch_e2e_bloques(r, secs, d):
 
 
 def auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia, indice,
-                          esqueleto, error_esqueleto, ficha, error_ficha):
+                          esqueleto, error_esqueleto, ficha, error_ficha, formato='html'):
     d = tarea.parsear(doc, ruta, clave_sdd='que prueba')
     secs = [(t, x) for t, x in texto.secciones(doc) if t]
     r.ok('E2E-0', 'Tarea de prueba de punta a punta: etiqueta punta-a-punta (o Actividad Testing) y '
@@ -1143,7 +1146,7 @@ def auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia
     ch_numeracion(r, d, 'e2e')
     ch_escenarios(r, d, 'e2e', criterios, error_historia, ruta_historia)
     ch_rutas(r, doc)
-    ch_markdown(r, doc)
+    ch_markdown(r, doc, formato)
     ch_phi(r, doc)
     definidos, pendientes = ch_e2e_bloques(r, secs, d)
     if ficha is None:
@@ -1173,8 +1176,14 @@ def auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia
 
 def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=None,
             indice=None, esqueleto=None, error_esqueleto=None, titulo=None, actividad=None,
-            esqueleto_e2e=None, error_esqueleto_e2e=None, ficha=None, error_ficha=None, etiquetas=None):
-    """Corre todos los chequeos sobre el html de la Tarea. Devuelve el Reporte.
+            esqueleto_e2e=None, error_esqueleto_e2e=None, ficha=None, error_ficha=None, etiquetas=None,
+            formato=None):
+    """Corre todos los chequeos sobre la Descripcion de la Tarea (html o markdown). Devuelve el Reporte.
+
+    formato: 'html' (el de Azure), 'markdown' (el de un tablero que lo muestra: local, GitLab Issues, otros)
+    o None, que lo detecta sin ambiguedad (texto.detectar_formato) y, si no puede, pide --formato (SIN DATOS).
+    La Descripcion en markdown se lleva al mismo html simple (texto.markdown_a_html) y corre los mismos
+    chequeos; el chequeo de markdown crudo (2b-9) no aplica.
 
     Con titulo y etiquetas (o actividad) de una Tarea de prueba de punta a punta (tarea.es_punta_a_punta),
     se audita contra su plantilla y con los chequeos E2E-n."""
@@ -1182,16 +1191,30 @@ def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=Non
     if doc is None or not doc.strip():
         r.falta_insumo('la Tarea vino vacia')
         return r
-    if not re.search(r'<h3\b', doc, re.I):
-        r.falta_insumo('la Tarea no tiene ninguna seccion <h3>: no parece la Descripcion de una '
-                       'Tarea')
+    if formato not in (None, 'html', 'markdown'):
+        r.falta_insumo('--formato tiene que ser markdown o html (vino %r)' % (formato,))
         return r
+    if formato is None:
+        formato = texto.detectar_formato(doc)
+        if formato is None:
+            r.falta_insumo('no puedo saber si la Descripcion es html o markdown sin ambiguedad (las dos formas '
+                           'juntas, o ninguna seccion): pasa --formato markdown o --formato html')
+            return r
+    if formato == 'markdown':
+        doc = texto.markdown_a_html(doc)
+    if not re.search(r'<h3\b', doc, re.I):
+        r.falta_insumo('la Tarea no tiene ninguna seccion %s: no parece la Descripcion de una '
+                       'Tarea' % ('### (h3)' if formato == 'markdown' else '<h3>'))
+        return r
+    r.datos['formato'] = formato
+    if criterios and texto.detectar_formato(criterios) != 'html':
+        criterios = texto.markdown_a_texto(criterios)   # los Criterios de la Historia, en Markdown o texto plano
     largo = len(doc)
     doc = tarea.celdas_separadas(doc)
     if tarea.es_punta_a_punta(titulo, actividad, etiquetas):
         return auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia,
                                      indice, esqueleto_e2e, error_esqueleto_e2e, ficha,
-                                     error_ficha)
+                                     error_ficha, formato)
     if tarea.titulo_punta_a_punta(titulo):
         r.no_auditable('E2E-0', 'el titulo es de prueba de punta a punta y falta la etiqueta punta-a-punta '
                                 '(o la Actividad Testing, en un tablero que la declara; o no se paso '
@@ -1216,7 +1239,7 @@ def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=Non
     ch_escenarios(r, d, capa, criterios, error_historia, ruta_historia)
     ch_integracion(r, d, capa)
     ch_rutas(r, doc)
-    ch_markdown(r, doc)
+    ch_markdown(r, doc, formato)
     ch_phi(r, doc)
     ch_guardarrail(r, d)
     ch_modos(r, d, capa)
@@ -1260,6 +1283,9 @@ def main(argv=None):
                                        'punta-a-punta)')
     p.add_argument('--actividad', help='Actividad de la Tarea (Development, Testing...), SOLO en un tablero '
                                        'que tiene ese campo y lo declara en tablero-autorizado')
+    p.add_argument('--formato', choices=('markdown', 'html'),
+                   help='formato de la Descripcion: html (Azure) o markdown (tablero local, GitLab Issues, '
+                        'otros); sin esto se detecta, y si es ambiguo da SIN DATOS')
     p.add_argument('--json', action='store_true', help='salida en JSON')
     p.add_argument('--salida', help='ademas, guarda el reporte en este archivo')
     a = p.parse_args(argv)
@@ -1298,7 +1324,7 @@ def main(argv=None):
             except (OSError, UnicodeDecodeError) as e:
                 error_ficha = '%s: %s' % (type(e).__name__, e)
         r = auditar(doc, a.tarea, criterios, error_historia, a.historia, indice, esq, error_esq,
-                    a.titulo, a.actividad, esq_e2e, error_e2e, ficha, error_ficha, a.etiquetas)
+                    a.titulo, a.actividad, esq_e2e, error_e2e, ficha, error_ficha, a.etiquetas, a.formato)
         return rep.emitir(r, a.json, a.salida)
     except Exception as e:  # nunca 0 ni 1 por un error que no se esperaba
         sys.stderr.write('SIN DATOS -- error inesperado en auditar-tarea (%s: %s)\n'

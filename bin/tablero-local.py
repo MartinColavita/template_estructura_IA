@@ -9,8 +9,11 @@
         convencion de las skills -consultar-backlog, tomar-tarea, desarrollar-asignadas-; la barrera real, M-104.
         --como se acepta por compatibilidad y no tiene efecto)
     python bin/tablero-local.py estado 12 Active|Resolved|Closed|Removed [--confirmado]   (Closed/Removed exigen --confirmado; Resolved tambien, salvo una Tarea con DEC-005 firmada)
-    python bin/tablero-local.py comentar 12 --texto "..." [--autor yo]
-    python bin/tablero-local.py vincular 12 15 [--relacion Related|Parent]   (Parent frena si es la misma tarjeta o un ciclo)
+    python bin/tablero-local.py comentar 12 --texto "..." | --desde archivo.md|- [--autor yo]   (el comentario conserva sus
+        lineas: la primera va en el item y las siguientes, indentadas debajo; `ver` lo muestra igual)
+    python bin/tablero-local.py vincular 12 15 [--relacion Related|Parent|Depends]   (Parent frena si es la misma tarjeta o un
+        ciclo; Depends = "la 12 depende de la 15": se guarda en la 12 como depende_de, sin tocar la 15; frena si es la misma
+        tarjeta o un ciclo; `ver --json` la da en campos.depende_de)
     python bin/tablero-local.py buscar "texto" [--etiqueta x] [--abiertos] [--json]       (deduplicacion por objetivo)
     python bin/tablero-local.py editar 12 --campo titulo|etiqueta|iteracion|asignado|puntos --valor "..." [--confirmado]   (puntos: 1,2,3,5,8,13,20;
         vaciar un campo con valor exige --confirmado)
@@ -37,7 +40,8 @@
     [--mover-a Y | --sin-ejecutor] [--confirmado]. `ejecuta` es una ETIQUETA para filtrar; que un agente no toque lo de una persona es convencion de las skills (M-104).
     VINCULADOS (M-103 B): config vinculado-agregar --nombre tablero-a --ruta <otra carpeta backlog> | vinculado-sacar;
     vincular-externo 12 tablero-a#9 ; desvincular-externo 12 tablero-a#9 --confirmado. El otro tablero SOLO SE LEE.
-    crear ... --plantilla : el cuerpo nace con la plantilla del tipo de tablero/plantillas/ (sin las lineas de ayuda)
+    crear ... --plantilla : el cuerpo nace con la plantilla del tipo de tablero/plantillas/ (sin las lineas de ayuda);
+    crear --tipo Tarea ... --plantilla punta-a-punta : con el esqueleto Markdown de tarea-punta-a-punta.md
     (un valor que empieza con "-" va pegado: --titulo=-algo)
     (un salto de linea en un campo del encabezado, en --quien o en --autor: FRENA sin escribir nada)
 
@@ -860,6 +864,18 @@ def tablero_sin_asignar(dir_tablero):
     return any(_dec006_bloquea(p) for p in glob.glob(os.path.join(RAIZ, 'cerebro-digital', '*', 'arquitectura', 'decisiones.md')))
 
 
+def plantilla_punta_a_punta():
+    """El esqueleto Markdown de la Tarea de punta a punta (tablero/plantillas/tarea-punta-a-punta.md, el bloque
+    ```markdown que sigue a "**Tarea de punta a punta (Markdown)**"). '' si no esta."""
+    try:
+        t = leer(os.path.join(RAIZ, 'tablero', 'plantillas', 'tarea-punta-a-punta.md')).replace('\r\n', '\n')
+    except OSError:
+        return ''
+    m = re.search(r'^\*\*Tarea de punta a punta \(Markdown\)\*\*[^\n]*\n```markdown\n', t, re.M)
+    fin = t.find('\n```', m.end()) if m else -1
+    return t[m.end():fin].strip() + '\n' if m and fin > 0 else ''
+
+
 def plantilla(tipo):
     """El bloque rellenable de la plantilla del tipo (tablero/plantillas/): desde '## PLANTILLA' o '## Título sugerido'
     hasta el mapa de campos o el ejemplo, sin frontmatter, sin lineas de ayuda ('>') ni comentarios HTML. '' si no esta."""
@@ -894,7 +910,7 @@ def descripcion_vacia(desc, d):
     if lineas and re.match(r'^# #\d+ ', lineas[0]):
         lineas = lineas[1:]
     resto = '\n'.join(lineas).strip()
-    return resto in ('', '<descripcion>', plantilla(d.get('tipo', '')).strip())
+    return resto in ('', '<descripcion>', plantilla(d.get('tipo', '')).strip(), plantilla_punta_a_punta().strip())
 
 
 def leer(p):
@@ -921,11 +937,11 @@ def parsear(texto):
 
 def serializar(datos, cuerpo):
     orden = ('id', 'tipo', 'estado', 'titulo', 'padre', 'etiqueta', 'proyecto', 'ejecuta', 'asignado', 'iteracion', 'puntos',
-             'creado', 'actualizado', 'relaciones', 'vinculos_externos')
+             'creado', 'actualizado', 'relaciones', 'depende_de', 'vinculos_externos')
     lineas = ['---']
     for k in orden:
         v = datos.get(k, '')
-        if k in ('puntos', 'proyecto', 'ejecuta', 'vinculos_externos') and not v:   # M-103: sin proyecto, la linea no se escribe (no ensucia el diff)
+        if k in ('puntos', 'proyecto', 'ejecuta', 'vinculos_externos', 'depende_de') and not v:   # M-103: sin proyecto, la linea no se escribe (no ensucia el diff)
             continue
         if isinstance(v, list):
             lineas.append('%s: [%s]' % (k, ', '.join(str(x) for x in v)))
@@ -954,6 +970,8 @@ def items(dir_, textos=None):
                 datos['ejecuta'] = '[%s]' % ', '.join(str(x) for x in datos['ejecuta'])
             ve = datos.get('vinculos_externos', [])
             datos['vinculos_externos'] = [ve] if isinstance(ve, str) and ve else (ve if isinstance(ve, list) else [])
+            dd = datos.get('depende_de', [])
+            datos['depende_de'] = [dd] if isinstance(dd, str) and dd else (dd if isinstance(dd, list) else [])
             out[int(datos['id'])] = (p, datos, cuerpo)
     return out
 
@@ -971,6 +989,20 @@ def guardar(p, datos, cuerpo):
     finally:
         if os.path.exists(tmp):
             os.remove(tmp)
+
+
+def depende_de_otra(todos, i, objetivo):
+    """True si la tarjeta i depende de objetivo, directa o indirectamente (con tope, por si ya hay un ciclo)."""
+    vistos, pendientes = set(), [i]
+    while pendientes:
+        x = pendientes.pop()
+        if x == objetivo:
+            return True
+        if x in vistos or x not in todos:
+            continue
+        vistos.add(x)
+        pendientes.extend(int(y) for y in todos[x][1].get('depende_de') or [] if str(y).isdigit())
+    return False
 
 
 def desciende_de(todos, i, ancestro):
@@ -1503,7 +1535,7 @@ def _main(pila):
     c = sub.add_parser('crear'); c.add_argument('--tipo', choices=TIPOS, required=True); c.add_argument('--titulo', required=True)
     c.add_argument('--padre', type=int, default=0); c.add_argument('--etiqueta', default=''); c.add_argument('--cuerpo', default='')
     c.add_argument('--asignado', default=''); c.add_argument('--iteracion', default=''); c.add_argument('--json', action='store_true')
-    c.add_argument('--plantilla', action='store_true'); c.add_argument('--proyecto', default=''); c.add_argument('--ejecuta', default='')
+    c.add_argument('--plantilla', nargs='?', const='tipo', default='', choices=('tipo', 'punta-a-punta')); c.add_argument('--proyecto', default=''); c.add_argument('--ejecuta', default='')
     l = sub.add_parser('listar'); l.add_argument('--tipo', default=''); l.add_argument('--estado', default=''); l.add_argument('--asignado', default='')
     l.add_argument('--proyecto', default=''); l.add_argument('--ejecuta', default='')
     l.add_argument('--solo-agentes', action='store_true'); l.add_argument('--solo-personas', action='store_true')
@@ -1547,8 +1579,8 @@ def _main(pila):
     x = cfs.add_parser('vinculado-sacar'); x.add_argument('--nombre', required=True); x.add_argument('--json', action='store_true')
     x = cfs.add_parser('nombre'); x.add_argument('--valor', required=True); x.add_argument('--json', action='store_true')
     x = cfs.add_parser('logo'); x.add_argument('--desde', default=''); x.add_argument('--quitar', action='store_true'); x.add_argument('--json', action='store_true')
-    co = sub.add_parser('comentar'); co.add_argument('id', type=int); co.add_argument('--texto', required=True); co.add_argument('--autor', default='ia'); co.add_argument('--json', action='store_true')
-    vi = sub.add_parser('vincular'); vi.add_argument('id', type=int); vi.add_argument('otro', type=int); vi.add_argument('--relacion', choices=('Related', 'Parent'), default='Related'); vi.add_argument('--json', action='store_true')
+    co = sub.add_parser('comentar'); co.add_argument('id', type=int); co.add_argument('--texto', default=None); co.add_argument('--desde', default=None); co.add_argument('--autor', default='ia'); co.add_argument('--json', action='store_true')
+    vi = sub.add_parser('vincular'); vi.add_argument('id', type=int); vi.add_argument('otro', type=int); vi.add_argument('--relacion', choices=('Related', 'Parent', 'Depends'), default='Related'); vi.add_argument('--json', action='store_true')
     b = sub.add_parser('buscar'); b.add_argument('texto'); b.add_argument('--etiqueta', default=''); b.add_argument('--abiertos', action='store_true'); b.add_argument('--json', action='store_true')
     ed = sub.add_parser('editar'); ed.add_argument('id', type=int); ed.add_argument('--campo', choices=('titulo', 'etiqueta', 'iteracion', 'asignado', 'puntos', 'proyecto', 'ejecuta'), required=True); ed.add_argument('--valor', required=True); ed.add_argument('--confirmado', action='store_true'); ed.add_argument('--json', action='store_true')
     ed.add_argument('--como', default='')   # compatibilidad: sin efecto (ejecuta es etiqueta; M-104)
@@ -1618,8 +1650,13 @@ def _main(pila):
             quien = x['id']
         nid = (max(todos) + 1) if todos else 1
         cuerpo = leer(a.cuerpo) if a.cuerpo else ''
-        if not cuerpo.strip() and a.plantilla and plantilla(a.tipo):
-            cuerpo = '# #%d %s\n\n%s' % (nid, a.titulo, plantilla(a.tipo))
+        if a.plantilla == 'punta-a-punta' and (a.tipo != 'Tarea' or not plantilla_punta_a_punta()):
+            print('FRENA -- --plantilla punta-a-punta es de una Tarea y necesita el bloque Markdown de '
+                  'tablero/plantillas/tarea-punta-a-punta.md. No se escribio nada.')
+            return FRENA
+        bloque = plantilla_punta_a_punta() if a.plantilla == 'punta-a-punta' else (plantilla(a.tipo) if a.plantilla else '')
+        if not cuerpo.strip() and bloque:
+            cuerpo = '# #%d %s\n\n%s' % (nid, a.titulo, bloque)
         if not cuerpo.strip():
             cuerpo = '# #%d %s\n\n<descripcion>\n' % (nid, a.titulo)
         if '## Comentarios' not in cuerpo:
@@ -1702,7 +1739,7 @@ def _main(pila):
     # M1: en modo equipo, una tarjeta congelada (en un sprint y fuera del inicial) solo se comenta (AGENTS.md)
     if a.accion == 'vincular' and modo_equipo(dir_) and a.otro in todos:
         # M1b: el padre de una congelada no cambia; una relacion toca a las dos (el hijo se vincula desde el hijo)
-        tocadas = [a.id] if a.relacion == 'Parent' else [a.id, a.otro]
+        tocadas = [a.id] if a.relacion in ('Parent', 'Depends') else [a.id, a.otro]
         cong = [i for i in tocadas if congelada(conf, todos[i][1])]
         if cong:
             print('FRENA -- #%s esta congelada (en un sprint y fuera del inicial, modo equipo): solo admite comentario. '
@@ -1763,7 +1800,22 @@ def _main(pila):
         salida(a, {'id': a.id, 'antes': anterior, 'ahora': a.nuevo, 'grupo': g}, '#%d: %s -> %s' % (a.id, anterior, a.nuevo))
         return OK
     if a.accion == 'comentar':
-        linea = '- %s (%s): %s' % (hoy(), a.autor, re.sub(r'[\r\n]+', ' ', a.texto.strip()))
+        if (a.texto is None) == (a.desde is None):
+            print('FRENA -- comentar pide el texto con --texto "..." o con --desde archivo|- (uno solo). No se escribio nada.')
+            return FRENA
+        if a.desde is not None:
+            try:
+                crudo = sys.stdin.buffer.read().decode('utf-8-sig', 'replace') if a.desde == '-' else leer(a.desde)
+            except OSError as e:
+                print('SIN DATOS -- no pude leer %s (%s). No se escribio nada.' % (a.desde, type(e).__name__))
+                return SIN_DATOS
+        else:
+            crudo = a.texto
+        # El comentario conserva sus lineas: la primera va en el item y las siguientes, indentadas debajo (una linea
+        # indentada nunca es un "## Comentarios" ni otro item: no rompe la seccion). Una linea en blanco queda en blanco.
+        lineas_c = crudo.replace('\r\n', '\n').replace('\r', '\n').strip().split('\n')
+        linea = '- %s (%s): %s' % (hoy(), a.autor, lineas_c[0].rstrip())
+        linea += ''.join('\n' + (('  ' + l.rstrip()) if l.strip() else '') for l in lineas_c[1:])
         if '## Comentarios' not in cuerpo:
             cuerpo = cuerpo.rstrip('\n') + '\n\n## Comentarios\n'
         cuerpo = cuerpo.rstrip('\n') + '\n' + linea + '\n'
@@ -1780,6 +1832,16 @@ def _main(pila):
                     a.otro, a.id, 'es la misma tarjeta' if a.otro == a.id else 'desciende de ella (seria un ciclo)'))
                 return FRENA
             d['padre'] = a.otro
+        elif a.relacion == 'Depends':
+            # "a.id depende de a.otro": dirigida, se guarda solo en a.id (como el padre) y sin ciclos
+            if a.otro == a.id or depende_de_otra(todos, a.otro, a.id):
+                print('FRENA -- #%d no puede depender de #%d: %s. No se escribio nada.' % (
+                    a.id, a.otro, 'es la misma tarjeta' if a.otro == a.id else 'ya depende de ella (seria un ciclo)'))
+                return FRENA
+            dep = [str(x) for x in d.get('depende_de') or []]
+            if str(a.otro) not in dep:
+                dep.append(str(a.otro))
+            d['depende_de'] = dep
         else:
             rel = d.get('relaciones') or []
             if str(a.otro) not in [str(x) for x in rel]:

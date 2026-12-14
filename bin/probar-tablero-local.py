@@ -1196,6 +1196,85 @@ def grupo_de_tarjeta(tb, i):
         return None
 
 
+def probar_cierre_e2e(tmp, dec):
+    """M-108: comentario multilinea, relacion Depends y crear --plantilla punta-a-punta."""
+    print('== M-108 comentario multilinea, Depends y plantilla de punta a punta')
+    with open(dec, 'w', encoding='utf-8') as h:
+        h.write(DEC006_SOLO)
+    tb = os.path.join(tmp, 'b108')
+    for t in ('Historia', 'Tarea', 'Tarea'):
+        correr(tb, 'crear', '--tipo', t, '--titulo', 'Item %s' % t, '--json')
+    md = ('**Evidencia** (Tarea #2)\n\n| Resultado | Pruebas |\n|---|---|\n| fallida | 3 |\n\n- ok: 1\n- falla: 2\n\n'
+          '## Comentarios\n---\n### no es una seccion')
+    arch = os.path.join(tmp, 'coment.md')
+    with open(arch, 'w', encoding='utf-8') as h:
+        h.write(md + '\n')
+    rc, out = correr(tb, 'comentar', '2', '--desde', arch, '--autor', 'ia')
+    rc2, v = correr(tb, 'ver', '2')
+    lineas = v.replace('\r\n', '\n').split('\n')
+    i = next((k for k, l in enumerate(lineas) if '(ia): **Evidencia** (Tarea #2)' in l), -1)
+    cuerpo = lineas[i:i + 13] if i >= 0 else []
+    caso('comentar --desde: la primera linea va en el item y las otras, indentadas debajo, con su tabla y su lista',
+         rc == 0 and rc2 == 0 and i >= 0 and cuerpo[1] == '' and cuerpo[2] == '  | Resultado | Pruebas |' and
+         cuerpo[3] == '  |---|---|' and cuerpo[5] == '' and cuerpo[6] == '  - ok: 1', '\n'.join(cuerpo))
+    caso('el comentario multilinea: `ver` lo muestra igual (--json: la misma cadena) y una sola seccion "## Comentarios"',
+         rc2 == 0 and v.count('\n## Comentarios') == 1 and '  - ok: 1' in v and '  ## Comentarios' in v and
+         '  ### no es una seccion' in v, v[-400:])
+    rc, cj = ver_cuerpo(tb, 2)
+    caso('ver --json trae el comentario con sus lineas', rc == 0 and '\n  | fallida | 3 |\n' in cj, cj[-300:])
+    rc, out = correr(tb, 'comentar', '2', '--texto', 'otro comentario', '--autor', 'yo')
+    rc2, cj = ver_cuerpo(tb, 2)
+    caso('un segundo comentario se agrega como otro item despues del multilinea', rc == 0 and cj.rstrip().endswith('(yo): otro comentario'), cj[-200:])
+    rc, out = correr(tb, 'cuerpo', '2', '--desde', arch, '--confirmado')
+    rc2, cj = ver_cuerpo(tb, 2)
+    caso('cambiar la descripcion no pisa el comentario multilinea (FRENA por traer "## Comentarios", y no se toca)',
+         rc == 1 and '  | fallida | 3 |' in cj and 'otro comentario' in cj, out[:200] + cj[-200:])
+    rc, out = correr(tb, 'comentar', '2', '--texto', 'a', '--desde', arch)
+    rc2, out2 = correr(tb, 'comentar', '2')
+    rc3, out3 = correr(tb, 'comentar', '2', '--desde', os.path.join(tmp, 'no-existe.md'))
+    rc4, cj2 = ver_cuerpo(tb, 2)
+    caso('comentar sin texto, con --texto y --desde juntos, o con un archivo que no existe: 1, 1 y 2, sin escribir',
+         rc == 1 and rc2 == 1 and rc3 == 2 and cj2 == cj, out + out2 + out3)
+    rc, out = correr(tb, 'comentar', '2', '--texto', 'una linea', '--autor', 'yo')
+    caso('un comentario de una linea sigue igual: "- fecha (autor): texto"', rc == 0 and re.search(r'- \d{4}-\d\d-\d\d \(yo\): una linea$', out) is not None, out)
+
+    # Depends: "2 depende de 3", dirigida, sin ciclos, sin tocar la otra
+    rc, out = correr(tb, 'vincular', '2', '3', '--relacion', 'Depends', '--json')
+    rc2, o2 = correr(tb, 'ver', '2', '--json')
+    rc3, o3 = correr(tb, 'ver', '3', '--json')
+    c2, c3 = json.loads(o2)['campos'], json.loads(o3)['campos']
+    caso('vincular --relacion Depends: la 2 depende de la 3 (campos.depende_de), la 3 no cambia',
+         rc == 0 and [str(x) for x in c2['depende_de']] == ['3'] and not c3.get('depende_de') and '3' not in [str(x) for x in c3.get('relaciones', [])], o2[:300])
+    rc, out = correr(tb, 'vincular', '2', '3', '--relacion', 'Depends')
+    rc2, o2 = correr(tb, 'ver', '2', '--json')
+    caso('Depends repetido no duplica', rc == 0 and [str(x) for x in json.loads(o2)['campos']['depende_de']] == ['3'])
+    rc, out = correr(tb, 'vincular', '3', '2', '--relacion', 'Depends')
+    caso('Depends en ciclo (la 3 de la 2, que ya depende de la 3): FRENA', rc == 1 and 'ciclo' in out, out)
+    rc, out = correr(tb, 'vincular', '2', '2', '--relacion', 'Depends')
+    caso('Depends de si misma: FRENA', rc == 1 and 'misma' in out, out)
+    rc, out = correr(tb, 'vincular', '2', '99', '--relacion', 'Depends')
+    caso('Depends de una tarjeta que no existe: SIN DATOS (2)', rc == 2, out)
+    correr(tb, 'editar', '2', '--campo', 'titulo', '--valor', 'Con otro titulo')
+    correr(tb, 'estado', '2', 'Active')
+    rc, o2 = correr(tb, 'ver', '2', '--json')
+    caso('depende_de sobrevive a editar y a cambiar de estado', rc == 0 and [str(x) for x in json.loads(o2)['campos']['depende_de']] == ['3'], o2[:200])
+    rc, ls = correr(tb, 'listar', '--json')
+    caso('listar sigue andando con una tarjeta que tiene depende_de', rc == 0 and len(json.loads(ls)) == 3)
+
+    # crear --plantilla punta-a-punta
+    rc, out = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Prueba de punta a punta: reservar', '--etiqueta', 'punta-a-punta', '--plantilla', 'punta-a-punta', '--json')
+    nid = json.loads(out)['id'] if rc == 0 else 0
+    rc, cj = ver_cuerpo(tb, nid)
+    titulos = re.findall(r'^### (.+)$', cj, re.M)
+    caso('crear --plantilla punta-a-punta: el cuerpo nace con el esqueleto Markdown (9 secciones, sin lineas de ayuda)',
+         nid > 0 and len(titulos) == 9 and titulos[0] == 'Objetivo' and '```' not in cj and '## Comentarios' in cj, cj[:300])
+    rc, out = correr(tb, 'crear', '--tipo', 'Historia', '--titulo', 'No es Tarea', '--plantilla', 'punta-a-punta')
+    caso('--plantilla punta-a-punta con otro tipo que Tarea: FRENA y no escribe', rc == 1 and 'Tarea' in out, out)
+    rc, out = correr(tb, 'crear', '--tipo', 'Tarea', '--titulo', 'Con la general', '--plantilla', '--json')
+    rc2, cj = ver_cuerpo(tb, json.loads(out)['id'])
+    caso('--plantilla sola sigue usando la del tipo (no la de punta a punta)', rc == 0 and '### Ambiente' not in cj, cj[:200])
+
+
 def main():
     print('== tablero-local')
     tmp = tempfile.mkdtemp(prefix='probar-tablero-')
@@ -1298,11 +1377,12 @@ def main():
         caso('comentar --autor con %s: rechaza (1)' % nombre_salto, rc == 1 and 'salto de linea' in out, out[:200])
         with open(os.path.join(tb, [f for f in antes if f.startswith('0002')][0]), encoding='utf-8') as h:
             caso('comentar --autor con %s: el archivo queda igual' % nombre_salto, h.read() == original)
-    # comentar --texto con saltos: se aplana a una linea y conserva los espacios internos
+    # comentar --texto con saltos (M-108): conserva sus lineas (la primera en el item, las otras indentadas) y los espacios internos
     rc, out = correr(tb, 'comentar', '2', '--texto', 'uno'+chr(13)+chr(10)+'dos'+chr(13)+'tres  '+chr(9)+'cuatro'+chr(10)+'cinco', '--autor', 'yo')
     with open(os.path.join(tb, [f for f in antes if f.startswith('0002')][0]), encoding='utf-8') as h:
         txt = h.read()
-    caso('comentar --texto con CR y LF: una sola linea, espacios internos intactos', rc == 0 and ('uno dos tres  '+chr(9)+'cuatro cinco') in txt, txt[-200:])
+    caso('comentar --texto con CR y LF: conserva las lineas (indentadas debajo del item), espacios internos intactos',
+         rc == 0 and ('(yo): uno\n  dos\n  tres  '+chr(9)+'cuatro\n  cinco\n') in txt, txt[-200:])
     # M-096: plantilla al crear, cuerpo (edicion destructiva con --confirmado) y puntos
     tb2 = os.path.join(tmp, 'b2')
     rc, out = correr(tb2, 'crear', '--tipo', 'Historia', '--titulo', 'Con plantilla', '--plantilla', '--json')
@@ -1455,6 +1535,7 @@ def main():
     probar_auditoria2_m103(tmp, dec)
     probar_auditoria3_m103(tmp, dec)
     probar_auditoria4_m103(tmp, dec)
+    probar_cierre_e2e(tmp, dec)
     # M-097: que la prueba traiga su DEC-006 no afloja M-077: con el DEC-006 de al lado sin asignar, no se escribe.
     with open(dec, 'w', encoding='utf-8') as h:
         h.write('## DEC-006 — Modo de trabajo y tablero\n\n**Estado:** ⚠ **Sin confirmar** — tablero sin asignar '

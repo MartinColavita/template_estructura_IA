@@ -401,7 +401,7 @@ def _celda(fila, i):
 
 
 def _ids(s):
-    return re.findall(r'(?<![\w/])#(\d{5,7})\b', s or '')
+    return re.findall(r'(?<![\w/])#(\d{1,7})\b', s or '')
 
 
 def _es_encabezado_sdd(fila):
@@ -439,7 +439,7 @@ def _no_cubre(lineas):
             t = p
             while True:
                 t2 = re.sub(r'\s*\((?:[^()]*?(?:#\d|\[T-\d)[^()]*)\)\s*$', '', t)
-                t2 = re.sub(r'\s*[-' + GUION_N + GUION_M + r':]\s*(?:#\d{5,7}|\[T-\d+\])\s*$', '', t2)
+                t2 = re.sub(r'\s*[-' + GUION_N + GUION_M + r':]\s*(?:#\d{1,7}|\[T-\d+\])\s*$', '', t2)
                 if t2 == t:
                     break
                 t = t2
