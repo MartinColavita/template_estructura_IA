@@ -109,7 +109,7 @@ Por cada tarjeta:
    comenta (sólo el comentario, ningún otro campo): **ni adjunto ni nada más**. Después, el **GATE de TABLERO**:
    se lee la tarjeta y se compara su destino con el que fija [[tablero-autorizado]] para el tablero de `DEC-006`;
    si no coincide, o no se pudo leer, no se escribe nada en esa tarjeta y se avisa. (⚠ Una excepción que deje
-   adjuntar la evidencia en una tarjeta congelada es la única fila de `DEC-011` que sigue a decidir: el proyecto de
+   adjuntar la evidencia en una tarjeta congelada es una de las dos filas de `DEC-011` que siguen con `⚠`: el proyecto de
    origen la tiene, pero acá choca con ese GATE de [[AGENTS]]; mientras no se apruebe, sólo el comentario.)
 2. **Con el comentario reducido, este paso se saltea** (`comentarioReducido` en verdadero, o
    `adjuntarRecomendado` en falso): no se adjunta nada. Si no, **adjuntar** el HTML con la herramienta de

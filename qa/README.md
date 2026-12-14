@@ -14,7 +14,7 @@ web; WebDriver para escritorio; Appium o Maestro para móvil; proceso para líne
 |---|---|---|---|---|
 | **Unitaria y de contrato** | `back/`, `front/` (con `guiar-tdd`) | Que cada módulo haga lo que la Tarea dice: cada `[RN-…]`, cada código del contrato, cada Escenario mapeado en la SDD | El worker que programa, test primero | En cada commit y en el Merge Request |
 | **De integración** | `back/`, `front/` (sólo si la Tarea lo declara) | Que una dependencia externa real responda como el contrato dice | Idem | En el Merge Request |
-| **De aceptación (punta a punta)** | **`qa/`**, versionadas acá | Que **la aplicación desplegada** cumpla los **Escenarios de la Historia**, de afuera, como la usa una persona: pantalla, API y datos juntos | QA, a partir del Gherkin de la Historia | Contra un ambiente desplegado: en cada entrega, por lo menos una vez por día, y antes de cortar a producción |
+| **De aceptación (punta a punta)** | **`qa/`**, versionadas acá | Que **la aplicación desplegada** cumpla los **Escenarios de la Historia**, de afuera, como la usa una persona: pantalla, API y datos juntos | Las de desarrollo, el dev con la IA, a partir de su Tarea de prueba de punta a punta y del Gherkin de la Historia (`DEC-011`); las de un equipo de QA propio, ese equipo | A mano y a pedido, en local y en el ambiente desplegado de pruebas; ningún pipeline las corre, así que no frenan la entrega (`DEC-011`); antes de cortar a producción en una migración |
 
 Las dos primeras prueban **piezas**; la tercera prueba **el sistema**. Un Escenario puede estar
 verde en el back y en el front por separado (cada uno simula al otro) y fallar cuando se juntan:

@@ -486,6 +486,7 @@ corepack pnpm install</code></pre>
       <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div><b>Esto no se usa a mano: se le pide a la IA</b> (Claude Code o Gemini CLI), abierta en el repositorio del proyecto. La IA usa la skill <code>automatizar-e2e</code>, hace las preguntas, corre los comandos y publica el resultado en el tablero de <code>DEC-006</code>. Los comandos del resto del manual son la <b>referencia</b> de lo que la IA ejecuta, para entenderlo o para correrlo a mano si hace falta.</div></div>
 
       <h3>Qué hace la IA</h3>
+      <p><b>El flujo (<code>DEC-011</code>):</b> cada prueba de punta a punta es una <b>tarjeta aparte</b>, la Tarea de prueba de punta a punta, vinculada a lo que cubre (hija de la Historia que prueba, «depende de» las Tareas de desarrollo y, si cubre varias Historias de la misma Feature, «relacionada con» las demás) → <b>se desarrolla como su propia tarjeta</b> (se redacta, se escriben sus pruebas en su rama y entran por un Merge Request que abre una persona) → una vez escrita, <b>se corre cuando se pide</b>: a mano, sin pipeline, lo ya desarrollado. Si una Tarea pedida todavía no tiene sus pruebas, la IA pregunta si las escribe y no las escribe sin tu «sí».</p>
       <table>
         <thead><tr><th>Pedido</th><th>Qué hace</th></tr></thead>
         <tbody>

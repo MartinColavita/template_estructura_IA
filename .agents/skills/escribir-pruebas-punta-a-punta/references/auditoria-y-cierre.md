@@ -58,7 +58,7 @@ contradice) y los hallazgos de la corrida. 7. La pregunta del «sí» para subir
 Con el «sí»: un commit en la rama de la Tarea con **sólo los archivos escritos**, con la autoría de la persona y
 el mensaje en un archivo, en español y **sin** `Fixes` ni `Closes` (lo frena `bin/auditar-diff.py`); `git push -u
 origin task/<N>-…`: **la rama, nunca la principal**. Si el push falla por la red, se dice y el commit queda local,
-en la rama. **El Merge Request** lo abre quien fija `DEC-005` (la persona, por defecto): se le da el título
+en la rama. **El Merge Request** lo abre **una persona** (`DEC-011`; `DEC-005` no lo autoriza para estas pruebas): se le da el título
 (`test: Prueba de punta a punta: <flujo>`) y la descripción lista para pegar con la plantilla de
 [merge-request.md](../../desarrollo/references/metodo/merge-request.md): la Tarea, las pruebas con su resultado,
 cada `test.fixme` con su motivo y los hallazgos. Si la rama ya tenía un Merge Request abierto, el push lo actualiza.

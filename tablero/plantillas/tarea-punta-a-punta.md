@@ -18,7 +18,7 @@ de QA con sus propias pruebas automatizadas (otra herramienta, otro repositorio)
 no las redacta (`DEC-011`).
 
 **Es una tarjeta aparte, vinculada a lo que cubre** (`DEC-011`): hija de la Historia que prueba y, si cubre varias
-Historias de la misma Feature, «relacionada con» las demás; así queda vinculada a la Feature que cubre. **Se desarrolla
+Historias de la misma Feature (⚠ a confirmar por el dueño), «relacionada con» las demás; así queda vinculada a la Feature que cubre. **Se desarrolla
 como su propia tarjeta** (sus pruebas, en su rama y por su Merge Request) y, una vez escrita, **se corre cuando se
 pide** correr las pruebas de punta a punta: a mano, sin pipeline.
 
@@ -55,8 +55,9 @@ tampoco (el script lo avisa).
 **Nunca dos para la misma Historia.** Si ya hay una Tarea que cumple el criterio y prueba esa Historia (hija de la
 Historia, o relacionada con ella o con su Feature), no se crea otra: se frena y se pregunta si se actualiza la que
 está (dedup de [[deduplicacion-antes-de-crear]]). Una Tarea puede cubrir varias Historias de la misma Feature si se
-pide (Historia padre = una, «relacionada con» = las demás; `DEC-011`). ⚠ Un vínculo directo con la Feature, además: `DEC-011` no
-lo fija.
+pide (Historia padre = una, «relacionada con» = las demás): ⚠ **a confirmar por el dueño** (`DEC-011`, que lo recomienda así,
+como lo propone el origen). ⚠ Un vínculo directo con la Feature, además: `DEC-011` no lo fija y recomienda que no (alcanza
+con el de sus Historias).
 
 ---
 

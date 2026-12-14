@@ -551,7 +551,7 @@ Lo que se cambió, además de sacar el negocio (todo lo demás es la copia fiel)
 | Ambientes | La URL de DESA y los puertos escritos en `ambientes.ts` | `E2E_URL_DESA`, `E2E_PUERTO_BACK`, `E2E_PUERTO_FRONT` y `E2E_SALUD_BACK`; ninguna dirección en el molde |
 | Atributo de identificación | Un nombre de atributo fijo en el código | El de `DEC-003` (`src/soporte/atributo.ts`, `E2E_ATRIBUTO_ID`), también en `cobertura.mjs` y `grabar.mjs` |
 | Cobertura | Ruta del front por defecto | Sin ruta por defecto (SIN DATOS); `E2E_FUENTES_FRONT`, `E2E_ARCHIVO_RUTAS` y `E2E_PREFIJOS_ID` |
-| Evidencia | Comentario sólo en HTML | `evidencia-resumen.mjs` da `comentarioHtml` y `comentarioMarkdown`; lee el `.env` y la carpeta de `E2E_CARPETA_EVIDENCIAS` |
+| Evidencia | Comentario sólo en HTML | `evidencia-resumen.mjs` da `comentarioHtml` (el mismo del origen, armado con su mismo código) y, aparte, `comentarioMarkdown`; lee el `.env` y la carpeta de `E2E_CARPETA_EVIDENCIAS` |
 | Informe y diagnóstico con IA | Nombre y descripción de la aplicación escritos en el código | `E2E_NOMBRE_APP` y `E2E_DESCRIPCION_APP`; los textos del diagnóstico por reglas no nombran URLs de ningún stack |
 | Variables que no llegan a la IA | `E2E_DB_*`, `E2E_USUARIO` y `E2E_CLAVE` | Además `E2E_BACK_ENV_*`, `E2E_FRONT_ENV_*` y cualquier `E2E_…` con `CLAVE`, `PASSWORD`, `CONTRASENA`, `SECRET` o `TOKEN` |
 | Salud del back por https | Aceptaba cualquier certificado | Sólo acepta un certificado sin verificar en `localhost`, `127.0.0.1` y `::1` |

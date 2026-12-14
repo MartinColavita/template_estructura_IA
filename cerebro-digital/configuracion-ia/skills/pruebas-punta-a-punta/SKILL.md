@@ -19,7 +19,7 @@ el motor que fija `DEC-003`. Se trabajan **por Tarea** del tablero (la «Tarea d
 pasos que miden con la misma vara (`bin/auditar-tarea.py`).
 
 **El flujo (`DEC-011`):** la prueba es **una tarjeta aparte**, vinculada a lo que cubre (hija de la Historia que
-prueba y, si cubre varias de la misma Feature, «relacionada con» las demás) → **se desarrolla como su propia
+prueba y, si cubre varias de la misma Feature, ⚠ a confirmar por el dueño, «relacionada con» las demás) → **se desarrolla como su propia
 tarjeta** (se redacta, se escriben sus pruebas en su rama y entran por su Merge Request) → una vez escrita, **se
 corre cuando se pide** correr las pruebas: a mano, sin pipeline, lo ya desarrollado.
 

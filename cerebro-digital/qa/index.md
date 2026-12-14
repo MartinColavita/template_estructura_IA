@@ -58,7 +58,7 @@ publica**; ante un pedido ambiguo, pregunta cuáles (`DEC-011`).
 
 **El flujo (`DEC-011`):** cada prueba de punta a punta es **una tarjeta aparte**, la Tarea de prueba de punta a
 punta, vinculada a lo que cubre (hija de la Historia que prueba y, si cubre varias de la misma Feature, «relacionada
-con» las demás) → **se desarrolla como su propia tarjeta** (se redacta, se escriben sus pruebas en su rama y entran
+con» las demás, ⚠ a confirmar por el dueño) → **se desarrolla como su propia tarjeta** (se redacta, se escriben sus pruebas en su rama y entran
 por su Merge Request) → una vez escrita, **se corre cuando se pide** correr las pruebas: a mano, sin pipeline, lo
 ya desarrollado. El cierre se propone sólo con la corrida en el ambiente desplegado en verde; lo cambia una persona.
 
@@ -96,11 +96,12 @@ Obsidian no las muestra (la carpeta de skills está oculta en el vault): se abre
 ## La decisión que lo fija
 
 `DEC-003` — Stack técnico: el tipo de aplicación y su motor de punta a punta (Playwright, WebDriver, Appium o
-Maestro, proceso, HTTP), el atributo de identificación estable, y la herramienta, el ambiente y si las pruebas de
-aceptación frenan la entrega. Vive en [[decisiones]], en `⚠` hasta que el equipo la decida; mientras tanto, la capa
-de aceptación es `SIN DATOS`. `DEC-011` (decidida; sólo el adjunto en una tarjeta congelada sigue en ⚠) fija la
-tarjeta aparte, dónde viven las pruebas, quién las escribe y las corre, cuándo, en qué ambientes, qué se publica en
-el tablero y cuándo se propone el cierre.
+Maestro, proceso, HTTP), el atributo de identificación estable y la herramienta de las pruebas de aceptación. Vive
+en [[decisiones]], en `⚠` hasta que el equipo la decida; mientras tanto, la capa de aceptación es `SIN DATOS`.
+`DEC-011` (decidida; dos filas siguen con `⚠`: una Tarea para varias Historias de la misma Feature y su vínculo
+directo con la Feature, y el adjunto en una tarjeta congelada) fija la tarjeta aparte, dónde viven las pruebas, quién
+las escribe y las corre, cuándo, en qué ambientes, qué se publica en el tablero y cuándo se propone el cierre; y, con
+eso, que ningún pipeline las corre, así que no frenan la entrega.
 
 ## Dónde va lo del proyecto
 
