@@ -28,6 +28,6 @@ Parte de la skill `planificar-lote`: se lee en la fase 0, al preparar el lote, y
 
 Viene de la Fase 0, paso 3. Dice cuántas consultas corrieron, con cada candidato como `#ID=veredicto` (`distinto`,
 `solapa`, `equivalente`, `equivalente-cerrado` o `duda`): `"3 consultas · 0 cand."` o
-`"3 consultas · 1 cand. · #125100=distinto"`; en una fila que no es alta, `"no aplica"`. Un candidato `equivalente`,
+`"3 consultas · 1 cand. · #900100=distinto"`; en una fila que no es alta, `"no aplica"`. Un candidato `equivalente`,
 `solapa` o `duda` bloquea el alta, y se pregunta en el arranque; uno `equivalente-cerrado` no: deriva a un evolutivo
 ([[deduplicacion-antes-de-crear]]).

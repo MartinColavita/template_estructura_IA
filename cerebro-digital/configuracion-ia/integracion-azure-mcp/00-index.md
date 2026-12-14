@@ -6,7 +6,7 @@ modulo: integracion-azure-mcp
 title: "Integración Azure DevOps por MCP — índice"
 author: equipo
 tags: [azure-devops, mcp, ia, automatizacion, tickets, funcional]
-last_updated: 2026-08-26
+last_updated: 2026-12-14
 ---
 
 # Integración Azure DevOps por MCP

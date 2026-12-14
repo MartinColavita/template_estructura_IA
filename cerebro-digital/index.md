@@ -6,7 +6,7 @@ modulo: general
 title: Cerebro Digital de {{PROYECTO}}
 description: Cerebro digital del proyecto {{PROYECTO}} para {{ORGANIZACION}}. Organizado por módulos de negocio (OKF).
 tags: [okf, indice]
-last_updated: 2026-10-22
+last_updated: 2026-12-14
 author: "equipo"
 ---
 

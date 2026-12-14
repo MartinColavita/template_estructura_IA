@@ -6,7 +6,7 @@ modulo: modulo-ejemplo
 title: "03 - Arquitectura (modulo-ejemplo)"
 description: Índice del pilar de arquitectura — stack, patrones, diagramas de integración y modelos de datos del módulo.
 tags: [modulo-ejemplo, arquitectura, indice, okf]
-last_updated: 2026-10-22
+last_updated: 2026-12-14
 author: "equipo"
 ---
 

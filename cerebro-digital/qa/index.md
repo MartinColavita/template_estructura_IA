@@ -6,7 +6,7 @@ modulo: general
 title: "QA y pruebas de punta a punta"
 description: Portada de la sección transversal de QA — el plan de pruebas de aceptación desde el Gherkin y las pruebas de punta a punta de la aplicación desplegada; cómo se le pide a la IA, las guías, los scripts, la decisión que fija el motor y dónde va lo del proyecto.
 tags: [qa, pruebas, e2e, aceptacion, indice, seccion]
-last_updated: 2026-11-27
+last_updated: 2026-12-14
 author: "equipo"
 ---
 

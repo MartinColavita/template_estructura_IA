@@ -23,10 +23,10 @@ caracteres cuenta distinto cada vez. Este script cuenta igual siempre. Al audito
 que pide criterio, y el reporte lo lista al final ("Lo que este script NO mira"). Lo que este
 script marca HALLAZGO, el modelo no lo da por bueno.
 
-QUIEN ES CADA TAREA. Para seguir un puntero "(#125280)" hay que saber que archivo es #125280:
+QUIEN ES CADA TAREA. Para seguir un puntero "(#900280)" hay que saber que archivo es #900280:
 - del nombre del archivo: "T09-..." o "T-09.html" es [T-09]; un numero de 5 a 7 cifras es #ID;
 - de --ids: {"<archivo o clave>": "#NNNNNN" | NNNNNN | "[T-nn]"}. Vale el mapa-fichas.json
-  ({"[T-09]": 125280}), el mapa-ids.json del lote y su items.json (clave, id, archivo);
+  ({"[T-09]": 900280}), el mapa-ids.json del lote y su items.json (clave, id, archivo);
 - sin --ids, si junto a las Tareas hay un items.json, mapa-ids.json o mapa-fichas.json, se lee.
 Un puntero a un #ID que no es de ninguna Tarea del set es AVISO (se verifica en el tablero),
 nunca OK.
@@ -123,7 +123,7 @@ _REF = re.compile(r'(?<![\w/])#(\d{5,7})\b|\[([TH])-(\d+)\]')
 
 
 def token(valor):
-    """'#125280' | 'T-9' | 'H-2' | None, de un valor suelto (125280, '#125280', '[T-09]')."""
+    """'#900280' | 'T-9' | 'H-2' | None, de un valor suelto (900280, '#900280', '[T-09]')."""
     if valor is None or isinstance(valor, bool):
         return None
     s = str(valor)
@@ -137,7 +137,7 @@ def token(valor):
 
 
 def mostrar(tok):
-    """'#125280' -> '#125280';  'T-9' -> '[T-09]'."""
+    """'#900280' -> '#900280';  'T-9' -> '[T-09]'."""
     if tok.startswith('#'):
         return tok
     letra, num = tok.split('-', 1)
@@ -158,7 +158,7 @@ _RANGO_IDS = re.compile(r'#(\d{5,7})\s*(?:a|al|hasta|-|' + tarea.GUION_N + r')\s
 
 
 def tokens_con_rangos(s):
-    """Como tokens_texto, y "#125272 a #125283" cuenta los doce (hasta 40)."""
+    """Como tokens_texto, y "#900272 a #900283" cuenta los doce (hasta 40)."""
     res = tokens_texto(s)
     for m in _RANGO_IDS.finditer(s or ''):
         a, b = int(m.group(1)), int(m.group(2))
@@ -170,7 +170,7 @@ def tokens_con_rangos(s):
 
 
 def tokens_nombre(ruta):
-    """Lo que dice el nombre del archivo: 'T09-...' o 'T-09.html' -> T-9; 125280 -> #125280."""
+    """Lo que dice el nombre del archivo: 'T09-...' o 'T-09.html' -> T-9; 900280 -> #900280."""
     base = os.path.basename(ruta or '')
     res = []
     m = re.match(r'^\[?T-?(\d{1,3})(?!\d)', base, re.I)
@@ -217,7 +217,7 @@ def _es_archivo(clave, ruta):
 
 
 def identidades(ruta, pares):
-    """Conjunto de tokens ('#125280', 'T-9') que identifican a este archivo."""
+    """Conjunto de tokens ('#900280', 'T-9') que identifican a este archivo."""
     ids = set(tokens_nombre(ruta))
     for k, v in pares:
         if _es_archivo(k, ruta) and token(v):
