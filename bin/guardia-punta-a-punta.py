@@ -38,8 +38,8 @@ cada tramo (`cd qa && cd e2e && npx playwright test`), y se reconocen `npm exec|
 La suite se busca TRAMO POR TRAMO: en el propio tramo o en la carpeta que dejaron los `cd` anteriores. Un `qa/e2e` en otro
 tramo (un `git commit -m "… qa/e2e"`, un `git grep "qa/e2e"`) no vuelve suite al resto, y un `cd` a otra carpeta manda.
 Si las comillas no cierran sin escape (un `\"` de bash dentro de un texto entre comillas), se reintenta la lectura con la
-barra invertida como en bash. Si ni así cierran (un `don't` suelto), no se puede partir en tramos: se mira el texto
-entero, pero sólo si el comando o la carpeta de trabajo son la suite y el comando no trae `--list`.
+barra invertida como en bash (antes, la de una ruta de Windows pasa a `/`, para no perder la suite). Si ni así cierran (un `don't` suelto), no se puede partir en tramos: se mira el texto
+entero, pero sólo si el comando o la carpeta de trabajo son la suite y la corrida no trae `--list` en su mismo tramo.
 
 Límites conocidos (lo que esta guardia NO ve; la regla sigue siendo entrar por la skill):
   - con una comilla que ni bash cierra, dentro de la suite frena cualquier comando que nombre una corrida (del lado
@@ -228,18 +228,23 @@ def es_corrida(comando, carpeta="", _profundidad=0):
     sin_heredocs = _HEREDOC.sub("", comando)
     tokens = None
     for como_bash in (False, True):
+        # Para releer como bash, la barra invertida de una ruta de Windows (`cd qa\e2e`) pasa a `/`: si no, bash se la
+        # comeria (`qae2e`) y la suite no se reconoceria. Solo quedan las que escapan una comilla o otra barra.
+        texto = re.sub(r'\\(?![\\"])', "/", sin_heredocs) if como_bash else sin_heredocs
         try:
-            tokens = _tokens(sin_heredocs, como_bash)
+            tokens = _tokens(texto, como_bash)
             break
         except ValueError:
             continue
     if tokens is None:
         # Comillas sin cerrar ni con la semantica de bash (un `don't` suelto): no se puede partir en tramos. Se mira el
-        # texto entero, pero solo si el comando o la carpeta son la suite y no es un listado: un comando cualquiera con
+        # texto entero, pero solo si el comando o la carpeta son la suite y esa corrida no es un listado: un comando cualquiera con
         # una comilla suelta y un Playwright de otro proyecto no se frena (limite: dentro de la suite, del lado seguro).
-        if re.search(r"--list\b", comando) or not (_es_contexto_e2e(comando) or _es_contexto_e2e(actual)):
+        # `--list` cuenta sólo en el mismo tramo que la corrida (hasta el próximo ; & | o salto de línea).
+        if not (_es_contexto_e2e(comando) or _es_contexto_e2e(actual)):
             return False
-        return bool(re.search(r"\bnode\S*\s+\S*scripts[/\\](evidencia|correr)\.mjs|playwright\S*\s+test\b", comando, re.I))
+        return bool(re.search(r"(\bnode\S*\s+\S*scripts[/\\](evidencia|correr)\.mjs|playwright\S*\s+test\b)(?![^;&|\n]*--list)",
+                              comando, re.I))
     tramo = []
     for i, t in enumerate(tokens + ["\n"]):
         if t.lower() in _LANZADORES and i + 1 < len(tokens):

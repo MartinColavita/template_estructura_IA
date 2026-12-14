@@ -196,6 +196,19 @@ COMILLAS_Y_TRAMOS = [
     # El comando lanzado con --command hereda la carpeta que dejaron los cd.
     ('cd qa/e2e && orca terminal create --command "npm test"', RAIZ_PROYECTO, True),
 ]
+# Re-verificacion del cierre: al releer como bash, la barra de una ruta de Windows no se come la suite; y el --list
+# de la reserva cuenta solo en el tramo de la corrida.
+COMILLAS_Y_TRAMOS += [
+    ('cd qa\\e2e && echo "a \\"b" && npx playwright test', RAIZ_PROYECTO, True),
+    ('cd C:\\x\\proyecto\\qa\\e2e && echo "a \\"b" && npx playwright test', "", True),
+    ('cd qa\\mi-app-e2e; echo "a \\"b"; node scripts\\correr.mjs', RAIZ_PROYECTO, True),
+    ('cd front\\app && echo "a \\"b" && npx playwright test', RAIZ_PROYECTO, False),
+    ('cd qa\\e2e && echo "a \\"b" && npx playwright test --list', RAIZ_PROYECTO, False),
+    ("cd qa/e2e && echo don't --list && npx playwright test", RAIZ_PROYECTO, True),
+    ("echo don't --list; npx playwright test", E2E, True),
+    ("echo don't | npx playwright test --grep humo --list", E2E, False),
+    ("echo don't && node scripts/evidencia.mjs 12 && npx playwright test --list", E2E, True),
+]
 for c, carpeta_hook, esperado in COMILLAS_Y_TRAMOS:
     esperar(f"comillas y tramos ({carpeta_hook}): {c}", g.es_corrida(c, carpeta_hook), esperado)
 
