@@ -151,11 +151,8 @@ Antes de entregar, sobre el borrador:
 python bin/auditar-tarea.py <borrador.html|.md> --historia <criterios-de-la-Historia> --titulo "<título>" --etiquetas punta-a-punta --formato <html|markdown>
 ```
 
-**El formato es el del tablero de `DEC-006`** ([[tablero-autorizado]]): **HTML** en Azure y **Markdown** en el tablero
-local, GitLab Issues y los que muestran Markdown. La tarjeta se redacta con el esqueleto de ese formato
-([[plantillas/tarea-punta-a-punta]], «Esqueleto HTML» o «Esqueleto Markdown») y el script se corre con el mismo
-`--formato`; sin `--formato` lo detecta, y si es ambiguo da SIN DATOS (no se adivina). Los Criterios de la Historia
-pueden estar en cualquiera de los dos. `#12` o `#9001`: el script reconoce el número del tablero que sea.
+**El formato es el del tablero de `DEC-006`** (HTML en Azure; Markdown en el local, GitLab Issues y los que lo muestran):
+el esqueleto y el `--formato` van con el mismo. Detalle: [references/casos-y-ficha.md](references/casos-y-ficha.md).
 
 Un **HALLAZGO** se corrige antes de entregar (si depende de una respuesta que falta, es una pregunta del paso 5 y
 el test queda con su `⚠`). Lo que el script lista en «Lo que este script NO mira» lo revisa quien redacta. **Sin

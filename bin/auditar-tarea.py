@@ -1201,7 +1201,8 @@ def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=Non
                            'juntas, o ninguna seccion): pasa --formato markdown o --formato html')
             return r
     if formato == 'markdown':
-        doc = texto.markdown_a_html(doc)
+        # El cuerpo de una tarjeta del tablero local trae sus comentarios al final ("## Comentarios"): no son la Descripcion.
+        doc = texto.markdown_a_html(re.split(r'(?m)^## Comentarios[ \t]*$', doc)[0])
     if not re.search(r'<h3\b', doc, re.I):
         r.falta_insumo('la Tarea no tiene ninguna seccion %s: no parece la Descripcion de una '
                        'Tarea' % ('### (h3)' if formato == 'markdown' else '<h3>'))

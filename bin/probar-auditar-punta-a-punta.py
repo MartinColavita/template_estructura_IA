@@ -586,6 +586,13 @@ def _m12():
     return not hay(r, 'OK', 'E2E-0') and r.datos.get('formato') == 'markdown'
 
 
+@caso('md: el cuerpo de una tarjeta del tablero local (con su "## Comentarios" al final) se audita como la Descripcion sola')
+def _m13():
+    solo = correr(armar_md(), formato='markdown')
+    con = correr(armar_md() + '\n\n## Comentarios\n- 2026-12-14 (ia): **Evidencia** con **negrita**\n  | a | b |\n  - un item', formato='markdown')
+    return _niveles(solo) == _niveles(con) and limpia(con)
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')
