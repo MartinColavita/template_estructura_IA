@@ -131,7 +131,7 @@
       <div class="sidebar__nombre">e2e</div>
       <div class="sidebar__sub">Manual de uso</div>
     </div>
-    <a class="sidebar__item" href="#que-es"><span class="sidebar__num">1</span>Qué es y en qué estado está</a>
+    <a class="sidebar__item" href="#que-es"><span class="sidebar__num">1</span>Qué es y qué trae</a>
     <a class="sidebar__item" href="#por-que"><span class="sidebar__num">2</span>Por qué Playwright</a>
     <a class="sidebar__item" href="#mantener"><span class="sidebar__num">3</span>Cuando crece el front</a>
     <a class="sidebar__item" href="#instalar"><span class="sidebar__num">4</span>Antes de empezar</a>
@@ -156,6 +156,7 @@
     </header>
 
     <!-- 1 -->
+    <section class="card" id="que-es">
       <h2 class="card__titulo"><span class="card__num">1</span>Qué es y qué trae</h2>
       <div class="grilla">
         <div class="bloque bloque--si">
@@ -451,6 +452,7 @@
     </section>
 
     <!-- 4 -->
+    <section class="card" id="instalar">
       <h2 class="card__titulo"><span class="card__num">4</span>Antes de empezar (una sola vez)</h2>
       <table>
         <thead><tr><th>Qué</th><th>Para qué</th></tr></thead>
@@ -482,6 +484,7 @@ corepack pnpm install</code></pre>
     </section>
 
     <!-- 5 -->
+    <section class="card" id="usar">
       <h2 class="card__titulo"><span class="card__num">5</span>Usarla con la IA</h2>
       <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div><b>Esto no se usa a mano: se le pide a la IA</b> (Claude Code o Gemini CLI), abierta en el repositorio del proyecto. La IA usa la skill <code>automatizar-e2e</code>, hace las preguntas, corre los comandos y publica el resultado en el tablero de <code>DEC-006</code>. Los comandos del resto del manual son la <b>referencia</b> de lo que la IA ejecuta, para entenderlo o para correrlo a mano si hace falta.</div></div>
 
@@ -704,6 +707,7 @@ corepack pnpm install</code></pre>
     </section>
 
     <!-- 10 -->
+    <section class="card" id="correr">
       <h2 class="card__titulo"><span class="card__num">10</span>Comandos y qué levanta en local</h2>
 <pre><code>npm test</code></pre>
       <p>En local, si el <code>.env</code> trae los comandos, Playwright <b>levanta solo el back y el front</b> si no están arriba, corre las pruebas con el navegador <b>a la vista</b>, los baja al terminar y abre el informe. La primera levantada del back puede tardar un minuto o más, según su stack.</p>
@@ -751,6 +755,7 @@ corepack pnpm install</code></pre>
     </section>
 
     <!-- 11 -->
+    <section class="card" id="configuracion">
       <h2 class="card__titulo"><span class="card__num">11</span>Configuración (.env)</h2>
       <p>Todo se configura en el <code>.env</code> de esta carpeta (copia de <code>.env.example</code>, nunca se commitea). En <code>.env.example</code> está cada variable comentada, con su valor por defecto.</p>
       <table>
@@ -823,6 +828,7 @@ E2E_DB_CLAVE=&lt;su clave&gt;
     </section>
 
     <!-- 12 -->
+    <section class="card" id="escribir">
       <h2 class="card__titulo"><span class="card__num">12</span>Escribir una prueba</h2>
 <pre><code>import { test, expect } from '../src/soporte/fixtures';   // no de '@playwright/test'
 import { EjemploPage } from '../src/paginas/ejemplo.page';

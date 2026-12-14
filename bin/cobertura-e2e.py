@@ -30,6 +30,10 @@ ESC = re.compile(r'^\s*(?:Escenario|Esquema del escenario)\s*:\s*(.+?)\s*$', re.
 PASO = re.compile(r'^\s*(Dado|Cuando|Entonces|Y|Pero|Dados|Dada|Dadas)\b', re.I)
 TRAZA = re.compile(r'Historia\s*#(\d+)\s*[%s·\-|]\s*Escenario\s*:\s*(.+?)\s*$' % MEDIO, re.I)
 MARCA_ESQUELETO = re.compile(r'test\.fixme|test\.skip|unittest\.skip|@skip|pytest\.mark\.skip|it\.skip|xit\(|xtest\(')
+# Una DECLARACION de test (no un test.fixme(true, ...) del cuerpo: ese no lleva el titulo como primer argumento):
+# test('..', test.skip('..', it('..', test.describe('..', def test_x, [Fact], @Test.
+DECLARACION = re.compile(r"""^\s*(?:(?:test|it)(?:\.(?:only|skip|fixme|slow|describe))?\s*\(\s*['"`]"""
+                         r"""|test\.describe(?:\.\w+)?\s*\(|(?:async\s+)?def\s+test\w*\s*\(|\[(?:Fact|Theory|Test|TestMethod)\b|@Test\b)""")
 EXT = ('.spec.ts', '.test.ts', '.spec.js', '.test.js', '.py', '.feature', '.cs', '.java', '.kt')
 
 
@@ -77,9 +81,15 @@ def trazas(carpeta):
                 m = TRAZA.search(l)
                 if not m:
                     continue
-                # la ventana del Escenario termina en la proxima traza (o a las 12 lineas): el fixme de otro test no cuenta
-                fin = i + 1
-                while fin < len(lineas) and fin < i + 12 and not TRAZA.search(lineas[fin]):
+                # la ventana del Escenario va de su traza hasta la proxima traza o la proxima declaracion de test que no sea la
+                # suya (la primera declaracion despues de la traza es el test de este Escenario): sin un largo fijo, un
+                # Escenario de 10 pasos o mas deja su test.fixme(true, ...) lejos de la traza; el de otro test no cuenta
+                fin, propia = i + 1, False
+                while fin < len(lineas) and not TRAZA.search(lineas[fin]):
+                    if DECLARACION.match(lineas[fin]):
+                        if propia:
+                            break
+                        propia = True
                     fin += 1
                 ventana = '\n'.join(lineas[i:fin])
                 estado = 'esqueleto' if MARCA_ESQUELETO.search(ventana) else 'automatizada'
