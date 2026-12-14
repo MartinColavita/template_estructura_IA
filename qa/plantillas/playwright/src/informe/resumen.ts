@@ -11,7 +11,7 @@ import type { DatosInforme, ResumenCorrida, TestInforme } from './modelo';
 
 const cantidad = (n: number, singular: string, plural: string): string => `${n} ${n === 1 ? singular : plural}`;
 
-/** "Paso 2: Buscar la credencial" → "Buscar la credencial". */
+/** "Paso 2: Buscar el registro" → "Buscar el registro". */
 export const nombrePaso = (titulo: string): string => /^Paso \d+: (.*)$/.exec(titulo)?.[1] ?? titulo;
 
 /** Para seguir una oración después de dos puntos: "El campo…" → "el campo…" (sin tocar siglas). */

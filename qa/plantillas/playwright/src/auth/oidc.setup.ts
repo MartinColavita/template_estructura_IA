@@ -5,9 +5,9 @@ import { MARCA_APP_CARGADA, MINUTOS_LOGIN_MANUAL, RUTA_INICIAL_LOGIN, RUTA_SESIO
 
 /**
  * Proyecto "login-oidc": corre antes de las pruebas solo si E2E_AUTH no es `ninguno`.
- * Inicia sesión y guarda el storage state en .auth/sesion.json.
+ * Inicia sesión y guarda el storage state en .auth/sesion-<ambiente>.json (uno por ambiente, AMBIENTE).
  *
- * Forzar un login nuevo: borrar .auth/sesion.json, o correr `npm run auth:login`.
+ * Forzar un login nuevo: borrar .auth/sesion-<ambiente>.json, o correr `npm run auth:login` (borra todo .auth/).
  */
 setup('iniciar sesión y guardar la sesión', async ({ page, baseURL }) => {
   setup.skip(sesionVigente(), 'Hay una sesión guardada vigente: se reutiliza.');

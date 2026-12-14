@@ -172,6 +172,33 @@ esperar("parado en la suite, --prefix a otro proyecto", g.es_corrida("npm --pref
 esperar("parado en la suite, --prefix .", g.es_corrida("npm --prefix . test", E2E), True)
 esperar("parado en el front, --prefix .", g.es_corrida("npm --prefix . test", "C:/x/proyecto/front/app"), False)
 
+# Auditoria del cierre: comillas impares y contexto por tramo.
+TEMP_AJENA = "C:/Users/x/AppData/Local/Temp/copia"
+RAIZ_PROYECTO = "C:/x/proyecto"
+COMILLAS_Y_TRAMOS = [
+    # Un \" de bash dentro de comillas: se reintenta con la semantica de bash y se parte bien en tramos.
+    ('echo "a \\"b" ; npx playwright test', TEMP_AJENA, False),
+    ('echo "a \\"b" ; npx playwright test', E2E, True),
+    ('git commit -m "docs: npx playwright test y un \\" suelto"', RAIZ_PROYECTO, False),
+    # Una comilla suelta que ni bash cierra: el texto entero, sólo con la suite en el comando o la carpeta y sin --list.
+    ("echo don't && npx playwright test --list", E2E, False),
+    ("echo don't && npx playwright test --list", RAIZ_PROYECTO, False),
+    ("echo don't && npx playwright test", E2E, True),
+    ("echo don't && npx playwright test", RAIZ_PROYECTO, False),
+    ("echo don't && npx playwright test", TEMP_AJENA, False),
+    ("echo don't && cd qa/e2e && npx playwright test", RAIZ_PROYECTO, True),
+    # Contexto por tramo: un qa/e2e en otro tramo (commit, grep) no vuelve suite al resto; un cd a otro lado manda.
+    ('cd front && npm test && git commit -m "toca qa/e2e"', RAIZ_PROYECTO, False),
+    ('git grep "qa/e2e" && cd front/app && npm test', RAIZ_PROYECTO, False),
+    ('git grep "qa/e2e" && npm test', RAIZ_PROYECTO, False),
+    ('git grep "qa/e2e" && npm test', E2E, True),
+    ('cd front/app && npx playwright test --config ../../qa/e2e/playwright.config.ts', RAIZ_PROYECTO, True),
+    # El comando lanzado con --command hereda la carpeta que dejaron los cd.
+    ('cd qa/e2e && orca terminal create --command "npm test"', RAIZ_PROYECTO, True),
+]
+for c, carpeta_hook, esperado in COMILLAS_Y_TRAMOS:
+    esperar(f"comillas y tramos ({carpeta_hook}): {c}", g.es_corrida(c, carpeta_hook), esperado)
+
 with tempfile.TemporaryDirectory() as tmp:
     marca = os.path.join(tmp, "guardia.json")
     ahora = dt.datetime(2026, 11, 13, 12, 0, tzinfo=dt.timezone.utc)

@@ -35,7 +35,15 @@ Se siguen los `cd` (y `pushd`, `Set-Location`, `cd /d`) encadenados del propio c
 cada tramo (`cd qa && cd e2e && npx playwright test`), y se reconocen `npm exec|x playwright test`, `npm -w|--workspace`,
 `npx -p <paquete> playwright test` y el binario `node_modules/.bin/playwright test`.
 
+La suite se busca TRAMO POR TRAMO: en el propio tramo o en la carpeta que dejaron los `cd` anteriores. Un `qa/e2e` en otro
+tramo (un `git commit -m "… qa/e2e"`, un `git grep "qa/e2e"`) no vuelve suite al resto, y un `cd` a otra carpeta manda.
+Si las comillas no cierran sin escape (un `\"` de bash dentro de un texto entre comillas), se reintenta la lectura con la
+barra invertida como en bash. Si ni así cierran (un `don't` suelto), no se puede partir en tramos: se mira el texto
+entero, pero sólo si el comando o la carpeta de trabajo son la suite y el comando no trae `--list`.
+
 Límites conocidos (lo que esta guardia NO ve; la regla sigue siendo entrar por la skill):
+  - con una comilla que ni bash cierra, dentro de la suite frena cualquier comando que nombre una corrida (del lado
+    seguro), y fuera de la suite no frena nada;
   - un comando que corre un script propio (un .ps1 o un .sh que adentro llama a Playwright) o un script de package.json
     con otro nombre que `test` o `evidencia` (`npm run e2e`, `make e2e`, `docker run …`);
   - un `cd` a una carpeta que sale de una variable (`cd $SUITE`), de una sustitución (`cd $(…)`) o hecho dentro de un
@@ -193,11 +201,17 @@ def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
     return False
 
 
-def _tokens(comando):
+def _tokens(comando, como_bash=False):
+    """Los tokens del comando. Primero sin escape (rutas de Windows: la barra invertida no escapa); si eso no cierra las
+    comillas (un `\"` de bash dentro de un texto entre comillas), se reintenta con la barra invertida como en bash."""
     lexer = shlex.shlex(comando, posix=True, punctuation_chars="();<>|&\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True
-    lexer.escape = ""  # rutas de Windows: la barra invertida no escapa
+    if como_bash:
+        lexer.escape = "\\"
+        lexer.escapedquotes = '"'
+    else:
+        lexer.escape = ""
     lexer.commenters = ""
     return list(lexer)
 
@@ -211,21 +225,32 @@ def es_corrida(comando, carpeta="", _profundidad=0):
     if not comando or _profundidad > 3:
         return False
     actual = carpeta or ""  # la carpeta de trabajo, que un `cd` del propio comando va cambiando
-    en_comando = _es_contexto_e2e(comando)
     sin_heredocs = _HEREDOC.sub("", comando)
-    try:
-        tokens = _tokens(sin_heredocs)
-    except ValueError:
-        # Comillas sin cerrar: no se puede partir. Se mira el texto entero, del lado seguro.
+    tokens = None
+    for como_bash in (False, True):
+        try:
+            tokens = _tokens(sin_heredocs, como_bash)
+            break
+        except ValueError:
+            continue
+    if tokens is None:
+        # Comillas sin cerrar ni con la semantica de bash (un `don't` suelto): no se puede partir en tramos. Se mira el
+        # texto entero, pero solo si el comando o la carpeta son la suite y no es un listado: un comando cualquiera con
+        # una comilla suelta y un Playwright de otro proyecto no se frena (limite: dentro de la suite, del lado seguro).
+        if re.search(r"--list\b", comando) or not (_es_contexto_e2e(comando) or _es_contexto_e2e(actual)):
+            return False
         return bool(re.search(r"\bnode\S*\s+\S*scripts[/\\](evidencia|correr)\.mjs|playwright\S*\s+test\b", comando, re.I))
     tramo = []
     for i, t in enumerate(tokens + ["\n"]):
         if t.lower() in _LANZADORES and i + 1 < len(tokens):
-            if es_corrida(tokens[i + 1], carpeta, _profundidad + 1):
+            if es_corrida(tokens[i + 1], actual, _profundidad + 1):
                 return True
         if t in _SEPARADORES or set(t) <= set("();<>|&"):
+            # El contexto es por tramo: la suite tiene que estar en ESTE tramo o en la carpeta que dejaron los `cd`.
+            # Un `qa/e2e` en otro tramo (un mensaje de commit, un grep) no convierte en suite al resto.
             contexto_cwd = _es_contexto_e2e(actual)
-            if _tramo_es_corrida(tramo, en_comando or contexto_cwd, contexto_cwd):
+            contexto_tramo = _es_contexto_e2e(" ".join(tramo))
+            if _tramo_es_corrida(tramo, contexto_tramo or contexto_cwd, contexto_cwd):
                 return True
             destino = _cd_a(tramo)
             if destino is not None:
