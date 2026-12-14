@@ -75,7 +75,7 @@ Del lado de las skills, el proceso dejó tres cosas más: descripciones de tres 
 | Medir el ruteo de la puerta con el modelo (`puerta-skills.py --probar-modelo`) y ampliar el corpus de frases de las 4 skills | M-108 | Gasta cuota; no se midió |
 | Ninguna corrida de las skills de punta a punta contra la suite real: la guardia se probó con comandos simulados y el hook, con un JSON a mano (y frenó de verdad la verificación del molde, ver arriba); los scripts del molde sí se corrieron, con una marca autorizada | M-108 | Requieren una sesión de la IA con un tablero; fuera de este lote |
 | Auditar una Tarea de punta a punta en un tablero que muestra Markdown: `auditar-tarea.py` lee HTML (`<h3>`) | M-108 | Fuera de alcance |
-| Confirmar `DEC-011` (pruebas de desarrollo y de un equipo de QA propio; adjunto en una tarjeta congelada) | M-108 | Es una decisión del equipo: queda en ⚠ |
+| Decidir la fila de `DEC-011` que sigue en ⚠ (adjuntar la evidencia en una tarjeta congelada) y si la tarjeta de la prueba lleva además un vínculo directo con la Feature; el resto de `DEC-011` quedó decidido el 2026-12-14 (ver «Informe idéntico al origen y DEC-011») | M-108 | El adjunto choca con el GATE de TARJETA CONGELADA de `AGENTS.md`: es un cambio del ecosistema que aprueba el dueño; el vínculo directo, el origen no lo fija |
 | Pruebas de escritorio y móvil | M-108 | Fuera del molde de Playwright |
 
 ## Lo que se sumó al cierre: lo mejor del molde de la fase 1
@@ -86,7 +86,7 @@ siendo la copia fiel; de la fase 1 se portó sólo lo genérico que agregaba alg
 | Función | Fase 1 | Copia fiel | Qué se hizo |
 |---|---|---|---|
 | `E2E_CANAL` | En minúsculas | Tal cual se escribía (`MSEdge` fallaba) | **Portado**: en minúsculas |
-| Corrida EXTERNA en el informe | Franja roja: «los datos pueden ser reales» | Con el mismo amarillo que LOCAL | **Portado**: estilo propio en rojo, con el aviso de que los datos pueden ser reales y que el informe no se comparte ni se adjunta |
+| Corrida EXTERNA en el informe | Franja roja: «los datos pueden ser reales» | Con el mismo amarillo que LOCAL | **Portado**: estilo propio en rojo, con el aviso de que los datos pueden ser reales y que el informe no se comparte ni se adjunta. **Revertido el mismo día** por el pedido del dueño de un informe tal cual el del origen (ver «Informe idéntico al origen y DEC-011») |
 | `E2E_AUTH_MARCA` | Obligatoria | Opcional («alcanza con volver al origen de la app») | **Portado, comprobado antes**: con un servidor local en `127.0.0.1` que redirige al proveedor desde el navegador (como una aplicación de una sola página con una librería OIDC), sin la marca el setup dio verde en 0,6 s y guardó una sesión **sin ninguna cookie**, que se habría reutilizado 8 horas; con la marca esperó el regreso y guardó la cookie. Ahora el setup frena sin la marca |
 | Nombres del login (`manual`/`automatico`) | Genéricos | `oidc-manual`/`oidc-usuario`, con el mismo código | **No se renombró** (las skills, el MANUAL y `qa/README.md` usan `oidc-*`); el README, el `.env.example`, el MANUAL y `automatizar-e2e` aclaran que sirven para cualquier login web |
 | Servidores por variables (`E2E_SERVIDOR_*`) | Uno genérico | `E2E_COMANDO_*`, `E2E_RUTA_*`, salud, la URL del back para el front, variables por pieza y `entorno-local` | No se trajo: la copia fiel hace más, y dos formas de lo mismo confunden |
@@ -158,3 +158,72 @@ Lo marcó la auditoría del cierre y está corregido (ver «Auditorías hechas»
 | 5 (bajo) | `tablero-autorizado.md` sumó `Predecessor`, `Related` y `Actividad = Testing` en la columna del tablero de un proveedor | Las tres celdas quedan como «⚠ según el tablero»; no se tocó lo que la ficha ya traía |
 | 6 (bajo) | `lote.py` partía por caracteres unas etiquetas escritas como texto en un `items.json` a mano | `_lista_de_etiquetas` normaliza al leer y en los dos usos; `probar-lote` pasó de 132 a 135 casos |
 
+
+## Informe idéntico al origen y DEC-011
+
+Pedido del dueño del 2026-12-14, en dos partes, hecho después de la última re-verificación: que el informe HTML del
+molde sea **tal cual** el del proyecto de origen (cambiando sólo lo que nombra al negocio) y que `DEC-011` diga la
+decisión real, no «⚠ a confirmar». Commits `d542327` (informe) y `4a79499` (`DEC-011` y su alineación).
+
+### El informe, archivo por archivo
+
+Se compararon los 7 archivos de `src/informe/` y lo que los usa (`playwright.config.ts`, `scripts/evidencia.mjs` y
+`scripts/evidencia-resumen.mjs`) contra el origen. Cada diferencia, con su clase: (a) neutralizar el negocio, se
+queda; (b) cualquier otra, vuelve al origen.
+
+| Archivo | Diferencia | Clase | Qué se hizo |
+|---|---|---|---|
+| `plantilla.ts` | La franja EXTERNO con estilo propio en rojo y el aviso «los datos pueden ser reales: no se comparte ni se adjunta» (se había portado de la fase 1) | b | **Vuelve al origen**: EXTERNO se pinta como LOCAL (ámbar), con el texto del origen. No es un bug que deje un informe engañoso: la franja dice EXTERNO en grande y explica que es una corrida contra una URL externa, que no son los datos de prueba ni la prueba formal y que la IA queda apagada; y lo que el aviso rojo pedía (no adjuntar) lo hace cumplir `evidencia-resumen.mjs` (externo: reducido y sin adjunto, ni con un «sí») |
+| `plantilla.ts` | La franja LOCAL nombraba la base en memoria y los datos del negocio; el pie, el nombre de la suite del origen | a | Se quedan («con datos de prueba»; «la suite de pruebas de punta a punta») |
+| `informe-reporter.ts` | El filtro del log del back sumaba `FATAL` | b | **Vuelve al origen** (sin `FATAL`) |
+| `informe-reporter.ts` | El filtro del log buscaba las líneas de pila del paquete del cliente | a | Se queda: cualquier línea de pila (`at …(`) |
+| `informe-reporter.ts`, `playwright.config.ts` | El nombre de la aplicación escrito en el código | a | Se queda: `E2E_NOMBRE_APP` |
+| `diagnostico-ia.ts`, `informe-reporter.ts` | El contexto del negocio y del stack en el prompt de la IA | a | Se queda: `E2E_DESCRIPCION_APP`, opcional |
+| `diagnostico-ia.ts` | El filtro de lo que no llega a la IA suma `E2E_BACK_ENV_*`, `E2E_FRONT_ENV_*` y los nombres con clave, contraseña, secreto o token | a | Se queda: esas variables existen porque los comandos del back y del front del origen se volvieron configurables, y un secreto no puede llegar a la IA (`AGENTS.md`). No cambia el informe |
+| `modelo.ts`, `evidencia.ts`, `informe-reporter.ts`, `resumen.ts`, `diagnostico-ia.ts` | `totalPlanificados` y «Pruebas planificadas» pasan a `totalPrevistos` y «Pruebas previstas» | a | Se queda: la raíz es un término del negocio del origen. El texto que se ve («Se ejecutaron N de M pruebas») es el mismo |
+| `informe-reporter.ts`, `playwright.config.ts`, `evidencia.mjs`, `evidencia-resumen.mjs` | El número de Tarea de 1 a 7 cifras (el origen, de 5 a 7) | a | Se queda: el formato de los IDs es el del tablero del origen; el de `DEC-006` puede numerar con pocas cifras |
+| `diagnostico-reglas.ts` | El equipo de soporte, las URLs del back, el nombre del atributo y el adaptador de datos del origen | a | Se quedan, neutros |
+| `evidencia.ts`, `modelo.ts`, `resumen.ts` | Comentarios con el tablero de un proveedor o un ejemplo del negocio | a | Se quedan, neutros |
+| `evidencia-resumen.mjs` | Suma `comentarioMarkdown`, lee el `.env` y la carpeta de `E2E_CARPETA_EVIDENCIAS` | a | Se queda (tableros que muestran Markdown, `DEC-006`; la carpeta la usan las skills). El `comentarioHtml` es el mismo: el del molde y el del script del origen, sobre la misma evidencia, son iguales (normalizando los espacios entre etiquetas) y los demás campos del JSON, idénticos |
+
+**Cómo se verificó** (copia en `%TEMP%` con `bin/armar-suite-e2e.py`, `npm install` del registro público, `tsc`
+sin errores, `E2E_CANAL=msedge` sin pantalla, IA apagada, sin abrir el informe, contra un `node` con
+`http.createServer` en `127.0.0.1`, apagado al terminar): una corrida en verde, una con fallas, una externa (con
+`E2E_API_URL` a una dirección que no se contacta) y una evidencia por Tarea con fallas. El CSS y el script del visor
+son **idénticos byte a byte** a los de dos informes del origen (uno en verde, uno con fallas), con las mismas
+secciones en el mismo orden (cabecera, franja, cifras, resumen, diagnóstico, pruebas, pie, visor); las clases que
+cambian son las de los datos (IA apagada, fallido o aprobado). La externa sale con la franja ámbar de LOCAL y el
+nombre EXTERNO, como el origen.
+
+### DEC-011, fila por fila
+
+Cada fila sale del proyecto de origen (sus decisiones, la plantilla de la Tarea de punta a punta y las skills de la
+suite) y del pedido del dueño; queda como default del template.
+
+| Fila | De dónde sale | Estado |
+|---|---|---|
+| La tarjeta de la prueba (nueva) | Pedido del dueño (tarjeta aparte, vinculada a las Features que cubre) y la plantilla del origen (hija de la Historia, «relacionada con» las demás de la misma Feature, «depende de» las Tareas de desarrollo; nunca dos por Historia) | Decidida; ⚠ si además lleva un vínculo directo con la Feature (el origen no lo fija). La Tarea que cubre varias Historias de la misma Feature, que el origen tenía como regla propuesta, se toma como decidida por el pedido del dueño |
+| Dónde viven | Origen: un proyecto aparte de los repositorios de la aplicación, con rama por Tarea y Merge Request; evidencias sólo en local | Decidida (en el template, `qa/e2e/`, M-045) |
+| Quién las escribe y las corre | Origen: el dev con la IA, sólo cuando lo pide; pedido del dueño: se desarrollan como su propia tarjeta; la evidencia reemplaza al Merge Request de la aplicación | Decidida |
+| Cuándo se corren (nueva) | Origen: a mano, sin pipeline, con la consecuencia aceptada; pedido del dueño: cuando se pide, se corre lo desarrollado | Decidida |
+| Un equipo de QA propio | Origen: la IA no las escribe, no las corre, no publica ni mezcla; pregunta ante un pedido ambiguo | Decidida |
+| Ambientes | Origen: local y el desplegado de desarrollo; nunca test, preproducción ni producción; externo como tal | Decidida (más el GATE de SERVIDOR del template) |
+| Cuándo se propone cerrar | Origen: sólo en el desplegado en verde, con las pruebas mergeadas; también las Tareas de desarrollo con su Merge Request mergeado; el Estado, una persona | Decidida |
+| Qué se publica | Origen: local completo con adjunto; desplegado reducido sin adjunto salvo datos de prueba pedidos; externo reducido ni con un «sí»; un adjunto no se reemplaza | Decidida |
+| Adjunto en una tarjeta congelada | Origen: **sí**, como excepción a su regla | **Sigue en ⚠**: choca con el GATE de TARJETA CONGELADA de `AGENTS.md`, una barrera dura; cambiarla es una mejora que aprueba el dueño. Mientras tanto, sólo el comentario |
+
+Se alinearon las 4 skills de punta a punta, `cerebro-digital/qa/index.md`, la plantilla y el checklist de la Tarea
+de punta a punta, el MANUAL del molde e `INFORME-ESQUELETO.html` (la fila de `DEC-011`, con la misma regla del
+generador); `bin/` no necesitó cambios (ya hacía lo que dice la decisión). Espejos regenerados.
+
+**Pruebas** (de a una): `probar-armar-suite-e2e` 31, `probar-guardia-punta-a-punta` 226,
+`probar-auditar-punta-a-punta` 40, `probar-auditar-tarea` 85, `probar-armar-e2e` 23, `probar-cobertura-e2e` 8,
+`probar-lote` 135, `probar-sync-espejos` 30 y `probar-hook` 12, en OK; `verificar-skills` (151, 0 hallazgos),
+`puerta-skills --verificar` y `verificar-staged --todo` en OK. Grep de los términos del negocio y del cliente sobre
+lo agregado frente a `develop`: 0 coincidencias.
+
+### Auditoría de esta parte
+
+| Qué se auditó | Quién | Veredicto | Qué se hizo |
+|---|---|---|---|
+| Informe idéntico al origen y `DEC-011` (`d542327`, `4a79499` y este registro) | Nadie todavía: sin auditoría independiente | SIN DATOS | La hace otro agente después, con contexto limpio y sólo lectura |
