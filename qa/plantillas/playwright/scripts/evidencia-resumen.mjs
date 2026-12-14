@@ -71,7 +71,7 @@ const desde = opcion('--desde');
 const archivoPedido = opcion('--archivo');
 const pideDesa = args.includes('--pide-desa');
 const sinDetallePedido = args.includes('--sin-detalle');
-const datosDePrueba = args.includes('--datos-de-prueba');
+const conDatosPrueba = args.includes('--datos-de-prueba');
 const sinAdjuntoPedido = args.includes('--sin-adjunto');
 
 if (!/^\d{1,7}$/.test(tarea)) salir({ estado: 'ERROR', motivo: 'Uso: node scripts/evidencia-resumen.mjs <tarea> [--desde <ISO>] [--archivo <x.json>] [--pide-desa]' }, 2);
@@ -140,7 +140,7 @@ const resultado = resultadoEfectivoDe(json);
 const ambienteClave = json.ambienteClave ? json.ambienteClave : 'SIN DATOS';
 // Completo sólo en local, o en DESA con --datos-de-prueba. Todo lo demás (DESA con los datos de su
 // base, externo, sin-ambiente, SIN DATOS) sale reducido y sin adjunto: la barrera no depende de la skill.
-const completoPermitido = ambienteClave === 'local' || (ambienteClave === 'desa' && datosDePrueba);
+const completoPermitido = ambienteClave === 'local' || (ambienteClave === 'desa' && conDatosPrueba);
 const sinDetalle = sinDetallePedido || !completoPermitido;
 const sinAdjunto = sinAdjuntoPedido || sinDetalle;
 const noArranco = errores.length > 0 && pruebas.total === 0;
