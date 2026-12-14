@@ -21,8 +21,10 @@ cómo se ata cada prueba a su Historia está en `qa/README.md`.
 |---|---|---|
 | Tester | `disenar-pruebas` | El plan de pruebas de aceptación, como comentario corto en la Historia |
 | QA automatización | `automatizar-e2e` | Las pruebas de punta a punta en `qa/`, con el motor que fija `DEC-003` |
+| Circuito por Tarea (web) | `pruebas-punta-a-punta` → `redactar-prueba-punta-a-punta`, `escribir-pruebas-punta-a-punta`, `probar-punta-a-punta` | La Tarea «Prueba de punta a punta», sus tests en la suite y la evidencia en la tarjeta |
 
-Las dos se piden por la puerta `desarrollo`, que también las atiende.
+Todas se piden por la puerta `desarrollo`, que también las atiende. Para una aplicación web, `disenar-pruebas` y
+`automatizar-e2e` **le delegan al circuito por Tarea**; las demás aplicaciones siguen los pasos de `automatizar-e2e`.
 
 ## Qué cubre y qué no
 
@@ -47,6 +49,13 @@ Las dos se piden por la puerta `desarrollo`, que también las atiende.
 - «automatizá la Historia X», «escribí las pruebas de punta a punta», «qué cobertura e2e tenemos» →
   `cerebro-digital/configuracion-ia/skills/automatizar-e2e/SKILL.md`.
 
+## Las pruebas de desarrollo y las de un equipo de QA propio
+
+El circuito por Tarea es de las pruebas de punta a punta **de desarrollo**: las escribe y las corre el equipo que
+desarrolla, con la IA, en la suite del proyecto (`qa/e2e/`). Si el proyecto tiene además un equipo de QA con sus
+propias pruebas automatizadas (otra herramienta, otro repositorio), la IA **no las corre, no las escribe ni las
+publica**; ante un pedido ambiguo, pregunta cuáles. Es la propuesta `DEC-011` (⚠ a confirmar).
+
 ## Qué hace la IA sola y qué no
 
 Arma el plan y lo muestra; con el «sí», queda como comentario en la Historia. Escribe las pruebas siguiendo el
@@ -61,6 +70,10 @@ Obsidian no las muestra (la carpeta de skills está oculta en el vault): se abre
 - `cerebro-digital/configuracion-ia/skills/automatizar-e2e/SKILL.md` — el motor por tipo de aplicación, los pasos y cómo entra en el veredicto.
 - `cerebro-digital/configuracion-ia/skills/automatizar-e2e/references/playwright.md` — Playwright: web, Electron y el front de una app con webview.
 - `cerebro-digital/configuracion-ia/skills/automatizar-e2e/references/otros-tipos.md` — escritorio, móvil, línea de comandos y API, cuando no hay navegador.
+- `cerebro-digital/configuracion-ia/skills/pruebas-punta-a-punta/SKILL.md` — la puerta del circuito por Tarea: ubica la suite y elige la skill.
+- `cerebro-digital/configuracion-ia/skills/redactar-prueba-punta-a-punta/SKILL.md` — la Tarea de prueba de punta a punta de una Historia, con su plantilla (`tablero/plantillas/tarea-punta-a-punta.md`) y su checklist.
+- `cerebro-digital/configuracion-ia/skills/escribir-pruebas-punta-a-punta/SKILL.md` — los tests de una Tarea en la suite: la tabla de completitud, sin dobles, auditoría de otro agente.
+- `cerebro-digital/configuracion-ia/skills/probar-punta-a-punta/SKILL.md` — correr por Tarea, leer la evidencia y dejarla en la tarjeta.
 - `cerebro-digital/configuracion-ia/skills/desarrollo/references/metodo/pruebas-de-aceptacion.md` — la capa que prueba el sistema desplegado, qué expone el front y cuándo corre.
 
 ## Los scripts
@@ -68,12 +81,18 @@ Obsidian no las muestra (la carpeta de skills está oculta en el vault): se abre
 - `bin/armar-e2e.py` — el esqueleto de las pruebas de una Historia desde su Gherkin: un test por Escenario, con el título textual, la traza `Historia #id · Escenario` y cada uno marcado sin automatizar; no pisa lo que existe.
 - `bin/cobertura-e2e.py` — por Historia y Escenario, qué tiene prueba automatizada, qué es sólo esqueleto y qué no tiene nada; vale para cualquier motor porque lee la traza.
 
+- `bin/repo-e2e.py` — dónde está la suite (`E2E_PROYECTO`, `qa/e2e/`, `qa/<app>-e2e/`).
+- `bin/guardia-punta-a-punta.sh` — la guardia: ninguna corrida de la suite sin la tanda de preguntas de `probar-punta-a-punta`.
+- `bin/auditar-tarea.py … --titulo … --actividad Testing` — la misma vara de los tres pasos (chequeos `E2E-n`).
+- `bin/verificar-datos-de-prueba.py` — la ficha de datos de prueba contra los datos de la suite.
+
 ## La decisión que lo fija
 
 `DEC-003` — Stack técnico: el tipo de aplicación y su motor de punta a punta (Playwright, WebDriver, Appium o
 Maestro, proceso, HTTP), el atributo de identificación estable, y la herramienta, el ambiente y si las pruebas de
 aceptación frenan la entrega. Vive en [[decisiones]], en `⚠` hasta que el equipo la decida; mientras tanto, la capa
-de aceptación es `SIN DATOS`.
+de aceptación es `SIN DATOS`. `DEC-011` (⚠ propuesta) fija dónde viven las pruebas, quién las corre y qué se
+publica en el tablero.
 
 ## Dónde va lo del proyecto
 

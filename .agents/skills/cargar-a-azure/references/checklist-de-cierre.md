@@ -3,7 +3,7 @@
 Parte de la skill `cargar-a-azure`: se lee cuando se arma el preview de una Tarea, para llenar la tabla de §2b con lo que dio `bin/auditar-tarea.py`.
 
 **La cuenta la hace el script**, que esta skill corre sola sobre el borrador:
-`python bin/auditar-tarea.py <tarea.html> --historia <criterios-del-padre.html>`. Sus chequeos
+`python bin/auditar-tarea.py <tarea.html> --historia <criterios-del-padre.html>` (con `--titulo "<título>" --actividad <Actividad>` si la Tarea es de prueba de punta a punta: usa su plantilla y los chequeos `E2E-n`, ver [[redactar-prueba-punta-a-punta]]). Sus chequeos
 `2b-n` son las filas de esta tabla. Las filas se llenan con lo que dio el script, no releyendo:
 un `HALLAZGO` es `NO`, y si el script no corrió, la fila es `SIN DATOS`. Si la herramienta no
 puede correr comandos, se le pide a la persona ese comando exacto. La fila 8 (campos de Azure)

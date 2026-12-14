@@ -94,7 +94,7 @@ regenerarlo después de cambiar skills, scripts o decisiones.
 | `modulo-ejemplo/extraccion-reuniones/` | Insumo crudo de reuniones, sin consolidar |
 | `diseno/diseno-sistema.md` | Tokens y componentes visuales del producto |
 
-## 🛠️ Skills del Ecosistema (39 habilidades)
+## 🛠️ Skills del Ecosistema (43 habilidades)
 
 Registradas en `cerebro-digital/configuracion-ia/skills/` (fuente canónica) y reflejadas en los espejos `.claude/skills/`
 y `.agents/skills/`. Se agrupan por las **10 secciones de la Puerta de Skills** (`metadata.seccion` de cada skill;
@@ -146,6 +146,10 @@ el objeto del pedido, con su índice en `references/indice-seccion.md`. Las cinc
 - `desarrollar-asignadas`: desarrolla en paralelo las Tareas asignadas, con Orca o sin Orca (IntelliJ o terminal), sobre el tablero de `DEC-006`; escribe con confirmación o según `DEC-005`.
 - `disenar-pruebas`: el rol de tester: desde el Gherkin de una Historia, el plan de pruebas de aceptación (qué se automatiza, qué queda exploratorio, bordes, datos sin datos de personas, ambiente, lista para recorrer a mano). No depende de la herramienta ni del tipo de aplicación.
 - `automatizar-e2e`: el rol de QA automatización: las pruebas de punta a punta con el motor que fija `DEC-003` según el tipo de aplicación (Playwright para web y Electron; WebDriver para Tauri y escritorio; Appium o Maestro para móvil; proceso para línea de comandos; HTTP para API). `bin/armar-e2e.py` arma el esqueleto desde el Gherkin con la traza `Historia #id · Escenario`; `bin/cobertura-e2e.py` dice qué Escenarios quedaron sin prueba.
+- `pruebas-punta-a-punta`: la puerta del circuito de las pruebas de punta a punta **de desarrollo** (la suite de `qa/e2e/`): ubica la suite (`bin/repo-e2e.py`), elige la skill de abajo y frena las pruebas de un equipo de QA con su propia herramienta; toda corrida pasa por la guardia de `bin/guardia-punta-a-punta.sh`.
+- `redactar-prueba-punta-a-punta`: redacta la Tarea «Prueba de punta a punta: …» de una Historia con su plantilla (`tablero/plantillas/tarea-punta-a-punta.md`): ambiente, datos de prueba con sus valores, carga base y cada test «Dado · Cuando · Entonces»; la audita `bin/auditar-tarea.py` en modo punta a punta; no toca el board.
+- `escribir-pruebas-punta-a-punta`: escribe en la suite las pruebas de una Tarea, sólo desde su tarjeta (el esperado sale de la tarjeta, con cita; sin dobles), las audita otro agente y las sube en la rama de la Tarea con el «sí».
+- `probar-punta-a-punta`: corre las pruebas por Tarea tras una tanda de preguntas y deja la evidencia en la tarjeta del tablero de `DEC-006`, con confirmación; propone el cierre sólo con la corrida en verde en el ambiente desplegado.
 
 ### Modernización (`modernizacion`)
 

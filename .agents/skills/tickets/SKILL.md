@@ -28,7 +28,7 @@ Las skills de esta sección, con para qué sirve cada una: `references/indice-se
 ## Qué NO es
 
 - **Desarrollar** las Tareas asignadas (worktrees, workers) es de [[desarrollo]], con `desarrollar-asignadas`.
-- **Diseñar las pruebas** de una Historia o automatizarlas, también de [[desarrollo]].
+- **Diseñar las pruebas** de una Historia o automatizarlas, también de [[desarrollo]]. Y la **Tarea de prueba de punta a punta** (Actividad `Testing`, título «Prueba de punta a punta: …»): su redacción es de [[redactar-prueba-punta-a-punta]] (puerta [[pruebas-punta-a-punta]]); la carga, de esta puerta.
 - **Persistir conocimiento** en el Cerebro (una ficha, una regla) es de `cerebro-orquestador` y `cerebro-curator`.
 
 ## Ruteo del sub-flujo de tickets — determinista

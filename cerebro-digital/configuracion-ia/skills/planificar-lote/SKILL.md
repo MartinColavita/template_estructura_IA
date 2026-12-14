@@ -95,6 +95,10 @@ la tabla y va al cierre como pregunta.
 
 ### Fase 2 — Redactar (un agente por Historia, en paralelo)
 
+> **El renglón de prueba de punta a punta** (`--actividad Testing`, título «Prueba de punta a punta: …») lo redacta
+> [[redactar-prueba-punta-a-punta]] con [[plantillas/tarea-punta-a-punta]], dentro del mismo lote y con el mismo «sí»:
+> `bin/lote.py` le arma esa misión y audita con el criterio único. Nunca dos para la misma Historia.
+
 - La misión, la salida, los `[T-nn]`, el tamaño de las Tareas, el orden Historia → Tareas, el chequeo §2b y qué pasa sin sub-agentes: `references/fase-2-redactar.md`.
 - **Los agentes no le preguntan al humano.** Lo que no pueden resolver lo devuelven como P en su reporte.
 - Hasta 8 agentes a la vez. Un archivo, un solo escritor.
