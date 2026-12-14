@@ -46,6 +46,8 @@ CORRIDAS = [
     "NPX PLAYWRIGHT TEST",
     "NODE scripts/Correr.mjs",
 ]
+# Parado en la suite, estas dos si son corridas (el resto de NO_CORRIDAS no lo es nunca).
+LAS_QUE_SI_PARADO_EN_LA_SUITE = {"corepack pnpm test", "npm test"}
 NO_CORRIDAS = [
     "",
     "git status",
@@ -69,9 +71,11 @@ NO_CORRIDAS = [
 ]
 
 fallas = []
+casos = [0]
 
 
 def esperar(nombre, obtenido, esperado):
+    casos[0] += 1
     if obtenido != esperado:
         fallas.append(f"{nombre}: dio {obtenido!r}, se esperaba {esperado!r}")
 
@@ -81,10 +85,54 @@ def hook(comando, ruta, ahora=None, herramienta="Bash"):
     return g.revisar(entrada, ruta, ahora)
 
 
+# Las corridas sin la suite en el comando se frenan con la carpeta de trabajo en la suite (el hook manda su cwd); con la
+# carpeta de otro proyecto, o sin carpeta, es un Playwright ajeno y no se frena. Las que ya nombran la suite, siempre.
 for c in CORRIDAS:
-    esperar(f"es corrida: {c}", g.es_corrida(c), True)
+    esperar(f"es corrida (parado en la suite): {c}", g.es_corrida(c, E2E), True)
+    if g._es_contexto_e2e(c):
+        esperar(f"es corrida (comando con la suite, sin carpeta): {c}", g.es_corrida(c), True)
+        esperar(f"es corrida (comando con la suite, desde otra carpeta): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), True)
+    else:
+        esperar(f"no es corrida (otro proyecto, sin carpeta): {c}", g.es_corrida(c), False)
+        esperar(f"no es corrida (otro proyecto, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
 for c in NO_CORRIDAS:
     esperar(f"no es corrida: {c}", g.es_corrida(c), False)
+    if not c.startswith("cd "):  # un cd propio cambia la carpeta de trabajo y la guardia no la sigue (del lado seguro)
+        esperar(f"no es corrida (parado en la suite): {c}", g.es_corrida(c, E2E), c in LAS_QUE_SI_PARADO_EN_LA_SUITE)
+
+# El hallazgo de la auditoria: Playwright de otro proyecto no se frena, y --prefix / --dir no esquivan la guardia.
+PREFIJO = [
+    "npm --prefix qa/e2e test",
+    "npm run --prefix qa/e2e evidencia -- 12",
+    "npm --prefix=qa/e2e run test:lento",
+    "pnpm --dir qa/e2e test",
+    "pnpm -C qa/mi-app-e2e exec playwright test",
+    "yarn --cwd qa/e2e test",
+    "npx --prefix qa/e2e playwright test",
+    "corepack pnpm --dir qa/e2e test",
+    "cd qa/e2e && npx playwright test",
+    "cd qa/e2e && node scripts/correr.mjs --lento",
+]
+for c in PREFIJO:
+    esperar(f"es corrida (prefijo o carpeta de la suite): {c}", g.es_corrida(c), True)
+    esperar(f"es corrida (prefijo o carpeta de la suite, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), True)
+OTRO_PROYECTO = [
+    "cd front/app && npx playwright test",
+    "cd front/app && node scripts/correr.mjs",
+    "npm --prefix front/app test",
+    "npm run --prefix back/api evidencia",
+    "pnpm --dir front/app exec playwright test",
+    "pnpm -C front/app test",
+    "yarn --cwd front/app playwright test",
+    "node node_modules/@playwright/test/cli.js test --grep humo",
+]
+for c in OTRO_PROYECTO:
+    esperar(f"no es corrida (otro proyecto, sin carpeta): {c}", g.es_corrida(c), False)
+    esperar(f"no es corrida (otro proyecto, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+# Parado en la suite, el prefijo que apunta a otro lado no es la suite; y "--prefix ." es la carpeta de trabajo.
+esperar("parado en la suite, --prefix a otro proyecto", g.es_corrida("npm --prefix ../../front/app test", E2E), False)
+esperar("parado en la suite, --prefix .", g.es_corrida("npm --prefix . test", E2E), True)
+esperar("parado en el front, --prefix .", g.es_corrida("npm --prefix . test", "C:/x/proyecto/front/app"), False)
 
 with tempfile.TemporaryDirectory() as tmp:
     marca = os.path.join(tmp, "guardia.json")
@@ -142,4 +190,4 @@ if fallas:
     for f in fallas:
         print(f"  - {f}")
     sys.exit(1)
-print(f"OK: {len(CORRIDAS) + len(NO_CORRIDAS) + 15} casos.")
+print(f"OK: {casos[0]} casos.")

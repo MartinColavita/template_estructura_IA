@@ -197,9 +197,12 @@ const ejecutar = (prompt: string, lanzamiento: Lanzamiento, timeoutMs: number, c
   new Promise((resolver, rechazar) => {
     const env = { ...process.env };
     for (const variable of lanzamiento.sinVariables) delete env[variable];
-    // Las credenciales nunca viajan al proceso de la IA (base del ambiente y login de prueba).
+    // Las credenciales nunca viajan al proceso de la IA: la base del ambiente (E2E_DB_*), el login de prueba
+    // (E2E_USUARIO, E2E_CLAVE), las variables que el .env le pasa al back y al front (E2E_BACK_ENV_*, E2E_FRONT_ENV_*:
+    // por ejemplo, la URL de una base) y cualquier E2E_ que en su nombre diga clave, contraseña, secreto o token.
+    // E2E_AUTH, E2E_AUTH_HORAS, E2E_AUTH_RUTA y E2E_AUTH_MARCA no son secretos: no se filtran.
     for (const variable of Object.keys(env)) {
-      if (/^E2E_(DB_|CLAVE$|USUARIO$)/.test(variable)) delete env[variable];
+      if (/^E2E_(DB_|BACK_ENV_|FRONT_ENV_|CLAVE$|USUARIO$)|^E2E_.*(CLAVE|PASSWORD|CONTRASENA|SECRET|TOKEN)/i.test(variable)) delete env[variable];
     }
 
     const { binario, args } = lanzamiento;

@@ -20,7 +20,7 @@ no las redacta (`DEC-011`, ⚠ a confirmar).
 La redacta **sólo** `redactar-prueba-punta-a-punta`; la carga la hace la puerta [[tickets]] (en el tablero de `DEC-006`, con
 sus GATEs de [[tablero-autorizado]]); la escribe `escribir-pruebas-punta-a-punta` y la corre `probar-punta-a-punta`
 (las tres, por la puerta `pruebas-punta-a-punta`). Las tres miden con la misma vara:
-`python bin/auditar-tarea.py … --titulo "<título>" --actividad Testing`.
+`python bin/auditar-tarea.py … --titulo "<título>" --etiquetas punta-a-punta`.
 
 **Esta plantilla no reemplaza a la general** ([[plantillas/tarea]]): las Tareas de desarrollo siguen con aquélla.
 Por qué existe aparte: una Tarea de punta a punta redactada con la general sale con «<dato>» sin sus valores,
@@ -37,18 +37,20 @@ Relacionados: [[plantillas/tarea]] · [[checklists/checklist-tarea-punta-a-punta
 
 Una Tarea es de prueba de punta a punta **si y sólo si** cumple las dos:
 
-1. **Actividad** = `Testing`.
+1. **Etiqueta** `punta-a-punta` (la señal que existe en todo tablero). Un tablero que tenga un campo de actividad y lo
+   declare en [[tablero-autorizado]] puede usar en su lugar `Actividad = Testing`; sin esa declaración, la actividad no
+   cuenta.
 2. **Título** = `Prueba de punta a punta: <flujo>`. Se acepta con el prefijo de módulo de la plantilla general
    adelante (`Reservas - Prueba de punta a punta: <flujo>`).
 
 Es el mismo criterio en las skills y en `bin/auditar-tarea.py` (`tarea.es_punta_a_punta`). Nada «a ojo»: una Tarea
-con «back y front juntos» en el título pero sin esas dos cosas no lo es, y una con el título y otra Actividad,
+con «back y front juntos» en el título pero sin esas dos cosas no lo es, y una con el título y sin la etiqueta,
 tampoco (el script lo avisa).
 
 **Nunca dos para la misma Historia.** Si ya hay una Tarea que cumple el criterio y prueba esa Historia (hija de la
 Historia, o relacionada con ella o con su Feature), no se crea otra: se frena y se pregunta si se actualiza la que
 está (dedup de [[deduplicacion-antes-de-crear]]). Una Tarea puede cubrir varias Historias de la misma Feature si se
-pide (Parent = una, Related = las demás); ⚠ regla propuesta, a confirmar por el equipo.
+pide (Historia padre = una, «relacionada con» = las demás); ⚠ regla propuesta, a confirmar por el equipo.
 
 ---
 
@@ -59,12 +61,13 @@ Los nombres de cada campo en cada tablero: [[tablero-autorizado]]. Acá, qué va
 | Campo | Qué va |
 |---|---|
 | Título | `Prueba de punta a punta: <flujo>` (el flujo de la Historia, en criollo) |
-| Actividad | `Testing` |
-| Esfuerzo original | `0` (desarrolla la IA; los puntos van en «Esfuerzo IA», [[estimar-story-points]]) |
+| Etiquetas | `punta-a-punta` (la señal del criterio único) y, si se quiere, el tema |
+| Actividad | Sólo en un tablero que tiene ese campo y lo declara en [[tablero-autorizado]]: `Testing` |
+| Estimación | La de [[estimar-story-points]] (los puntos van en la sección «Esfuerzo IA» de la Descripción); el campo de esfuerzo del tablero, si lo tiene, según [[tablero-autorizado]] |
 | Prioridad | La de la Historia |
-| Parent | La Historia que prueba |
-| Related / Predecessor | Las Tareas de desarrollo que prueba (Predecessor: tienen que estar mergeadas) |
-| Etiquetas | El tema, una sola |
+| Historia padre | La Historia que prueba |
+| «Depende de» | Las Tareas de desarrollo que prueba (tienen que estar mergeadas) |
+| «Relacionada con» | Otras Tareas o Historias relacionadas (por ejemplo, las demás Historias de la misma Feature) |
 
 **Formato de la Descripción:** el del tablero de `DEC-006` ([[tablero-autorizado]]). El esqueleto de abajo está en
 HTML porque es la forma que lee `bin/auditar-tarea.py`; en un tablero que muestra Markdown, las mismas secciones
@@ -167,8 +170,8 @@ solo.
 
 ## Ejemplo (genérico)
 
-> **Título:** `Prueba de punta a punta: reservar un turno` · **Actividad:** Testing ·
-> **Parent:** Historia #‹ID› · **Predecessor:** #‹ID back›, #‹ID front›
+> **Título:** `Prueba de punta a punta: reservar un turno` · **Etiqueta:** punta-a-punta ·
+> **Historia padre:** #‹ID› · **Depende de:** #‹ID back›, #‹ID front›
 >
 > **Datos de prueba:** **CLI-001** (ficticio, de la ficha): documento `<documento>` · nombre
 > «PRUEBA, CLIENTE UNO».

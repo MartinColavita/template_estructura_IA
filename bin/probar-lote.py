@@ -328,25 +328,31 @@ def probar(base):
     TIT_PAP = 'Prueba de punta a punta: reservar un turno'
     c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
                        '--titulo', TIT_PAP, '--padre', '[H-01]')
-    chequeo('punta a punta: titulo del criterio sin --actividad frena (no va a la plantilla '
-            'general en silencio)', (c != 0, 'Actividad no es Testing' in out,
+    chequeo('punta a punta: titulo del criterio sin la etiqueta punta-a-punta frena (no va a la plantilla '
+            'general en silencio)', (c != 0, 'etiqueta punta-a-punta' in out,
                                      not hay_item(LP, 'T-01')), (True, True, True))
     c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
                        '--titulo', TIT_PAP, '--padre', '[H-01]', '--actividad', 'Development')
-    chequeo('punta a punta: titulo del criterio con otra Actividad frena', (c != 0,
+    chequeo('punta a punta: titulo del criterio con otra Actividad y sin etiqueta frena', (c != 0,
             not hay_item(LP, 'T-01')), (True, True))
     c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
                        '--titulo', 'Pruebas de punta a punta: reservar', '--padre', '[H-01]',
-                       '--actividad', 'Testing')
+                       '--etiquetas', 'punta-a-punta')
     chequeo('punta a punta: titulo que menciona punta a punta sin la forma frena',
             (c != 0, 'menciona' in out), (True, True))
     c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
-                       '--titulo', TIT_PAP, '--padre', '[H-01]', '--actividad', 'Testing')
-    chequeo('punta a punta: con el criterio completo entra', (c, item_de(LP, 'T-01')['actividad']),
-            (0, 'Testing'))
+                       '--titulo', TIT_PAP, '--padre', '[H-01]', '--etiquetas', 'reservas, Punta-a-Punta')
+    chequeo('punta a punta: con el titulo y la etiqueta (entre otras) entra, sin ningun campo de Azure',
+            (c, item_de(LP, 'T-01')['etiquetas'], item_de(LP, 'T-01')['actividad']),
+            (0, ['reservas', 'Punta-a-Punta'], None))
+    c, out, _ = correr('item', LP, '--clave', 'T-09', '--tipo', 'Tarea', '--accion', 'ALTA',
+                       '--titulo', 'Prueba de punta a punta: cancelar un turno', '--padre', '[H-01]',
+                       '--actividad', 'Testing')
+    chequeo('punta a punta: en un tablero con campo de actividad, Actividad Testing reemplaza a la etiqueta '
+            '(pero entonces es la segunda para el padre y frena)', (c != 0, 'segunda' in out), (True, True))
     c, out, _ = correr('item', LP, '--clave', 'T-02', '--tipo', 'Tarea', '--accion', 'ALTA',
                        '--titulo', 'Prueba de punta a punta: reservar otra vez', '--padre', '[H-01]',
-                       '--actividad', 'Testing')
+                       '--etiquetas', 'punta-a-punta')
     chequeo('punta a punta: una segunda para el mismo padre frena (nunca dos por Historia)',
             (c != 0, 'segunda' in out, not hay_item(LP, 'T-02')), (True, True, True))
     c, out, _ = correr('item', LP, '--clave', 'T-02', '--tipo', 'Tarea', '--accion', 'ALTA',
@@ -363,7 +369,7 @@ def probar(base):
                        '--padre', '#125901')
     chequeo('punta a punta: una ya cargada (EXISTE) con titulo viejo no se frena por el titulo', c, 0)
     c, out, _ = correr('item', LP, '--clave', 'T-05', '--tipo', 'Tarea', '--accion', 'ALTA',
-                       '--titulo', TIT_PAP, '--padre', '#125901', '--actividad', 'Testing')
+                       '--titulo', TIT_PAP, '--padre', '#125901', '--etiquetas', 'punta-a-punta')
     chequeo('punta a punta: una ya cargada con titulo viejo cuenta: otra para su padre frena',
             (c != 0, 'segunda' in out), (True, True))
     c, mp, _ = correr('mision', LP, 'redactar', 'T-01')

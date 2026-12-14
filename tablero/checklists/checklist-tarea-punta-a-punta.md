@@ -14,7 +14,7 @@ last_updated: 2026-12-14
 Se corre **antes de cargar** la tarjeta y **antes de escribir sus pruebas**, con la misma vara:
 
 ```
-python bin/auditar-tarea.py <borrador.html> --historia <criterios-de-la-Historia.html> --titulo "<título>" --actividad Testing
+python bin/auditar-tarea.py <borrador.html> --historia <criterios-de-la-Historia.html> --titulo "<título>" --etiquetas punta-a-punta
 ```
 
 La cuenta la hace el script (**un `HALLAZGO` es `NO`; si no corrió, es `SIN DATOS`, nunca `OK`**); lo que pide
@@ -25,7 +25,7 @@ redacta: `redactar-prueba-punta-a-punta`.
 
 | Fila | Qué se mira | Cómo se arregla un HALLAZGO |
 |---|---|---|
-| E2E-0 | Cumple el criterio único: Actividad `Testing` y título «Prueba de punta a punta: ‹flujo›» | Corregir el título o la Actividad; si no es de punta a punta, que el título no lo diga |
+| E2E-0 | Cumple el criterio único: etiqueta `punta-a-punta` y título «Prueba de punta a punta: ‹flujo›» | Corregir el título o la etiqueta; si no es de punta a punta, que el título no lo diga |
 | ESQ | Las secciones del esqueleto de la plantilla, en su orden | Completar la que falta |
 | E2E-1 | «Ambiente» afirma que corre en local y en el desplegado, sin negarlo | Poner el texto fijo de la plantilla |
 | E2E-2 | «Datos de prueba» enlaza la ficha y trae los **valores** de cada dato; un dato a definir lleva su `⚠ P-nnn` declarado | Copiar los valores de la ficha; declarar el pendiente |

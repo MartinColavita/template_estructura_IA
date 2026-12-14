@@ -274,8 +274,11 @@ cada prueba fallida aparece una tarjeta con:
   lectura). Lo que viene de la pantalla no puede disparar ninguna acción.
 - **Qué se le manda:** el error, el paso que falló, el código donde falló, cómo estaba la pantalla,
   los pedidos al back que fallaron, los errores de consola y las líneas de error del log del back
-  de esa corrida, y la frase de `E2E_DESCRIPCION_APP` si la completaste. Las credenciales (`E2E_CLAVE`,
-  `E2E_USUARIO`, `E2E_DB_*`) nunca llegan al proceso de la IA.
+  de esa corrida, y la frase de `E2E_DESCRIPCION_APP` si la completaste. **Qué variables no le llegan nunca**: `E2E_DB_*`,
+  `E2E_USUARIO`, `E2E_CLAVE`, `E2E_BACK_ENV_*` y `E2E_FRONT_ENV_*` (lo que el `.env` le pasa al back y al front, por
+  ejemplo la URL de una base) y cualquier `E2E_…` que en su nombre diga `CLAVE`, `PASSWORD`, `CONTRASENA`, `SECRET` o `TOKEN`. Se
+  filtran antes de lanzar el motor; `E2E_AUTH` y sus ajustes (`E2E_AUTH_HORAS`, `E2E_AUTH_RUTA`, `E2E_AUTH_MARCA`) no son
+  secretos y pasan. Lo que sí hereda el motor es su propia sesión de Claude Code o Gemini CLI.
 - **Solo en local, por defecto.** En local los datos son los de prueba (ficticios). En
   cualquier otro ambiente la IA queda **apagada**, porque la pantalla podría tener datos reales de
   personas; se prende a propósito con `E2E_IA_FUERA_DE_LOCAL=1`, y solo si estás seguro de que no
@@ -481,7 +484,31 @@ video, ni capturas, ni traza.
 
 ---
 
-## Lo que NO se copió del repositorio de origen, y por qué
+## Pendientes
+
+Los de **esta suite** (lo que hoy bloquea una prueba). Cada uno dice qué prueba bloquea y en qué tarjeta se pidió: es el motivo
+que va en el `test.fixme` correspondiente. Los del molde, abajo, en «Sobre este molde».
+
+| Pendiente | Bloquea | Tarjeta |
+|---|---|---|
+| *(ninguno todavía)* | | |
+
+## Tarjetas que cubre
+
+Una fila por Tarea de punta a punta con pruebas escritas (la completa `escribir-pruebas-punta-a-punta` al escribirlas, y se
+cruza con `npm run cobertura`): cuántas pruebas hay, cuáles están activas y cuáles pendientes, y por qué.
+
+| Tarea | Flujo | Estado acá |
+|---|---|---|
+| *(ninguna todavía)* | | |
+
+---
+
+## Sobre este molde
+
+Esta parte describe el molde, no la suite: se puede borrar o archivar en el proyecto cuando ya no haga falta.
+
+### Lo que NO se copió del repositorio de origen, y por qué
 
 Este molde es la copia fiel de una suite que se usa en un proyecto real, sin nada de su negocio. No pasaron:
 
@@ -495,7 +522,30 @@ Este molde es la copia fiel de una suite que se usa en un proyecto real, sin nad
 | Las páginas, las pruebas y los datos del negocio de esa suite, y su página de ingreso con un servidor de autenticación propio | Son del negocio: quedan un Page Object, unos datos y una prueba de ejemplo |
 | `scripts/levantar-back.mjs` con Maven y Quarkus | Era de un stack. Quedó genérico: corre el comando del `.env`; la receta de Maven está arriba, como ejemplo |
 
-## Pendientes del molde
+### Cambios respecto del origen
+
+Lo que se cambió, además de sacar el negocio (todo lo demás es la copia fiel):
+
+| Qué | Origen | Este molde |
+|---|---|---|
+| Navegador por defecto | `msedge` | `chromium` (el de Playwright: `npx playwright install chromium`); `msedge` y `chrome` siguen por `E2E_CANAL` |
+| Número de Tarea en los títulos | `#` y de 5 a 7 cifras | `#` y de 1 a 7 cifras (el tablero local numera con pocas cifras): reporter, evidencia, cobertura y `playwright.config.ts` |
+| Filtro del log del back | Líneas con `ERROR`, `SEVERE`, excepciones y el paquete del cliente | `ERROR`, `SEVERE`, `FATAL`, `Exception`, `Caused by` y cualquier línea de pila (`at …(`) |
+| `npm run informe` y `npm run grabar` | Un comando de Windows con la ruta y la URL fijas | `scripts/abrir-informe.mjs` (Windows, Mac y Linux) y `scripts/grabar.mjs` (el atributo de `DEC-003` y la URL del `.env`) |
+| Levantar el back y el front | Scripts de un stack (Maven, Vite y pnpm) | `scripts/levantar-back.mjs` y `levantar-front.mjs` corren el comando del `.env` (con `scripts/servidor-local.mjs` en común); `entorno-local.mjs` lee piezas y puertos del `.env` y, sin comandos, da SIN DATOS |
+| Ambientes | La URL de DESA y los puertos escritos en `ambientes.ts` | `E2E_URL_DESA`, `E2E_PUERTO_BACK`, `E2E_PUERTO_FRONT` y `E2E_SALUD_BACK`; ninguna dirección en el molde |
+| Atributo de identificación | Un nombre de atributo fijo en el código | El de `DEC-003` (`src/soporte/atributo.ts`, `E2E_ATRIBUTO_ID`), también en `cobertura.mjs` y `grabar.mjs` |
+| Cobertura | Ruta del front por defecto | Sin ruta por defecto (SIN DATOS); `E2E_FUENTES_FRONT`, `E2E_ARCHIVO_RUTAS` y `E2E_PREFIJOS_ID` |
+| Evidencia | Comentario sólo en HTML | `evidencia-resumen.mjs` da `comentarioHtml` y `comentarioMarkdown`; lee el `.env` y la carpeta de `E2E_CARPETA_EVIDENCIAS` |
+| Informe y diagnóstico con IA | Nombre y descripción de la aplicación escritos en el código | `E2E_NOMBRE_APP` y `E2E_DESCRIPCION_APP`; los textos del diagnóstico por reglas no nombran URLs de ningún stack |
+| Variables que no llegan a la IA | `E2E_DB_*`, `E2E_USUARIO` y `E2E_CLAVE` | Además `E2E_BACK_ENV_*`, `E2E_FRONT_ENV_*` y cualquier `E2E_…` con `CLAVE`, `PASSWORD`, `CONTRASENA`, `SECRET` o `TOKEN` |
+| Salud del back por https | Aceptaba cualquier certificado | Sólo acepta un certificado sin verificar en `localhost`, `127.0.0.1` y `::1` |
+| Login | La pantalla del negocio y su marca de «app cargada» | `E2E_AUTH_RUTA` y `E2E_AUTH_MARCA` |
+| Pruebas | Las del negocio | `humo.spec.ts` (abre `E2E_RUTA_INICIAL`) y un ejemplo pendiente |
+| `AGENTS.md`, `CLAUDE.md`, `MANUAL.html` | Ramas y Merge Requests de un repositorio aparte, skills propias, el tablero de un proveedor | La traza de la Historia en comentario; el inventario autorizado para un ambiente ajeno; las skills y los hooks del repositorio; la publicación en el tablero de `DEC-006`; la tabla de modelos remite al `CLAUDE.md` de la raíz |
+| Agregados | — | `scripts/servidor-local.mjs`, `abrir-informe.mjs`, `grabar.mjs`; `.npmrc` con `save-exact=true` |
+
+### Pendientes del molde
 
 | Pendiente | Bloquea |
 |---|---|

@@ -42,7 +42,9 @@ corrija después de la corrida también se vuelve a auditar.** Si el auditor no 
    **ninguno de los de esta Tarea** (los de otras Tareas se mencionan, pero no son de este cambio).
 3. Una corrida: `node scripts/evidencia.mjs <N> --sin-pantalla` (o con pantalla, si la persona quiere verla), en
    local y con las mismas barreras de [[probar-punta-a-punta]] (una corrida por vez, puertos ocupados, la guardia
-   de las corridas). La evidencia queda en la máquina; **no se publica en la tarjeta** desde acá (G4).
+   de las corridas). **Toda corrida de la suite entra por la tanda de preguntas de [[probar-punta-a-punta]]**, que es la que
+   escribe la marca de la guardia: sin ella el hook frena `evidencia.mjs`, `correr.mjs` y el motor, y la marca no se escribe
+   a mano para destrabar un comando. La evidencia queda en la máquina; **no se publica en la tarjeta** desde acá (G4).
 4. Se lee con `node scripts/evidencia-resumen.mjs <N> --desde <inicio de la corrida, UTC>`.
 
 ## El cierre (uno solo)

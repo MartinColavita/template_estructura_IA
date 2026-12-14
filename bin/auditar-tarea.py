@@ -2,11 +2,11 @@
 """Auditoria MECANICA de UNA Tarea: lo que se cuenta, lo cuenta este script.
 
     python bin/auditar-tarea.py <tarea.html> [--historia <criterios.html>] [--json] [--salida <archivo>]
-                                [--titulo "<titulo>" --actividad <Actividad>]
+                                [--titulo "<titulo>" --etiquetas <a,b> [--actividad <Actividad>]]
 
-TAREA DE PRUEBA DE PUNTA A PUNTA. Con --titulo y --actividad, si la Tarea cumple el criterio unico
-(Actividad = Testing y titulo "Prueba de punta a punta: <flujo>", con o sin el prefijo de modulo)
-se audita contra tablero/plantillas/tarea-punta-a-punta.md, con los chequeos E2E-n: Ambiente (local y
+TAREA DE PRUEBA DE PUNTA A PUNTA. Con --titulo y --etiquetas (o --actividad, en un tablero que la declara), si la Tarea
+cumple el criterio unico (titulo "Prueba de punta a punta: <flujo>", con o sin el prefijo de modulo, y la etiqueta
+punta-a-punta; o Actividad = Testing en un tablero con campo de actividad) se audita contra tablero/plantillas/tarea-punta-a-punta.md, con los chequeos E2E-n: Ambiente (local y
 desplegado), Datos de prueba (enlaza la ficha y trae los valores), Carga base, cada test con dato
 concreto, accion, resultado literal y regla (salvo su marca de pendiente declarada en "Datos a
 confirmar": eso queda test.fixme), y la Definicion de terminado con la evidencia y sin MR. Lo usan
@@ -1135,8 +1135,8 @@ def auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia
                           esqueleto, error_esqueleto, ficha, error_ficha):
     d = tarea.parsear(doc, ruta, clave_sdd='que prueba')
     secs = [(t, x) for t, x in texto.secciones(doc) if t]
-    r.ok('E2E-0', 'Tarea de prueba de punta a punta: Actividad Testing y titulo "Prueba de punta '
-                  'a punta: ..."', 'se usa el esqueleto de ' + tarea.PLANTILLA_PUNTA_A_PUNTA)
+    r.ok('E2E-0', 'Tarea de prueba de punta a punta: etiqueta punta-a-punta (o Actividad Testing) y '
+                  'titulo "Prueba de punta a punta: ..."', 'se usa el esqueleto de ' + tarea.PLANTILLA_PUNTA_A_PUNTA)
     ch_secciones(r, d, 'e2e', esqueleto, error_esqueleto, tarea.PLANTILLA_PUNTA_A_PUNTA)
     ch_reglas(r, d, doc, indice)
     ch_ids(r, d, doc)
@@ -1173,10 +1173,10 @@ def auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia
 
 def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=None,
             indice=None, esqueleto=None, error_esqueleto=None, titulo=None, actividad=None,
-            esqueleto_e2e=None, error_esqueleto_e2e=None, ficha=None, error_ficha=None):
+            esqueleto_e2e=None, error_esqueleto_e2e=None, ficha=None, error_ficha=None, etiquetas=None):
     """Corre todos los chequeos sobre el html de la Tarea. Devuelve el Reporte.
 
-    Con titulo y actividad de una Tarea de prueba de punta a punta (tarea.es_punta_a_punta),
+    Con titulo y etiquetas (o actividad) de una Tarea de prueba de punta a punta (tarea.es_punta_a_punta),
     se audita contra su plantilla y con los chequeos E2E-n."""
     r = rep.Reporte(HERRAMIENTA, ruta or '<tarea>')
     if doc is None or not doc.strip():
@@ -1188,24 +1188,25 @@ def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=Non
         return r
     largo = len(doc)
     doc = tarea.celdas_separadas(doc)
-    if tarea.es_punta_a_punta(titulo, actividad):
+    if tarea.es_punta_a_punta(titulo, actividad, etiquetas):
         return auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia,
                                      indice, esqueleto_e2e, error_esqueleto_e2e, ficha,
                                      error_ficha)
     if tarea.titulo_punta_a_punta(titulo):
-        r.no_auditable('E2E-0', 'el titulo es de prueba de punta a punta y la Actividad no es '
-                                'Testing (o no se paso --actividad)',
+        r.no_auditable('E2E-0', 'el titulo es de prueba de punta a punta y falta la etiqueta punta-a-punta '
+                                '(o la Actividad Testing, en un tablero que la declara; o no se paso '
+                                '--etiquetas)',
                        'el criterio es las dos cosas: se audita con la plantilla general')
     elif tarea.menciona_punta_a_punta(titulo):
         r.hallazgo('E2E-0', 'el titulo menciona "punta a punta" pero no tiene la forma del criterio '
                             'unico ("Prueba de punta a punta: <flujo>")',
-                   'si es una Tarea de punta a punta, va con ese titulo y Actividad Testing; si no, '
+                   'si es una Tarea de punta a punta, va con ese titulo y la etiqueta punta-a-punta; si no, '
                    'que el titulo no lo diga: se audita con la plantilla general')
     elif titulo is None and tarea.parece_punta_a_punta(doc):
         r.no_auditable('E2E-0', 'la Tarea tiene la forma de una de punta a punta ("Ambiente" y '
                                 '"Datos de prueba") y no se paso --titulo%s'
-                       % ('' if actividad else ' ni --actividad'),
-                       'se audita con la plantilla general: pasa --titulo y --actividad')
+                       % ('' if (actividad or etiquetas) else ' ni --etiquetas'),
+                       'se audita con la plantilla general: pasa --titulo y --etiquetas')
     d = tarea.parsear(doc, ruta)
     capa = d['capa']
     ch_secciones(r, d, capa, esqueleto, error_esqueleto)
@@ -1253,9 +1254,12 @@ def main(argv=None):
                     'auditables, 2 = SIN DATOS.')
     p.add_argument('tarea', help='html de la Descripcion de la Tarea')
     p.add_argument('--historia', help='html de los Criterios de aceptacion de la Historia padre')
-    p.add_argument('--titulo', help='titulo de la Tarea (con --actividad reconoce una Tarea de '
+    p.add_argument('--titulo', help='titulo de la Tarea (con --etiquetas reconoce una Tarea de '
                                     'prueba de punta a punta)')
-    p.add_argument('--actividad', help='Actividad de la Tarea (Development, Testing...)')
+    p.add_argument('--etiquetas', help='etiquetas de la Tarea, separadas por comas (la de punta a punta es '
+                                       'punta-a-punta)')
+    p.add_argument('--actividad', help='Actividad de la Tarea (Development, Testing...), SOLO en un tablero '
+                                       'que tiene ese campo y lo declara en tablero-autorizado')
     p.add_argument('--json', action='store_true', help='salida en JSON')
     p.add_argument('--salida', help='ademas, guarda el reporte en este archivo')
     a = p.parse_args(argv)
@@ -1284,7 +1288,7 @@ def main(argv=None):
         except OSError:
             indice = {}
         esq_e2e, error_e2e, ficha, error_ficha = None, None, None, None
-        if tarea.es_punta_a_punta(a.titulo, a.actividad):
+        if tarea.es_punta_a_punta(a.titulo, a.actividad, a.etiquetas):
             try:
                 esq_e2e = tarea.esqueleto_punta_a_punta()
             except (OSError, UnicodeDecodeError, ValueError) as e:
@@ -1294,7 +1298,7 @@ def main(argv=None):
             except (OSError, UnicodeDecodeError) as e:
                 error_ficha = '%s: %s' % (type(e).__name__, e)
         r = auditar(doc, a.tarea, criterios, error_historia, a.historia, indice, esq, error_esq,
-                    a.titulo, a.actividad, esq_e2e, error_e2e, ficha, error_ficha)
+                    a.titulo, a.actividad, esq_e2e, error_e2e, ficha, error_ficha, a.etiquetas)
         return rep.emitir(r, a.json, a.salida)
     except Exception as e:  # nunca 0 ni 1 por un error que no se esperaba
         sys.stderr.write('SIN DATOS -- error inesperado en auditar-tarea (%s: %s)\n'

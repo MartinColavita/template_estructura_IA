@@ -7,11 +7,11 @@ dato no está en la ficha o cuando el caso no es el feliz.
 
 En el modo lote de la puerta [[tickets]] (y en [[sincronizar-backlog]], si deriva Tareas), un renglón con el criterio único **lo
 redacta esta skill con su plantilla, dentro del mismo lote**: `bin/lote.py` le arma la misión con esta skill, la
-plantilla y la ficha cuando el ítem se declara con `--actividad Testing` y el título «Prueba de punta a punta:
-…», y al auditarlo le pasa título y Actividad al script. No se abre otro turno ni se crea otra tarjeta: va con
+plantilla y la ficha cuando el ítem se declara con `--etiquetas punta-a-punta` y el título «Prueba de punta a punta:
+…», y al auditarlo le pasa título y etiquetas al script. No se abre otro turno ni se crea otra tarjeta: va con
 el mismo «sí» del cierre. Como cualquier agente del lote, **no le pregunta al humano**: lo que no sabe lo
 devuelve como P con «Recomiendo: …», y queda como `⚠` declarado en la tarjeta. `bin/lote.py` frena un renglón
-con título de punta a punta y otra Actividad, uno que dice «punta a punta» sin la forma del criterio, y una
+con título de punta a punta y sin la etiqueta, uno que dice «punta a punta» sin la forma del criterio, y una
 segunda Tarea de punta a punta para la misma Historia.
 
 ## La ficha de datos de prueba
@@ -33,7 +33,7 @@ entrega y no se citan valores que no coinciden. Sin la suite, el chequeo es NO_A
 | La Historia no tiene Escenarios | No se redacta: sin Escenarios no hay qué probar. Primero hay que completar la Historia ([[auditar-historia]]) |
 | Hay que preguntar el nivel y no hay una frase del humano que lo declare | Se pregunta el nivel y se termina el turno (paso 0): el pedido no alcanza |
 | La Historia ya tiene su Tarea de punta a punta (propia, o una de la Feature que la cubre) | Se frena y se pregunta si se actualiza (paso 2) |
-| Piden una Tarea que cubra varias Historias de la misma Feature | Se redacta una sola, con Parent = una Historia y Related = las demás, si ninguna ya está cubierta (⚠ regla a confirmar) |
+| Piden una Tarea que cubra varias Historias de la misma Feature | Se redacta una sola, con Historia padre = una y «relacionada con» = las demás, si ninguna ya está cubierta (⚠ regla a confirmar) |
 | El pedido es de un equipo de QA con pruebas propias | No es esta skill: se dice y no se redacta nada |
 | El pedido es ambiguo («las pruebas de la #NNNN») | Se pregunta: ¿de punta a punta de desarrollo, o de ese otro equipo? |
 | Dos Historias se contradicen | Se pregunta con las dos citas; el test queda con su `⚠` hasta la respuesta |

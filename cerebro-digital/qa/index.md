@@ -84,7 +84,7 @@ Obsidian no las muestra (la carpeta de skills está oculta en el vault): se abre
 
 - `bin/repo-e2e.py` — dónde está la suite (`E2E_PROYECTO`, `qa/e2e/`, `qa/<app>-e2e/`).
 - `bin/guardia-punta-a-punta.sh` — la guardia: ninguna corrida de la suite sin la tanda de preguntas de `probar-punta-a-punta`.
-- `bin/auditar-tarea.py … --titulo … --actividad Testing` — la misma vara de los tres pasos (chequeos `E2E-n`).
+- `bin/auditar-tarea.py … --titulo … --etiquetas punta-a-punta` — la misma vara de los tres pasos (chequeos `E2E-n`).
 - `bin/verificar-datos-de-prueba.py` — la ficha de datos de prueba contra los datos de la suite.
 
 ## La decisión que lo fija

@@ -106,6 +106,8 @@ qa/**/playwright-report/
 qa/**/blob-report/
 qa/**/playwright/.auth/
 qa/**/.env
+qa/**/.env.*
+!qa/**/.env.example
 # Molde de pruebas de punta a punta (M-108): lo que generan al correr, el login guardado y el back local armado, nunca
 # se versionan. De evidencias/ sólo se versiona su README (cómo se lee una evidencia): lo demás puede traer capturas.
 qa/**/resultados/

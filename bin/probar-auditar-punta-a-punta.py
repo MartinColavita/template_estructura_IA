@@ -9,7 +9,7 @@ Las Tareas son SINTETICAS (reglas RN-PRU-nn y un indice falso; datos de prueba X
 ficha falsa): no se copia ninguna tarjeta real al repo. Los titulos de las secciones salen del
 mismo esqueleto que lee el script (plantillas/tarea-punta-a-punta.md).
 
-Cubre: el criterio unico (Actividad Testing + titulo), la Tarea completa sin hallazgos, el dato
+Cubre: el criterio unico (titulo + etiqueta punta-a-punta, o Actividad Testing en un tablero que la declara), la Tarea completa sin hallazgos, el dato
 sin valores, el dato que no esta en la ficha, el resultado vago con y sin su marca declarada, la
 marca sin declarar, el test sin regla, el dato a definir (con y sin su P-nnn
 declarado), el href o el style que no cuentan como literal, el test sin la forma Dado/Cuando/Entonces, el Ambiente,
@@ -87,10 +87,10 @@ def armar(tests=None, datos=None, ambiente=None, carga=None, dod=None, dac=None,
     return '\n<hr>\n'.join(partes)
 
 
-def correr(html, titulo=TITULO, actividad='Testing'):
+def correr(html, titulo=TITULO, actividad=None, etiquetas='punta-a-punta'):
     esq = tarea.esqueleto_punta_a_punta()
     return at.auditar(html, 'prueba.html', None, None, None, INDICE, tarea.esqueleto(), None,
-                      titulo, actividad, esq, None, FICHA, None)
+                      titulo, actividad, esq, None, FICHA, None, etiquetas)
 
 
 def hay(r, nivel, chequeo, texto=''):
@@ -108,14 +108,27 @@ def caso(nombre):
     return deco
 
 
-@caso('criterio: Testing + titulo, con y sin prefijo de modulo')
+@caso('criterio: titulo + etiqueta punta-a-punta, con y sin prefijo de modulo; sin campos de ningun tablero')
 def _c1():
-    return (tarea.es_punta_a_punta(TITULO, 'Testing') and
-            tarea.es_punta_a_punta('Alta de turnos - Prueba de punta a punta: reservar', 'testing')
-            and not tarea.es_punta_a_punta(TITULO, 'Development')
-            and not tarea.es_punta_a_punta('Front: reservar un turno (back y front juntos)',
-                                           'Testing')
-            and not tarea.es_punta_a_punta(TITULO, None))
+    return (tarea.es_punta_a_punta(TITULO, None, ['punta-a-punta']) and
+            tarea.es_punta_a_punta('Alta de turnos - Prueba de punta a punta: reservar', etiquetas='reservas, Punta a punta')
+            and tarea.es_punta_a_punta(TITULO, etiquetas=['tema', 'PUNTA-A-PUNTA'])
+            and not tarea.es_punta_a_punta(TITULO, 'Development', ['reservas'])
+            and not tarea.es_punta_a_punta('Front: reservar un turno (back y front juntos)', None, ['punta-a-punta'])
+            and not tarea.es_punta_a_punta(TITULO, None, None)
+            and not tarea.es_punta_a_punta(TITULO, None, 'punta-a-punta-no'))
+
+
+@caso('criterio: un tablero con campo de actividad lo puede declarar: Actividad Testing reemplaza a la etiqueta')
+def _c1b():
+    return (tarea.es_punta_a_punta(TITULO, 'Testing') and tarea.es_punta_a_punta(TITULO, 'testing', [])
+            and not tarea.es_punta_a_punta('Front: reservar', 'Testing'))
+
+
+@caso('Tarea completa con Actividad Testing y sin etiqueta (tablero con ese campo): se audita en modo punta a punta')
+def _c1c():
+    r = correr(armar(), actividad='Testing', etiquetas=None)
+    return hay(r, 'OK', 'E2E-0') and not hay(r, 'NO_AUDITABLE', 'E2E-0')
 
 
 @caso('Tarea completa: sin hallazgos')
@@ -214,10 +227,12 @@ def _c15():
             hay(r, 'HALLAZGO', 'E2E-5', 'no pide la evidencia'))
 
 
-@caso('titulo de punta a punta con otra Actividad: no se usa el modo, y se avisa')
+@caso('titulo de punta a punta sin la etiqueta (y con otra Actividad): no se usa el modo, y se avisa')
 def _c16():
-    r = correr(armar(), actividad='Development')
-    return hay(r, 'NO_AUDITABLE', 'E2E-0') and not hay(r, 'OK', 'E2E-0')
+    r = correr(armar(), actividad='Development', etiquetas=None)
+    r2 = correr(armar(), actividad=None, etiquetas='reservas')
+    return (hay(r, 'NO_AUDITABLE', 'E2E-0', 'etiqueta punta-a-punta') and not hay(r, 'OK', 'E2E-0')
+            and hay(r2, 'NO_AUDITABLE', 'E2E-0') and not hay(r2, 'OK', 'E2E-0'))
 
 
 @caso('Tarea de desarrollo (otro titulo): el modo no se usa')
@@ -383,9 +398,9 @@ def _pm7():
             and not hay(r3, 'HALLAZGO', 'E2E-0'))
 
 
-@caso('pm: forma de punta a punta sin --titulo ni --actividad: se avisa (no auditable)')
+@caso('pm: forma de punta a punta sin --titulo ni --etiquetas: se avisa (no auditable)')
 def _pm8():
-    r = correr(armar(), titulo=None, actividad=None)
+    r = correr(armar(), titulo=None, actividad=None, etiquetas=None)
     return hay(r, 'NO_AUDITABLE', 'E2E-0', 'forma de una de punta a punta')
 
 

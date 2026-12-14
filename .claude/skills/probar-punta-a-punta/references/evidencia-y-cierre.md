@@ -55,7 +55,7 @@ Si es falso, los `motivos` se muestran tal cual y no se propone nada. Con eso cu
   la #‹N› todavía están en el Merge Request ‹!NN›, sin mergear: el cierre lo propongo cuando entren.»*; **no se
   pudo leer**: SIN DATOS.
 - **Las Tareas de desarrollo de las que depende**, leídas del bloque «Depende de» de su Descripción y de sus
-  vínculos `Predecessor`: Actividad `Development`, o con un Merge Request, **siempre que no sea un despliegue**
+  vínculos «depende de»: las de desarrollo (por su Actividad, si el tablero la tiene, o por tener un Merge Request), **siempre que no sea un despliegue**
   (una Tarea de despliegue va con las demás dependencias, sin proponer nada). Para cada una se muestran el
   Estado, su Merge Request y los pendientes sin resolver. El Merge Request se toma del **comentario de cierre** y
   se verifica en sólo lectura: **mergeado**, se propone el cierre; **abierto o cerrado sin mergear**, no se

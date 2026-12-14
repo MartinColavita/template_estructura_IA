@@ -118,7 +118,10 @@ Dos capas, con el mismo Gherkin:
 ## Windows con Git Bash
 
 `npx` y `npm test -- …` pueden fallar con *«"C:\Program" no se reconoce»* cuando el PATH tiene espacios:
-usar `npm.cmd` / `npx.cmd`, y para un solo test `npx.cmd playwright test -g "<título>"`.
+usar `npm.cmd` / `npx.cmd`, y para un solo test `npx.cmd playwright test -g "<título>"`. **Con Claude Code, correr la suite
+(`evidencia.mjs`, `correr.mjs`, `npm test`, `npx playwright test`) está frenado por la guardia hasta que [[probar-punta-a-punta]]
+haga su tanda de preguntas y escriba la marca** (`bin/guardia-punta-a-punta.sh`); listar (`--list`), `npm run tipos` y los
+scripts que no corren Playwright no se frenan. La marca no se escribe a mano para destrabar un comando.
 
 ## Lo que frena
 

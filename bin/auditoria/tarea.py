@@ -40,9 +40,12 @@ MAPA = 'tablero/checklists/mapa-campos-azure.md'   # relativo a la raiz
 PLANTILLA_PUNTA_A_PUNTA = 'tablero/plantillas/tarea-punta-a-punta.md'
 FICHA_DATOS_DE_PRUEBA = 'cerebro-digital/modulo-ejemplo/arquitectura/datos-de-prueba.md'
 
-# CRITERIO UNICO para reconocer una Tarea de prueba de punta a punta (el mismo en las skills):
-# Actividad = Testing Y titulo "Prueba de punta a punta: <flujo>", con o sin el prefijo de modulo
-# de la plantilla general ("Reservas - Prueba de punta a punta: ..."). Nada a ojo.
+# CRITERIO UNICO para reconocer una Tarea de prueba de punta a punta (el mismo en las skills), NEUTRO respecto del tablero:
+# titulo "Prueba de punta a punta: <flujo>", con o sin el prefijo de modulo de la plantilla general ("Reservas - Prueba de
+# punta a punta: ..."), Y la etiqueta `punta-a-punta`. Un tablero que tenga un campo de actividad y lo declare en
+# tablero-autorizado puede identificarla con Actividad = Testing en lugar de la etiqueta; los nombres de cada campo
+# van en tablero-autorizado, no aca. Nada a ojo.
+ETIQUETA_PUNTA_A_PUNTA = 'punta-a-punta'
 _TITULO_PUNTA_A_PUNTA = re.compile(r'^(?:[^:]{1,80}? - )?prueba de punta a punta:\s*\S')
 
 FAMILIAS = ('estado', 'concurrencia', 'autorizacion', 'dependencia caida', 'limites',
@@ -119,9 +122,18 @@ def titulo_punta_a_punta(titulo):
     return bool(_TITULO_PUNTA_A_PUNTA.match(n(titulo or '').lower()))
 
 
-def es_punta_a_punta(titulo, actividad):
-    """El criterio unico: Actividad = Testing y el titulo "Prueba de punta a punta: <flujo>"."""
-    return n(actividad or '').lower() == 'testing' and titulo_punta_a_punta(titulo)
+def tiene_etiqueta_punta_a_punta(etiquetas):
+    """True si la etiqueta `punta-a-punta` esta entre las etiquetas (una lista o un texto separado por comas)."""
+    if isinstance(etiquetas, str):
+        etiquetas = re.split(r'[,;]', etiquetas)
+    return any(n(e or '').lower().replace(' ', '-') == ETIQUETA_PUNTA_A_PUNTA for e in (etiquetas or []))
+
+
+def es_punta_a_punta(titulo, actividad=None, etiquetas=None):
+    """El criterio unico: el titulo "Prueba de punta a punta: <flujo>" Y la etiqueta `punta-a-punta`; o, en un tablero que
+    declara un campo de actividad, Actividad = Testing en lugar de la etiqueta. Sin una de las dos senales no lo es."""
+    senal = tiene_etiqueta_punta_a_punta(etiquetas) or n(actividad or '').lower() == 'testing'
+    return bool(senal) and titulo_punta_a_punta(titulo)
 
 
 _PARECE_PUNTA_A_PUNTA = re.compile(

@@ -95,11 +95,11 @@ regla que verifica al final del título (`[RN-<MOD>-<nnn>]`). Encima de cada tes
    confirmar», Definición de terminado, dependencias, material de apoyo), la Historia padre (sus Escenarios) y
    cada fuente que la tarjeta nombre; y cada `[RN-…]` citada, buscada en `cerebro-digital/`: una que no existe no
    se cita en un título, se lista para corregir la tarjeta. **Sólo se escribe si cumple el criterio único**
-   (Actividad `Testing` y título «Prueba de punta a punta: ‹flujo›»); una Tarea de `api`, `application` o `domain`,
+   (etiqueta `punta-a-punta` y título «Prueba de punta a punta: ‹flujo›»); una Tarea de `api`, `application` o `domain`,
    con tests unitarios, **no es para esta skill**. Sin acceso al tablero: **SIN DATOS**, y se frena (una tarjeta
    pegada en el chat vale como leída).
 3. **La tabla de completitud: ¿alcanza la tarjeta?** Primero el script (`python bin/auditar-tarea.py … --titulo
-   … --actividad Testing --json`) y después una tabla por ítem con la cita textual o «FALTA». **Con algún FALTA
+   … --etiquetas punta-a-punta --json`) y después una tabla por ítem con la cita textual o «FALTA». **Con algún FALTA
    se frena la Tarea entera**: no se escribe nada y se entrega la lista de qué completar, lista para pegar.
    El método, las excepciones y el formato: [references/tabla-de-completitud.md](references/tabla-de-completitud.md).
 4. **Antes de escribir:** lo que ya hay (`cobertura.mjs`: se completan las pruebas que faltan, no se duplican), el

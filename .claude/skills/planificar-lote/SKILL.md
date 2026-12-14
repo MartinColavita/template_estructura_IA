@@ -95,7 +95,7 @@ la tabla y va al cierre como pregunta.
 
 ### Fase 2 — Redactar (un agente por Historia, en paralelo)
 
-> **El renglón de prueba de punta a punta** (`--actividad Testing`, título «Prueba de punta a punta: …») lo redacta
+> **El renglón de prueba de punta a punta** (`--etiquetas punta-a-punta`, título «Prueba de punta a punta: …») lo redacta
 > [[redactar-prueba-punta-a-punta]] con [[plantillas/tarea-punta-a-punta]], dentro del mismo lote y con el mismo «sí»:
 > `bin/lote.py` le arma esa misión y audita con el criterio único. Nunca dos para la misma Historia.
 

@@ -1,7 +1,7 @@
 ---
 name: redactar-prueba-punta-a-punta
 description: >-
-  Redactar UNA Tarea de prueba de punta a punta DE DESARROLLO (Actividad Testing, título «Prueba de punta a punta:
+  Redactar UNA Tarea de prueba de punta a punta DE DESARROLLO (etiqueta punta-a-punta, título «Prueba de punta a punta:
   <flujo>») a partir de su Historia y de las Tareas de desarrollo que prueba, con su plantilla propia: Ambiente fijo
   (local y desplegado), Datos de prueba citados de la ficha con sus valores, Carga base, y cada test «Dado <dato> ·
   Cuando <acción> · Entonces <resultado literal> [RN-…]». Lo que ninguna fuente define lo pregunta en UNA tanda con
@@ -42,8 +42,9 @@ suite que las pruebas van a llenar es la que da `python bin/repo-e2e.py`.
 
 ## Cómo se reconoce (criterio único)
 
-Una Tarea es de prueba de punta a punta **si y sólo si** tiene **Actividad = Testing** y **título «Prueba de
-punta a punta: ‹flujo›»** (con o sin el prefijo de módulo). Es el mismo criterio en [[redactar-tarea]],
+Una Tarea es de prueba de punta a punta **si y sólo si** tiene la **etiqueta `punta-a-punta`** y el **título «Prueba de
+punta a punta: ‹flujo›»** (con o sin el prefijo de módulo); un tablero con campo de actividad que lo declare en
+[[tablero-autorizado]] puede usar `Actividad = Testing` en lugar de la etiqueta. Es el mismo criterio en [[redactar-tarea]],
 el modo lote de la puerta [[tickets]], [[sincronizar-backlog]], [[escribir-pruebas-punta-a-punta]] y en `bin/auditar-tarea.py`.
 Nada «a ojo».
 
@@ -59,7 +60,7 @@ Nada «a ojo».
   existen no se tocan: una corrección de una congelada va como comentario ([[comentar-tarea]]).
 - **Nunca dos para la misma Historia.** Si ya hay una Tarea que cumple el criterio y prueba esa Historia (hija,
   o relacionada con ella o con su Feature), **se frena y se pregunta si se actualiza esa** (paso 2). Una misma
-  Tarea puede cubrir varias Historias de la misma Feature, sólo si la persona lo pide: Parent = una y Related =
+  Tarea puede cubrir varias Historias de la misma Feature, sólo si la persona lo pide: Historia padre = una y «relacionada con» =
   las demás (⚠ regla a confirmar por el equipo).
 - **No inventar.** Lo que ninguna fuente define se pregunta (paso 5). Lo que la persona deja «a definir» queda
   como `⚠` **declarado**. Lo que no se acepta es la vaguedad sin declarar.
@@ -147,7 +148,7 @@ limpia en el desplegado, o una contradicción entre dos Historias (con **las dos
 Antes de entregar, sobre el borrador:
 
 ```
-python bin/auditar-tarea.py <borrador.html> --historia <criterios-de-la-Historia.html> --titulo "<título>" --actividad Testing
+python bin/auditar-tarea.py <borrador.html> --historia <criterios-de-la-Historia.html> --titulo "<título>" --etiquetas punta-a-punta
 ```
 
 Un **HALLAZGO** se corrige antes de entregar (si depende de una respuesta que falta, es una pregunta del paso 5 y
@@ -158,8 +159,8 @@ la salida del script, el borrador no se entrega como listo**: se entrega como SI
 
 Un solo mensaje: **(0)** el resultado de la búsqueda de duplicados; si la Historia la pegó la persona (sin
 tablero), arriba del bloque pegable, fuera de él: *«No busqué duplicados: buscalos vos en el tablero antes de
-pegar.»*; **(1)** la tarjeta como se va a ver y sus campos (título, Actividad `Testing`, Esfuerzo original `0`,
-Prioridad, Parent, Predecessor, etiqueta); **(2)** la salida del script; **(3)** las preguntas, numeradas, con su
+pegar.»*; **(1)** la tarjeta como se va a ver y sus campos (título, etiqueta `punta-a-punta`, estimación,
+prioridad, Historia padre, «depende de» y «relacionada con»; el nombre de cada campo, en [[tablero-autorizado]]); **(2)** la salida del script; **(3)** las preguntas, numeradas, con su
 recomendación; **(4)** cómo sigue: *«Con tus respuestas la ajusto; la carga la hace la puerta tickets, con sus
 GATEs.»*
 

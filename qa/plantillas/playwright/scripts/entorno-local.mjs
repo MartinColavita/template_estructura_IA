@@ -86,7 +86,10 @@ const puertoOcupado = (puerto) =>
 /** ¿Responde la URL de salud con 2xx/3xx? */
 const responde = (url) =>
   new Promise((resolver) => {
-    const pedido = (url.startsWith('https:') ? https : http).get(url, { timeout: 3000, rejectUnauthorized: false }, (r) => {
+    // Sólo la salud de esta máquina (localhost, 127.0.0.1, ::1) acepta un certificado que no se puede verificar: es el
+    // certificado propio de un back local. Una URL de otro host se verifica siempre.
+    const local = ['localhost', '127.0.0.1', '[::1]', '::1'].includes(new URL(url).hostname.toLowerCase());
+    const pedido = (url.startsWith('https:') ? https : http).get(url, { timeout: 3000, rejectUnauthorized: !local }, (r) => {
       r.resume();
       resolver(r.statusCode !== undefined && r.statusCode < 400);
     });

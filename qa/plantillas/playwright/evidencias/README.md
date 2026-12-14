@@ -13,6 +13,7 @@ evidencias/
 - **Quedan solo en local: no se versionan.** Git ignora todo lo de esta carpeta salvo este README.
   El archivo histórico es la **tarjeta del tablero** (el de `DEC-006`), donde la IA adjunta el HTML, con un «sí» sobre lo
   que se publica (regla G4).
+- **Qué se publica, según dónde se corrió:** en `local`, el comentario completo y el informe adjunto (si el tablero deja adjuntar); en `desa`, un comentario reducido sin adjunto (el completo sólo con una corrida pedida con datos de prueba); en una corrida `externa` o de ambiente desconocido, siempre el reducido, sin adjunto, ni con un «sí»; en una tarjeta congelada (en un sprint y con un estado distinto del inicial), sólo el comentario. Lo decide `evidencia-resumen.mjs` y las reglas de `AGENTS.md` del proyecto.
 - **Se generan a pedido**, con `npm run evidencia -- <número de Tarea>` (atajos: `--lento`,
   `--rapido`, `--sin-pantalla`). Corre las pruebas que llevan `#<número>` en sus títulos. Las
   corridas comunes (`npm test`) no dejan nada acá: van a `resultados/`.

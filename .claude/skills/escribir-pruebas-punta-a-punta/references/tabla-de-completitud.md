@@ -8,7 +8,7 @@ La misma vara con la que se redactó y se cargó la tarjeta, sobre la Descripci�
 Historia, guardados en `borrador/pruebas-punta-a-punta/<N>/` y corridos desde la raíz del repositorio:
 
 ```
-python bin/auditar-tarea.py borrador/pruebas-punta-a-punta/<N>/tarea.html --historia borrador/pruebas-punta-a-punta/<N>/historia.html --titulo "<título>" --actividad Testing --json
+python bin/auditar-tarea.py borrador/pruebas-punta-a-punta/<N>/tarea.html --historia borrador/pruebas-punta-a-punta/<N>/historia.html --titulo "<título>" --etiquetas punta-a-punta --json
 ```
 
 - **Cada `HALLAZGO` de un test (`E2E-4`) es un FALTA** de su fila, con el texto del script. Un `HALLAZGO` de la

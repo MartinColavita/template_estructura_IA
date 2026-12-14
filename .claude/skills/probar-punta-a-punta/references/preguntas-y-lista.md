@@ -102,7 +102,7 @@ Los atajos van después del número de Tarea: `node scripts/evidencia.mjs <tarea
 
 | Respuesta 1 | De dónde sale |
 |---|---|
-| a, mías | El tablero, sólo lectura: Tareas asignadas a la persona, con «Prueba de punta a punta» en el título o Actividad `Testing`, que no estén cerradas |
+| a, mías | El tablero, sólo lectura: Tareas asignadas a la persona, con «Prueba de punta a punta» en el título y la etiqueta `punta-a-punta` (o `Actividad = Testing`, en un tablero que la declara), que no estén cerradas |
 | b, todas | `tareasConPruebas` de la cobertura (no se busca a mano en `tests/`), más las pruebas generales. Del tablero se lee el título, el estado y a quién está asignada cada Tarea |
 | c, puntuales | Los números que dio la persona. Se verifica en el tablero que existan y a quién están asignadas |
 | d, una funcionalidad o regla | Se busca en la suite, sin correr nada, con `node node_modules/@playwright/test/cli.js test --list --reporter=json`: por los títulos (`--grep`) o por una carpeta o archivo de `tests/`. Se muestra qué pruebas encontró, cada una con su archivo y su Tarea (`#<número>` del título), y se espera el «sí» antes de correrlas |

@@ -18,12 +18,15 @@ VIGENCIA_MINUTOS, por si una corrida se corta antes de borrarla.
 Qué cuenta como correr las pruebas. El comando se parte en tramos (`&&`, `||`, `;`, `|`, `&`, saltos
 de línea), sin mirar el texto entre comillas ni el cuerpo de un heredoc: así un `grep`, un
 `git commit -m "…"` o un `gemini -p "…"` que sólo nombran el script no se frenan. Un tramo es una
-corrida si, después de las asignaciones de variables (`VAR=x`, `$env:X='x'`), arranca con:
+corrida si, después de las asignaciones de variables (`VAR=x`, `$env:X='x'`), arranca con alguna de estas
+formas **y el comando o la carpeta de trabajo son los de la suite** (qa/e2e, qa/<app>-e2e, o la carpeta que dice
+E2E_PROYECTO): un Playwright o un scripts/correr.mjs de otro proyecto (el front, un repositorio ajeno) no se frena.
   - node [opciones] …/scripts/evidencia.mjs   o   …/scripts/correr.mjs
   - node [opciones] …/@playwright/test/cli.js test
-  - npx [opciones] playwright[@versión] test   ·   pnpm [exec|dlx] playwright test
-  - npm test / npm run test… / npm run evidencia, si el comando o la carpeta son los de la suite (qa/e2e,
-    qa/<app>-e2e, o la carpeta que dice E2E_PROYECTO)
+  - npx [opciones] playwright[@versión] test   ·   pnpm|yarn [exec|dlx] playwright test
+  - npm test / npm run test… / npm run evidencia (y lo mismo con pnpm y yarn; también con `corepack` adelante)
+Si el comando trae su propia carpeta (`npm --prefix qa/e2e test`, `pnpm --dir qa/e2e test`, `-C`, `--cwd`), manda
+esa carpeta: `npm --prefix front/app test` parado en la suite no es una corrida de la suite.
 Un tramo con `--list` no se frena (la opción d de la skill lista antes de preguntar); los otros
 tramos del mismo comando, sí. Lo que va entre comillas después de `--command`, `-Command`, `-c` o
 `/c` (una terminal de Orca, `bash -c`, `powershell -Command`) se revisa como otro comando.
@@ -86,7 +89,34 @@ def _sin_opciones(tokens):
     return [t for t in tokens if not t.startswith("-")]
 
 
-def _tramo_es_corrida(tramo, contexto_e2e):
+# Opciones de npm, pnpm y yarn que cambian la carpeta donde corre el comando (con su valor al lado o con "=").
+_CARPETA_OPCION = ("--prefix", "--dir", "--cwd")  # y -C (pnpm), que distingue mayusculas de -c
+
+
+def _separar_carpeta(resto):
+    """(argumentos sin opciones, carpeta que pide el comando o None). `npm --prefix qa/e2e test` corre en qa/e2e aunque
+    el valor de la opcion sea lo primero que queda despues de sacar las opciones."""
+    carpeta, args, i = None, [], 0
+    while i < len(resto):
+        t = resto[i]
+        bajo = t.lower()
+        if (bajo in _CARPETA_OPCION or t == "-C") and i + 1 < len(resto):
+            carpeta, i = resto[i + 1], i + 2
+            continue
+        igual = next((o for o in _CARPETA_OPCION if bajo.startswith(o + "=")), None)
+        if igual:
+            carpeta, i = t.split("=", 1)[1], i + 1
+            continue
+        if not t.startswith("-"):
+            args.append(t.lower())
+        i += 1
+    return args, carpeta
+
+
+def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
+    """True si el tramo corre las pruebas de la SUITE. Un `playwright test` o un `scripts/correr.mjs` de otro proyecto (el
+    front, un repositorio ajeno) no es una corrida de la suite: hace falta que el comando o la carpeta sean la suite
+    (`contexto_e2e`). Si el comando trae su propia carpeta (`npm --prefix X`, `pnpm --dir X`), manda esa."""
     if "--list" in tramo:
         return False
     while tramo and (_ASIGNACION.match(tramo[0]) or tramo[0].lower() in ("exec", "call", "time")):
@@ -94,7 +124,14 @@ def _tramo_es_corrida(tramo, contexto_e2e):
     if not tramo:
         return False
     programa, resto = _programa(tramo[0]), tramo[1:]
-    args = [a.lower() for a in _sin_opciones(resto)]  # en Windows, NPX PLAYWRIGHT TEST corre igual
+    if programa == "corepack" and resto:
+        return _tramo_es_corrida(resto, contexto_e2e, contexto_cwd)
+    args, carpeta = _separar_carpeta(resto)  # en Windows, NPX PLAYWRIGHT TEST corre igual
+    if carpeta is not None:
+        solo_aqui = carpeta.replace("\\", "/").rstrip("/") in (".", "")
+        contexto_e2e = contexto_cwd if solo_aqui else _es_contexto_e2e(carpeta)
+    if not contexto_e2e:
+        return False
     if programa == "node" and args:
         destino = args[0].replace("\\", "/")
         if _SCRIPT_E2E.search(destino):
@@ -103,8 +140,12 @@ def _tramo_es_corrida(tramo, contexto_e2e):
     if programa in ("npx", "pnpx", "pnpm", "yarn"):
         if programa in ("pnpm", "yarn") and args[:1] in (["exec"], ["dlx"]):
             args = args[1:]
-        return bool(args and args[0].lower().startswith("playwright") and args[1:2] == ["test"])
-    if programa == "npm" and contexto_e2e and args:
+        if args and args[0].startswith("playwright") and args[1:2] == ["test"]:
+            return True
+        if programa in ("pnpm", "yarn") and args and args[0] in ("test", "t", "tst"):
+            return True
+        return bool(programa in ("pnpm", "yarn") and args[:1] == ["run"] and args[1:2] and re.match(r"^(test|evidencia)\b", args[1]))
+    if programa == "npm" and args:
         if args[0] in ("test", "t", "tst"):
             return True
         return bool(args[0] in ("run", "run-script") and args[1:2] and re.match(r"^(test|evidencia)\b", args[1]))
@@ -128,7 +169,8 @@ def es_corrida(comando, carpeta="", _profundidad=0):
     """
     if not comando or _profundidad > 3:
         return False
-    contexto_e2e = _es_contexto_e2e(comando) or _es_contexto_e2e(carpeta or "")
+    contexto_cwd = _es_contexto_e2e(carpeta or "")
+    contexto_e2e = _es_contexto_e2e(comando) or contexto_cwd
     sin_heredocs = _HEREDOC.sub("", comando)
     try:
         tokens = _tokens(sin_heredocs)
@@ -141,7 +183,7 @@ def es_corrida(comando, carpeta="", _profundidad=0):
             if es_corrida(tokens[i + 1], carpeta, _profundidad + 1):
                 return True
         if t in _SEPARADORES or set(t) <= set("();<>|&"):
-            if _tramo_es_corrida(tramo, contexto_e2e):
+            if _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd):
                 return True
             tramo = []
         else:
