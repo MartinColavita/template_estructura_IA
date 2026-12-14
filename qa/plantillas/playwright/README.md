@@ -237,8 +237,7 @@ el nombre:
   adjunta el HTML **con un «sí»** sobre lo que se publica: el informe trae capturas y videos de una pantalla real, y fuera de
   local puede traer datos de personas. Ningún script de esta carpeta escribe en el tablero.
 - **El ambiente va en el nombre** (`_local`, `_desa` o `_externo`) **y en grande arriba del informe** («Probado en
-  LOCAL»): una corrida en local no vale como prueba en un ambiente, y eso se ve sin abrir nada. Una corrida
-  **EXTERNA** va en **rojo**, con el aviso de que los datos pueden ser reales: ese informe no se comparte ni se adjunta.
+  LOCAL»): una corrida en local no vale como prueba en un ambiente, y eso se ve sin abrir nada.
 - **El JSON lleva `formato: 2`.** Si cambia su estructura, se sube ese número: la IA frena ante un
   formato que no conoce en vez de leer datos equivocados.
 
@@ -546,7 +545,7 @@ Lo que se cambió, además de sacar el negocio (todo lo demás es la copia fiel)
 |---|---|---|
 | Navegador por defecto | `msedge` | `chromium` (el de Playwright: `npx playwright install chromium`); `msedge` y `chrome` siguen por `E2E_CANAL` |
 | Número de Tarea en los títulos | `#` y de 5 a 7 cifras | `#` y de 1 a 7 cifras (el tablero local numera con pocas cifras): reporter, evidencia, cobertura y `playwright.config.ts` |
-| Filtro del log del back | Líneas con `ERROR`, `SEVERE`, excepciones y el paquete del cliente | `ERROR`, `SEVERE`, `FATAL`, `Exception`, `Caused by` y cualquier línea de pila (`at …(`) |
+| Filtro del log del back | Líneas con `ERROR`, `SEVERE`, excepciones y las líneas de pila del paquete del cliente | `ERROR`, `SEVERE`, `Exception`, `Caused by` y cualquier línea de pila (`at …(`): el paquete es del negocio |
 | `npm run informe` y `npm run grabar` | Un comando de Windows con la ruta y la URL fijas | `scripts/abrir-informe.mjs` (Windows, Mac y Linux) y `scripts/grabar.mjs` (el atributo de `DEC-003` y la URL del `.env`) |
 | Levantar el back y el front | Scripts de un stack (Maven, Vite y pnpm) | `scripts/levantar-back.mjs` y `levantar-front.mjs` corren el comando del `.env` (con `scripts/servidor-local.mjs` en común); `entorno-local.mjs` lee piezas y puertos del `.env` y, sin comandos, da SIN DATOS |
 | Ambientes | La URL de DESA y los puertos escritos en `ambientes.ts` | `E2E_URL_DESA`, `E2E_PUERTO_BACK`, `E2E_PUERTO_FRONT` y `E2E_SALUD_BACK`; ninguna dirección en el molde |
@@ -557,7 +556,6 @@ Lo que se cambió, además de sacar el negocio (todo lo demás es la copia fiel)
 | Variables que no llegan a la IA | `E2E_DB_*`, `E2E_USUARIO` y `E2E_CLAVE` | Además `E2E_BACK_ENV_*`, `E2E_FRONT_ENV_*` y cualquier `E2E_…` con `CLAVE`, `PASSWORD`, `CONTRASENA`, `SECRET` o `TOKEN` |
 | Salud del back por https | Aceptaba cualquier certificado | Sólo acepta un certificado sin verificar en `localhost`, `127.0.0.1` y `::1` |
 | Login | La pantalla del negocio y su marca de «app cargada» | `E2E_AUTH_RUTA` y `E2E_AUTH_MARCA`; la marca pasa a ser obligatoria (sin ella se guardaba una sesión vacía) |
-| Franja del ambiente en el informe | EXTERNO con el mismo color que LOCAL | EXTERNO en rojo, con el aviso de que los datos pueden ser reales |
 | `E2E_CANAL` | Tal cual se escribió | En minúsculas (`MSEdge` anda igual que `msedge`) |
 | Pruebas | Las del negocio | `humo.spec.ts` (abre `E2E_RUTA_INICIAL`) y un ejemplo pendiente |
 | `AGENTS.md`, `CLAUDE.md`, `MANUAL.html` | Ramas y Merge Requests de un repositorio aparte, skills propias, el tablero de un proveedor | La traza de la Historia en comentario; el inventario autorizado para un ambiente ajeno; las skills y los hooks del repositorio; la publicación en el tablero de `DEC-006`; la tabla de modelos remite al `CLAUDE.md` de la raíz |
