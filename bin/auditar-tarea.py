@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Auditoria MECANICA de UNA Tarea: lo que se cuenta, lo cuenta este script.
 
-    python bin/auditar-tarea.py <tarea.html> [--historia <criterios.html>] [--json] [--salida <archivo>]
+    python bin/auditar-tarea.py <tarea.html|tarea.md> [--historia <criterios>] [--formato markdown|html] [--json] [--salida <archivo>]
                                 [--titulo "<titulo>" --etiquetas <a,b> [--actividad <Actividad>]]
+
+FORMATO. La Descripcion puede ser HTML (Azure) o Markdown (tablero local, GitLab Issues). Sin --formato se detecta, pero un Markdown
+que lleva HTML en linea (un <a>, un <code>, un <b>) junto con los "###" es ambiguo y da SIN DATOS: las skills pasan siempre
+--formato, y quien lo corre a mano con un Markdown asi tiene que pasarlo tambien.
 
 TAREA DE PRUEBA DE PUNTA A PUNTA. Con --titulo y --etiquetas (o --actividad, en un tablero que la declara), si la Tarea
 cumple el criterio unico (titulo "Prueba de punta a punta: <flujo>", con o sin el prefijo de modulo, y la etiqueta
-punta-a-punta; o Actividad = Testing en un tablero con campo de actividad) se audita contra tablero/plantillas/tarea-punta-a-punta.md, con los chequeos E2E-n: Ambiente (local y
-desplegado), Datos de prueba (enlaza la ficha y trae los valores), Carga base, cada test con dato
+punta-a-punta; o Actividad = Testing en un tablero con campo de actividad) se audita contra tablero/plantillas/tarea-punta-a-punta.md, con los chequeos E2E-n: Ambiente (local
+siempre; el desplegado, solo si esta autorizado: DEC-011), Datos de prueba (enlaza la ficha y trae los valores), Carga base, cada test con dato
 concreto, accion, resultado literal y regla (salvo su marca de pendiente declarada en "Datos a
 confirmar": eso queda test.fixme), y la Definicion de terminado con la evidencia y sin MR. Lo usan
 redactar-prueba-punta-a-punta, la autoauditoria de la carga y escribir-pruebas-punta-a-punta (su tabla
@@ -1305,7 +1309,8 @@ def main(argv=None):
                                        'que tiene ese campo y lo declara en tablero-autorizado')
     p.add_argument('--formato', choices=('markdown', 'html'),
                    help='formato de la Descripcion: html (Azure) o markdown (tablero local, GitLab Issues, '
-                        'otros); sin esto se detecta, y si es ambiguo da SIN DATOS')
+                        'otros); sin esto se detecta, y si es ambiguo da SIN DATOS (un Markdown con HTML en linea, '
+                        'como un <a> o un <code>, junto con "###", lo es: pasa --formato)')
     p.add_argument('--json', action='store_true', help='salida en JSON')
     p.add_argument('--salida', help='ademas, guarda el reporte en este archivo')
     a = p.parse_args(argv)

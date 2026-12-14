@@ -65,7 +65,11 @@ vuelve la corrida `externo`. Una corrida que no es local sin una marca de ese am
 vigente: una marca de `local` no habilita `AMBIENTE=desa`, y una de `desa` no vale si la URL cambió. También cuenta como corrida
 `npm run auth:login` (abre el navegador contra la app).
 `revisar` vuelve a preguntarle a `activo-autorizado.py` en cada corrida contra un ambiente que no es de esta máquina (la marca es un
-JSON que se puede escribir a mano y dura 120 minutos), y entiende `env`, `cross-env`, `npx dotenv -e <archivo> --` y `env-cmd -f`.
+JSON que se puede escribir a mano y dura 120 minutos; guarda el módulo del inventario que se le dio a `marcar --modulo`, y `revisar`
+se lo pasa), y entiende `env`, `cross-env`, `npx dotenv -e <archivo> --` y `env-cmd -f`, también dentro de un `sh -c "…"`, `bash -c`,
+`powershell -Command` o `cmd /c` (lo que le dan los tramos de afuera vale para el comando de adentro). Con varios `-e`, `dotenv` deja
+ganar el primero (y `-v` por encima de los archivos); con `-o`, el último; de `env-cmd` no se confirma cómo combina sus archivos, así que
+si CUALQUIERA dice un ambiente que no es local se toma ese (frenar de más es aceptable ahí).
 
 ES UNA RED, NO UNA CERRADURA: frena las formas conocidas de correr la suite en el hook de Claude Code y avisa; no impide que una persona
 corra algo en su terminal, ni que alguien con acceso al repositorio edite la marca, el inventario o este archivo. Lo que no ve:
@@ -74,6 +78,8 @@ corra algo en su terminal, ni que alguien con acceso al repositorio edite la mar
   - un ambiente que fija un script propio, un `Makefile`, un `docker run`, un `sudo`, una función o alias de la terminal, o una variable
     que sale de una sustitución (`AMBIENTE=$(…) npm test`);
   - `dotenv -c` (cascada de archivos), un `env-cmd -e <nombre>` (lee un `.env-cmdrc`) y un `.env` con `AMBIENTE` armado por interpolación;
+  - un `.env` cargado con una opción de otro envoltorio que no se conoce (`dotenvx`, `direnv`, `docker compose --env-file`), y un
+    intérprete anidado dentro de otro (`sh -c "bash -c '…'"`) más allá de tres niveles;
   - que `AMBIENTE=desa` sea el ambiente que el dev quiso: la guardia compara contra el inventario, no decide por él.
 
 Códigos de `revisar`: 0 deja pasar; 2 frena (Claude Code muestra el motivo de stderr al modelo).
@@ -199,8 +205,13 @@ _LANZADORES_DE_PAQUETES = ("npx", "pnpx", "bunx")
 
 
 def _desenvolver(tramo):
-    """(tramo de adentro, variables que le dan los envoltorios y las asignaciones, archivos .env que le cargan)."""
-    entorno, archivos = {}, []
+    """(tramo de adentro, variables que le dan los envoltorios y las asignaciones, archivos .env que le cargan, archivos de
+    los que se mira CUALQUIERA).
+
+    Los archivos van en orden de prioridad creciente (gana el último). `dotenv` sin `-o` deja ganar el PRIMER `-e` (no pisa lo
+    que ya está puesto) y `-o` el último; `-v` gana sobre los archivos. De `env-cmd` no se confirma cómo se combinan sus
+    archivos: la guardia mira si CUALQUIERA dice otro ambiente (frenar de más es aceptable ahí)."""
+    entorno, archivos, cualquiera = {}, [], []
     t = list(tramo)
     while t:
         p = _programa(t[0])
@@ -243,9 +254,10 @@ def _desenvolver(tramo):
             t = t[i:]
         elif p in ("dotenv", "dotenv-cli", "env-cmd"):
             i = 1
+            capa = []
             while i < len(t) and t[i] != "--":
                 if t[i] in ("-e", "-f", "--file", "--env") and i + 1 < len(t):
-                    archivos.append(t[i + 1])
+                    capa.append(t[i + 1])
                     i += 2
                 elif t[i] in ("-v", "--var") and i + 1 < len(t):
                     m = _ASIG_PARTES.match(t[i + 1])
@@ -256,10 +268,16 @@ def _desenvolver(tramo):
                     i += 1
                 else:
                     break
+            if p == "env-cmd":
+                cualquiera += capa
+            elif any(x in ("-o", "--override") for x in t[1:i]):
+                archivos += capa                       # con -o, gana el último
+            else:
+                archivos = list(reversed(capa)) + archivos   # sin -o, gana el primero (y lo que ya estaba puesto)
             t = t[i + 1:] if i < len(t) and t[i] == "--" else t[i:]
         else:
             break
-    return t, entorno, archivos
+    return t, entorno, archivos, cualquiera
 
 
 def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
@@ -268,7 +286,7 @@ def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
     (`contexto_e2e`). Si el comando trae su propia carpeta (`npm --prefix X`, `pnpm --dir X`), manda esa."""
     if "--list" in tramo:
         return False
-    tramo, _, _ = _desenvolver(tramo)
+    tramo = _desenvolver(tramo)[0]
     if not tramo:
         return False
     programa, resto = _programa(tramo[0]), tramo[1:]
@@ -349,14 +367,17 @@ def _entorno_de(tramo):
     return res or None
 
 
-def _info_corrida(tramo, actual, acumulado):
+def _info_corrida(tramo, actual, acumulado, heredados=()):
     """Del tramo que corre las pruebas: la carpeta donde corre y las variables de entorno que le tocan (las de los tramos
     anteriores y las que lleva delante, `AMBIENTE=desa node scripts/evidencia.mjs 12`)."""
-    tramo, propias, archivos = _desenvolver(tramo)
+    tramo, propias, archivos, cualquiera = _desenvolver(tramo)
     if tramo and _programa(tramo[0]) == "corepack":
-        tramo, mas, otros = _desenvolver(tramo[1:])
+        tramo, mas, otros, otras_cualquiera = _desenvolver(tramo[1:])
         propias.update(mas)
         archivos += otros
+        cualquiera += otras_cualquiera
+    archivos = list(heredados.get("archivos", [])) + archivos if heredados else archivos
+    cualquiera = list(heredados.get("cualquiera", [])) + cualquiera if heredados else cualquiera
     destino = None
     if tramo:
         programa, resto = _programa(tramo[0]), tramo[1:]
@@ -372,12 +393,13 @@ def _info_corrida(tramo, actual, acumulado):
         carpeta = actual
     else:
         carpeta = _carpeta_tras_cd(actual, destino)
-    return {"carpeta": carpeta, "entorno": {**acumulado, **propias}, "archivos": archivos}
+    return {"carpeta": carpeta, "entorno": {**acumulado, **propias}, "archivos": archivos, "cualquiera": cualquiera}
 
 
-def analizar(comando, carpeta="", entorno=None, _profundidad=0):
+def analizar(comando, carpeta="", entorno=None, _profundidad=0, heredados=None):
     """Las corridas de las pruebas que hace el comando: una lista de {"carpeta", "entorno"} (vacía si no corre ninguna).
 
+    `heredados` ({"archivos", "cualquiera"}) son los archivos .env que le cargó un tramo de afuera (`dotenv -e x -- sh -c "…"`).
     La carpeta es donde cae cada corrida (la del hook, los `cd` encadenados, `--prefix`) y el entorno, las variables que le
     tocan por una asignación del propio comando (`AMBIENTE=desa`, `$env:AMBIENTE='desa'`, `export`, `set`)."""
     if not comando or _profundidad > 3:
@@ -404,20 +426,26 @@ def analizar(comando, carpeta="", entorno=None, _profundidad=0):
             return []
         if re.search(r"(\bnode\S*\s+\S*scripts[/\\](evidencia|correr)\.mjs|playwright\S*\s+test\b)(?![^;&|\n]*--list)",
                      comando, re.I):
-            return [{"carpeta": actual, "entorno": acumulado}]
+            return [{"carpeta": actual, "entorno": acumulado, "archivos": list((heredados or {}).get("archivos", [])),
+                     "cualquiera": list((heredados or {}).get("cualquiera", []))}]
         return []
     corridas = []
     tramo = []
     for i, t in enumerate(tokens + ["\n"]):
         if t.lower() in _LANZADORES and i + 1 < len(tokens):
-            corridas.extend(analizar(tokens[i + 1], actual, acumulado, _profundidad + 1))
+            # Lo que le dan al intérprete los tramos de afuera (`AMBIENTE=desa sh -c "npm test"`, `env AMBIENTE=desa bash -c …`,
+            # `npx dotenv -e .env.desa -- sh -c …`) vale también para el comando de adentro.
+            _, fuera, archivos_fuera, cualquiera_fuera = _desenvolver(tramo)
+            corridas.extend(analizar(tokens[i + 1], actual, {**acumulado, **fuera}, _profundidad + 1, {
+                "archivos": list((heredados or {}).get("archivos", [])) + archivos_fuera,
+                "cualquiera": list((heredados or {}).get("cualquiera", [])) + cualquiera_fuera}))
         if t in _SEPARADORES or set(t) <= set("();<>|&"):
             # El contexto es por tramo: la suite tiene que estar en ESTE tramo o en la carpeta que dejaron los `cd`.
             # Un `qa/e2e` en otro tramo (un mensaje de commit, un grep) no convierte en suite al resto.
             contexto_cwd = _es_contexto_e2e(actual)
             contexto_tramo = _es_contexto_e2e(" ".join(tramo))
             if _tramo_es_corrida(tramo, contexto_tramo or contexto_cwd, contexto_cwd):
-                corridas.append(_info_corrida(tramo, actual, acumulado))
+                corridas.append(_info_corrida(tramo, actual, acumulado, heredados))
             else:
                 nuevas = _entorno_de(tramo)
                 if nuevas:
@@ -504,9 +532,15 @@ def ambiente_de(info, raiz=RAIZ, base=None):
     Prioridad: el comando (`AMBIENTE=desa node …`), el entorno del hook y el .env de la suite. Sin AMBIENTE, local."""
     suite = _suite_de(info.get("carpeta", ""), raiz)
     efectivo = _leer_env(os.path.join(suite, ".env")) if suite else {}
-    for archivo in info.get("archivos", []):   # `dotenv -e .env.desa`, `env-cmd -f …`: se lee el archivo que cargan
-        ruta = archivo if os.path.isabs(archivo) else os.path.join(info.get("carpeta") or suite or "", archivo)
-        efectivo.update(_leer_env(ruta))
+    def _ruta(archivo):
+        return archivo if os.path.isabs(archivo) else os.path.join(info.get("carpeta") or suite or "", archivo)
+
+    for archivo in info.get("archivos", []):   # `dotenv -e .env.desa`: se lee el archivo que cargan (gana el último de la lista)
+        efectivo.update(_leer_env(_ruta(archivo)))
+    for archivo in info.get("cualquiera", []):   # `env-cmd -f …`: si CUALQUIERA dice un ambiente que no es local, vale ese
+        leido = _leer_env(_ruta(archivo))
+        if (leido.get("AMBIENTE") or "local").strip().lower() != "local" or "AMBIENTE" not in efectivo:
+            efectivo.update(leido)
     efectivo.update(_entorno_base() if base is None else base)
     efectivo.update({k: v for k, v in info.get("entorno", {}).items() if k in _CLAVES_ENTORNO})
     ambiente = (efectivo.get("AMBIENTE") or "").strip().lower() or "local"
@@ -586,7 +620,7 @@ def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None, sc
             return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="la marca se dio para otra URL")
         # La marca es un JSON que cualquiera puede escribir a mano y dura 120 minutos: para un ambiente que no es de esta máquina
         # se vuelve a preguntarle al inventario en cada corrida (un proceso de Python, bien dentro de los 15 s del hook).
-        codigo, texto = _autorizada_por_el_inventario(url, raiz, "", script, timeout=10)
+        codigo, texto = _autorizada_por_el_inventario(url, raiz, str(marca.get("modulo") or ""), script, timeout=10)
         if codigo != 0:
             return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="el inventario autorizado ya no lo habilita: %s" % (
                 "FRENA" if codigo == 1 else "SIN DATOS"))
@@ -637,7 +671,7 @@ def marcar(ruta=MARCA, ambiente="local", url="", suite="", raiz=RAIZ, modulo="",
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump({"desde": _ahora().isoformat(timespec="seconds"), "ambiente": ambiente,
-                   "url": url.strip() if ambiente != "local" else ""}, f)
+                   "url": url.strip() if ambiente != "local" else "", "modulo": modulo if ambiente != "local" else ""}, f)
     return 0, "Marca escrita (ambiente %s): la corrida queda habilitada por %d minutos." % (ambiente, VIGENCIA_MINUTOS)
 
 

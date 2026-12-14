@@ -621,6 +621,12 @@ def _m16():
     return bool(ids) and '#12' in ids[0] and '#2' not in ids[0].replace('#12', '')
 
 
+@caso('md: un Markdown con HTML en linea (<a>, <code>) junto con los "###" es ambiguo sin --formato (SIN DATOS, documentado) y se audita con --formato markdown')
+def _m17():
+    md = armar_md().replace('Una reserva libre', 'Una <code>reserva</code> libre, ver <a href="https://x/y">la ficha</a>')
+    return correr(md).codigo() == 2 and '--formato' in (correr(md).sin_datos or '') and limpia(correr(md, formato='markdown'))
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding='utf-8', errors='replace')

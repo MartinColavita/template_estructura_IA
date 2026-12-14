@@ -415,6 +415,63 @@ with tempfile.TemporaryDirectory() as tmp:
     os.remove(marca)
     esperar("sin marca, env npm test: frena (es una corrida)", revisar_("env npm test")[0], 2)
 
+    # --- re-verificacion: lo del tramo de afuera vale dentro de sh -c / bash -c / powershell -Command / cmd /c
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    escribir_archivo(os.path.join(suite, ".env.local2"), "AMBIENTE=local\n")
+    con_marca("local", "")
+    ADENTRO = [
+        'AMBIENTE=desa sh -c "npm test"', 'env AMBIENTE=desa sh -c "npm test"', 'env AMBIENTE=desa bash -c "npm test"',
+        'npx dotenv -e .env.desa -- sh -c "npm test"', 'cross-env AMBIENTE=desa sh -c "npm test"', 'bash -c "AMBIENTE=desa npm test"',
+        "$env:AMBIENTE='desa'; powershell -Command \"npm test\"", 'AMBIENTE=desa cmd /c "npm test"', 'export AMBIENTE=desa && sh -c "node scripts/evidencia.mjs 12"',
+        'env AMBIENTE=desa sh -c "sh -c \'npm test\'"', 'env-cmd -f .env.desa sh -c "npm test"',
+        'AMBIENTE=desa orca terminal create --command "npm test"',
+    ]
+    for c in ADENTRO:
+        esperar(f"el ambiente de afuera vale dentro de -c (marca de local): frena {c}", revisar_(c)[0], 2)
+    for c in ('sh -c "npm test"', 'AMBIENTE=local sh -c "npm test"', 'env AMBIENTE=local bash -c "npm test"', 'cross-env FOO=1 sh -c "npm test"',
+              'npx dotenv -e .env.local2 -- sh -c "npm test"', 'AMBIENTE=desa sh -c "git status"'):
+        esperar(f"el entorno de afuera no frena lo local ni lo que no es corrida: {c}", revisar_(c)[0], 0)
+    esperar("un -c con una corrida y el ambiente de afuera, parado fuera de la suite, no es una corrida",
+            g.es_corrida('AMBIENTE=desa sh -c "npm test"', "C:/x/proyecto/front/app"), False)
+
+    # --- varios -e: dotenv deja ganar el PRIMERO (y -v por encima de los archivos); con -o, el último; env-cmd: cualquiera
+    for c, esperado in (
+            ("dotenv -e .env.desa -e .env.local2 -- npm test", "desa"), ("dotenv -e .env.local2 -e .env.desa -- npm test", "local"),
+            ("dotenv -o -e .env.desa -e .env.local2 -- npm test", "local"), ("dotenv -o -e .env.local2 -e .env.desa -- npm test", "desa"),
+            ("dotenv --override -e .env.local2 -e .env.desa -- npm test", "desa"),
+            ("dotenv -v AMBIENTE=desa -e .env.local2 -- npm test", "desa"), ("dotenv -v AMBIENTE=local -e .env.desa -- npm test", "local"),
+            ("dotenv -e .env.desa -- dotenv -e .env.local2 -- npm test", "desa"), ("dotenv -e .env.local2 -- dotenv -e .env.desa -- npm test", "local"),
+            ("env-cmd -f .env.local2 -f .env.desa npm test", "desa"), ("env-cmd -f .env.desa -f .env.local2 npm test", "desa"),
+            ("env-cmd -f .env.local2 npm test", "local")):
+        esperar(f"varios -e: {c}", ambiente_(c)[0], esperado)
+    esperar("el entorno del hook gana a lo que cargue dotenv sin -o", ambiente_("dotenv -e .env.desa -- npm test", base={"AMBIENTE": "local"})[0], "local")
+
+    # --- dos inventarios en cerebro-digital/: la marca guarda el modulo y revisar se lo pasa a activo-autorizado.py
+    dos = os.path.join(tmp, "raiz-dos")
+    escribir_archivo(os.path.join(dos, "cerebro-digital", "modulo-a", "operacion", "inventario.md"), "---\nid: inventario\n---\n\n" + CABECERA + FILAS_INV)
+    escribir_archivo(os.path.join(dos, "cerebro-digital", "modulo-b", "operacion", "inventario.md"), "---\nid: inventario\n---\n\n" + CABECERA +
+                     "| `otra-app` | url | prueba | https://otra.example.test | no | baja | N0 | activo | | x |\n")
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    os.remove(marca)
+    cod, msg = g.marcar(marca, "desa", "", suite, dos, "", VACIO)
+    esperar("con dos inventarios y sin --modulo, marcar desa da SIN DATOS (2) y no escribe", (cod, os.path.exists(marca)), (2, False))
+    cod, msg = g.marcar(marca, "desa", "", suite, dos, "modulo-a", VACIO)
+    esperar("con dos inventarios, marcar --modulo modulo-a marca bien y guarda el modulo", (cod, g.marca_datos(marca).get("modulo")), (0, "modulo-a"))
+    reloj[0] = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)
+    esperar("con dos inventarios, revisar le pasa el modulo de la marca: la corrida al desplegado pasa",
+            g.revisar_con_motivo(corrida("npm test"), marca, reloj[0], dos, VACIO)[0], 0)
+    d = g.marca_datos(marca)
+    d.pop("modulo")
+    escribir_archivo(marca, json.dumps(d))
+    cod, msg = g.revisar_con_motivo(corrida("npm test"), marca, reloj[0], dos, VACIO)
+    esperar("una marca sin modulo, con dos inventarios: frena (SIN DATOS, hay que decir de cual)", (cod, "SIN DATOS" in msg), (2, True))
+    d["modulo"] = "modulo-b"
+    escribir_archivo(marca, json.dumps(d))
+    esperar("una marca con el modulo equivocado (la URL no figura ahi): frena", g.revisar_con_motivo(corrida("npm test"), marca, reloj[0], dos, VACIO)[0], 2)
+    os.remove(marca)
+    reloj[0] = ahora
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+
     # --- la marca se escribe a mano: revisar vuelve a preguntarle al inventario en cada corrida contra un ambiente ajeno
     escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
     con_marca("desa", URL_DESA)
