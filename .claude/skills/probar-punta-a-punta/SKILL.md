@@ -23,9 +23,9 @@ los datos de la base del ambiente) y con una corrida externa, sólo un comentari
 corrida en el desplegado que la persona pidió con datos de prueba. El cierre se propone **sólo con la prueba en el
 desplegado**. Las pruebas nuevas entran a la rama principal por una rama y su Merge Request
 ([[escribir-pruebas-punta-a-punta]]); esta skill no abre ninguno. Se corren a mano, en local o contra el
-ambiente desplegado, sin pipeline (el CI lo fija `DEC-007`).
+ambiente desplegado, sin pipeline: cuando se pide correr las pruebas, se corre lo ya escrito (`DEC-011`).
 
-**Son las pruebas de DESARROLLO, no las de un equipo de QA con pruebas propias** (`DEC-011`, ⚠ a confirmar). Esta
+**Son las pruebas de DESARROLLO, no las de un equipo de QA con pruebas propias** (`DEC-011`). Esta
 skill corre y publica **sólo** las de la suite del proyecto, y sólo cuando un dev las pide como tales. **Si el
 pedido menciona un equipo de QA, otra herramienta o «las automatizadas de QA», no corre nada** y lo aclara: *«Esas
 son las pruebas automatizadas de QA: yo no las corro ni las publico. Corro sólo las de punta a punta de

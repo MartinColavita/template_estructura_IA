@@ -53,7 +53,7 @@ Nada «a ojo».
 - **Sólo pruebas de punta a punta de DESARROLLO** (la suite del proyecto, con la herramienta de `DEC-003`).
   **Nunca casos de prueba de un equipo de QA con sus propias pruebas automatizadas** (otra herramienta, otro
   repositorio, «plan de pruebas de QA», «casos de prueba», «regresión»): ésos son de ese equipo y la IA no los
-  redacta (`DEC-011`, ⚠ a confirmar). Si el pedido es de ese tipo, se dice y no se redacta nada. **Si es
+  redacta (`DEC-011`). Si el pedido es de ese tipo, se dice y no se redacta nada. **Si es
   ambiguo** («armá las pruebas de la #NNNN»), se pregunta cuáles, antes de leer o redactar.
 - **Sólo redacta.** No llama a ninguna herramienta de escritura del tablero. La carga va por la puerta
   [[tickets]], con todos sus GATEs (tablero, dedup, nivel, tarjeta congelada, confirmación). Las tarjetas que ya
@@ -61,7 +61,8 @@ Nada «a ojo».
 - **Nunca dos para la misma Historia.** Si ya hay una Tarea que cumple el criterio y prueba esa Historia (hija,
   o relacionada con ella o con su Feature), **se frena y se pregunta si se actualiza esa** (paso 2). Una misma
   Tarea puede cubrir varias Historias de la misma Feature, sólo si la persona lo pide: Historia padre = una y «relacionada con» =
-  las demás (⚠ regla a confirmar por el equipo).
+  las demás (`DEC-011`: así queda vinculada a la Feature que cubre; un vínculo directo con la Feature, además,
+  no lo fija: ⚠).
 - **No inventar.** Lo que ninguna fuente define se pregunta (paso 5). Lo que la persona deja «a definir» queda
   como `⚠` **declarado**. Lo que no se acepta es la vaguedad sin declarar.
 - **Una contradicción entre fuentes del mismo rango se pregunta siempre.** Nunca se elige una.

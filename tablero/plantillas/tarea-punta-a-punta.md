@@ -15,7 +15,12 @@ La Tarea que pide **las pruebas de punta a punta de desarrollo** de una Historia
 verdad, back y front juntos, probada desde la pantalla con Playwright en la suite del proyecto (`qa/e2e/`, o
 `qa/<app>-e2e/` con varias aplicaciones; la herramienta la fija `DEC-003`). No es un caso de prueba de un equipo
 de QA con sus propias pruebas automatizadas (otra herramienta, otro repositorio): ésas son de ese equipo y la IA
-no las redacta (`DEC-011`, ⚠ a confirmar).
+no las redacta (`DEC-011`).
+
+**Es una tarjeta aparte, vinculada a lo que cubre** (`DEC-011`): hija de la Historia que prueba y, si cubre varias
+Historias de la misma Feature, «relacionada con» las demás; así queda vinculada a la Feature que cubre. **Se desarrolla
+como su propia tarjeta** (sus pruebas, en su rama y por su Merge Request) y, una vez escrita, **se corre cuando se
+pide** correr las pruebas de punta a punta: a mano, sin pipeline.
 
 La redacta **sólo** `redactar-prueba-punta-a-punta`; la carga la hace la puerta [[tickets]] (en el tablero de `DEC-006`, con
 sus GATEs de [[tablero-autorizado]]); la escribe `escribir-pruebas-punta-a-punta` y la corre `probar-punta-a-punta`
@@ -50,7 +55,8 @@ tampoco (el script lo avisa).
 **Nunca dos para la misma Historia.** Si ya hay una Tarea que cumple el criterio y prueba esa Historia (hija de la
 Historia, o relacionada con ella o con su Feature), no se crea otra: se frena y se pregunta si se actualiza la que
 está (dedup de [[deduplicacion-antes-de-crear]]). Una Tarea puede cubrir varias Historias de la misma Feature si se
-pide (Historia padre = una, «relacionada con» = las demás); ⚠ regla propuesta, a confirmar por el equipo.
+pide (Historia padre = una, «relacionada con» = las demás; `DEC-011`). ⚠ Un vínculo directo con la Feature, además: `DEC-011` no
+lo fija.
 
 ---
 
@@ -81,7 +87,8 @@ van como `###`, en el mismo orden.
 
 Siempre el mismo texto: **corre en local y en el ambiente desplegado de pruebas** (el de
 `arquitectura/ambientes.md`); **el cierre se propone sólo con la corrida en el desplegado en verde**. En local se
-corre mientras se escribe, y se deja la evidencia; en el desplegado, para cerrar.
+corre mientras se escribe, y se deja la evidencia; en el desplegado, para cerrar (`DEC-011`). Nunca en test,
+preproducción ni producción.
 
 ### Datos de prueba
 
@@ -149,7 +156,7 @@ solo.
 </table>
 <p><b>No cubre:</b> &lt;título del Escenario, textual&gt; (#NNNN) · ...</p>
 <hr>
-<h3>Ambiente</h3><p>Corre en local y en el ambiente desplegado de pruebas. El cierre se propone sólo con la corrida en el desplegado en verde.</p>
+<h3>Ambiente</h3><p>Corre en local y en el ambiente desplegado de pruebas. El cierre se propone sólo con la corrida en el desplegado en verde <i>[DEC-011]</i>.</p>
 <hr>
 <h3>Datos de prueba</h3><p>Ficticios, de la ficha <a href="URL/cerebro-digital/modulo-ejemplo/arquitectura/datos-de-prueba.md">datos-de-prueba.md</a>. Sin PHI.</p><ul><li><b>CLI-001</b>: documento <code>...</code> · nombre «...» · ...</li></ul>
 <hr>
@@ -159,7 +166,7 @@ solo.
 <hr>
 <h3>Material de apoyo</h3><ul><li><b>Maqueta:</b> ‹pantalla› · Versión: ‹vX.Y› · <a href="URL">...</a> — la que declara la Historia; de ahí salen los textos literales</li><li><b>Documento fuente:</b> <a href="URL">...</a></li></ul>
 <hr>
-<h3>Definición de terminado</h3><ul><li>Los tests 1 a N pasan en el ambiente desplegado, sin dobles.</li><li>La evidencia y el comentario en la tarjeta.</li><li>Las pruebas, mergeadas en la rama principal de la suite.</li></ul>
+<h3>Definición de terminado</h3><ul><li>Los tests 1 a N pasan en el ambiente desplegado, sin dobles.</li><li>La evidencia y el comentario en la tarjeta <i>[DEC-011]</i>.</li><li>Las pruebas, mergeadas en la rama principal de la suite.</li></ul>
 <hr>
 <h3>⚠ Datos a confirmar</h3><ul><li>&lt;pregunta o P-nnn&gt;. Bloquea el test N.</li></ul>
 ```
@@ -188,4 +195,4 @@ solo.
 > Bloquea el test 2.
 >
 > **Definición de terminado:** los tests 1 y 2 pasan en el ambiente desplegado; la evidencia y el comentario en
-> la tarjeta; las pruebas, mergeadas en la rama principal de la suite.
+> la tarjeta `[DEC-011]`; las pruebas, mergeadas en la rama principal de la suite.

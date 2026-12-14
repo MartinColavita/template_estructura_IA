@@ -24,7 +24,7 @@ deja la evidencia; ésta lo escribe. **No escribe en el tablero** y no carga nin
 suite del proyecto, que vive en este repositorio, en `qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones; si QA
 tiene su propio repositorio, el de `E2E_PROYECTO`): `python bin/repo-e2e.py` da la carpeta. Las de **desarrollo**
 las escribe y las corre el dev con la IA, sólo cuando lo pide; las automatizadas de **un equipo de QA propio**
-(otra herramienta, otro repositorio) no las toca (`DEC-011`, ⚠ a confirmar).
+(otra herramienta, otro repositorio) no las toca (`DEC-011`).
 
 El riesgo no es una tarjeta mal escrita: es **una prueba que pasa sin probar lo que pide la tarjeta**. Un
 esperado sacado de la app, una prueba que da verde con el back apagado o un esperado ajustado para que pase se

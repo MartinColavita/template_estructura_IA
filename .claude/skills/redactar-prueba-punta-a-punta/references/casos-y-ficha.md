@@ -33,7 +33,7 @@ entrega y no se citan valores que no coinciden. Sin la suite, el chequeo es NO_A
 | La Historia no tiene Escenarios | No se redacta: sin Escenarios no hay qué probar. Primero hay que completar la Historia ([[auditar-historia]]) |
 | Hay que preguntar el nivel y no hay una frase del humano que lo declare | Se pregunta el nivel y se termina el turno (paso 0): el pedido no alcanza |
 | La Historia ya tiene su Tarea de punta a punta (propia, o una de la Feature que la cubre) | Se frena y se pregunta si se actualiza (paso 2) |
-| Piden una Tarea que cubra varias Historias de la misma Feature | Se redacta una sola, con Historia padre = una y «relacionada con» = las demás, si ninguna ya está cubierta (⚠ regla a confirmar) |
+| Piden una Tarea que cubra varias Historias de la misma Feature | Se redacta una sola, con Historia padre = una y «relacionada con» = las demás, si ninguna ya está cubierta (`DEC-011`) |
 | El pedido es de un equipo de QA con pruebas propias | No es esta skill: se dice y no se redacta nada |
 | El pedido es ambiguo («las pruebas de la #NNNN») | Se pregunta: ¿de punta a punta de desarrollo, o de ese otro equipo? |
 | Dos Historias se contradicen | Se pregunta con las dos citas; el test queda con su `⚠` hasta la respuesta |
@@ -47,7 +47,7 @@ entrega y no se citan valores que no coinciden. Sin la suite, el chequeo es NO_A
 - Plantilla y criterio único: [[plantillas/tarea-punta-a-punta]] · su checklist: [[checklists/checklist-tarea-punta-a-punta]].
 - La carga y sus GATEs: la puerta [[tickets]].
 - Escribir y correr las pruebas: [[escribir-pruebas-punta-a-punta]] · [[probar-punta-a-punta]].
-- Pruebas de desarrollo y de un equipo de QA propio: `DEC-011` (⚠ a confirmar).
+- Pruebas de desarrollo y de un equipo de QA propio, y la tarjeta aparte vinculada a lo que cubre: `DEC-011`.
 
 ## Ejemplo (genérico)
 
