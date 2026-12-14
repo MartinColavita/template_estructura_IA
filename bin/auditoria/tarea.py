@@ -181,7 +181,7 @@ def esqueleto_punta_a_punta(raiz=None):
     return titulos
 
 
-# Un dato de prueba de la ficha: CLI-001, PRO-001, CB-001 (2 a 4 letras, guion, 3 cifras). Las
+# Un dato de prueba de la ficha: CLI-001, RES-001, CB-001 (2 a 4 letras, guion, 3 cifras). Las
 # reglas y decisiones (RN-RES-035, DEC-011, P-046) no cuentan.
 ID_DATO = re.compile(r'(?<![\w#\-])([A-Z]{2,4}-\d{3})(?![\w\-])')
 _NO_SON_DATOS = ('DEC', 'RN')

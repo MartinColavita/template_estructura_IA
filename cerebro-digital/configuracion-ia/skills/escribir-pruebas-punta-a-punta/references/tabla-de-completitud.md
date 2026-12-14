@@ -57,7 +57,7 @@ de qué completar en la tarjeta, **lista para pegar** en un comentario, en criol
 el turno**:
 
 > *Para escribir las pruebas de la #‹N› falta completar en la tarjeta:*
-> *- Test 2: con qué datos se guarda el turno de prueba (profesional, fecha, hora), o en qué carga base están.*
+> *- Test 2: con qué datos se guarda la reserva de prueba (responsable, fecha, hora), o en qué carga base están.*
 > *- Test 4: qué texto muestra la pantalla al guardar.*
 > *- Test 2: la Historia #‹A› dice que el cartel muestra el identificador; la #‹B› dice que no. ¿Cuál vale?*
 

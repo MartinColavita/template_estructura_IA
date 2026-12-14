@@ -68,7 +68,7 @@ def armar(tests=None, datos=None, ambiente=None, carga=None, dod=None, dac=None,
         ('<p>De la ficha <a href="https://x/datos-de-prueba.md">datos-de-prueba.md</a>.</p>'
          '<ul><li><b>XYZ-001</b>: documento <code>1-2-3</code> - nombre ' + lit('PRUEBA, UNO') +
          '</li></ul>'),
-        'carga': carga if carga is not None else '<p>Un turno libre el lunes a las 10.</p>',
+        'carga': carga if carga is not None else '<p>Una reserva libre el lunes a las 10.</p>',
         'tests': '<ol>' + ''.join(tests or BIEN) + '</ol>',
         'material': material if material is not None else
         '<ul><li><b>Maqueta:</b> Alta &middot; Version: v1.2 &middot; '
@@ -248,14 +248,14 @@ def _c18():
 
 # --- primera revision: lo que un aviso declarado no perdona ---------------------------
 FICHA_LINK = '<a href="https://x/datos-de-prueba.md">ficha</a>'
-PRE = '<li><b>XYZ-002</b>: ' + W + ' P-048, el back no tiene profesionales de prueba</li>'
+PRE = '<li><b>XYZ-002</b>: ' + W + ' P-048, el back no tiene responsables de prueba</li>'
 
 
 @caso('dato a definir con su P-nnn declarado: aviso, no hallazgo')
 def _c19():
     t = test('<b>XYZ-002</b>', 'guarda', 'se ve ' + lit('Guardado'), extra=' (' + W + ' P-048)')
     r = correr(armar(tests=[t], datos='<p>' + FICHA_LINK + '</p><ul>' + PRE + '</ul>',
-                     dac='<ul><li>' + W + ' P-048: profesionales. Bloquea el test 1.</li></ul>'))
+                     dac='<ul><li>' + W + ' P-048: responsables. Bloquea el test 1.</li></ul>'))
     return (not hay(r, 'HALLAZGO', 'E2E-2') and hay(r, 'AVISO', 'E2E-2', 'a definir')
             and not hay(r, 'HALLAZGO', 'E2E-4') and hay(r, 'AVISO', 'E2E-4', 'test.fixme'))
 
@@ -270,7 +270,7 @@ def _c20():
 def _c21():
     t = test('<b>XYZ-002</b>', 'guarda', 'se ve ' + lit('Guardado'))
     r = correr(armar(tests=[t], datos='<p>' + FICHA_LINK + '</p><ul>' + PRE + '</ul>',
-                     dac='<ul><li>' + W + ' P-048: profesionales. Bloquea el test 1.</li></ul>'))
+                     dac='<ul><li>' + W + ' P-048: responsables. Bloquea el test 1.</li></ul>'))
     return hay(r, 'HALLAZGO', 'E2E-4', 'XYZ-002 esta a definir')
 
 
@@ -314,7 +314,7 @@ def _c26():
     t1 = test('<b>XYZ-001</b>', 'reserva', 'se ve ' + lit('Turno reservado'))
     t2 = test('<b>XYZ-002</b>', 'guarda', 'se ve ' + lit('Guardado'))
     r = correr(armar(tests=[t1, t2], datos='<p>' + FICHA_LINK + '</p><ul>' + li + '</ul>',
-                     dac='<ul><li>' + W + ' P-048: profesionales.</li></ul>'))
+                     dac='<ul><li>' + W + ' P-048: responsables.</li></ul>'))
     return (hay(r, 'AVISO', 'E2E-2', 'XYZ-002 esta a definir')
             and hay(r, 'HALLAZGO', 'E2E-4', 'test 2') and not hay(r, 'HALLAZGO', 'E2E-4', 'test 1'))
 

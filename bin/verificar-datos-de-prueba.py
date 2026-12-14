@@ -7,7 +7,7 @@
 Compara la ficha de datos de prueba del Cerebro (cerebro-digital/modulo-ejemplo/arquitectura/datos-de-prueba.md)
 con los datos que usa la suite (qa/e2e/src/datos/, o su datos/ si la suite no es la del molde: la que da bin/repo-e2e.py), DATO POR DATO:
 
-  DP-1  cada dato de la ficha (la primera celda de cada fila de sus tablas: CLI-001, PRO-001, CB-001) esta en los
+  DP-1  cada dato de la ficha (la primera celda de cada fila de sus tablas: CLI-001, RES-001, CB-001) esta en los
         datos de la suite, salvo el que la ficha dice que "no se carga" (un documento que no existe).
   DP-2  cada valor literal de un dato de la ficha (lo que va entre «» o entre `comillas invertidas`, salvo un
         marcador <asi>) esta en los datos de la suite: un valor que cambio de un lado y no del otro es deriva.

@@ -176,7 +176,7 @@ solo.
 > **Datos de prueba:** **CLI-001** (ficticio, de la ficha): documento `<documento>` · nombre
 > «PRUEBA, CLIENTE UNO».
 >
-> **Carga base:** un turno libre el lunes a las 10:00 con el profesional **PRO-001** de la ficha.
+> **Carga base:** una reserva libre el lunes a las 10:00 a cargo del responsable **RES-001** de la ficha.
 >
 > **Tests a escribir PRIMERO:**
 > 1. Dado **CLI-001** · Cuando el operador elige el lunes a las 10:00 y presiona «Reservar» ·
