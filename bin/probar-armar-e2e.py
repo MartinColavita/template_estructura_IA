@@ -76,7 +76,7 @@ def main():
     t = open(spec, encoding='utf-8').read()
     caso('un test por Escenario con el titulo textual y la traza', t.count("test('Escenario: ") == 3 and ('Historia #7 %s Escenario: Cancelar una reserva activa' % MEDIO) in t)
     caso('los pasos del Gherkin viajan como comentarios y cada test nace fixme', '// Dado una reserva activa de la sala 1 de 10 a 12' in t and t.count('test.fixme') == 3)
-    caso('la URL base queda como valor por defecto', "'http://127.0.0.1:5173'" in t)
+    caso('M-108: playwright no fija la URL base en el esqueleto (la pone el ambiente de la suite); --url sigue valiendo para http y proceso', "5173" not in t)
     cob = subprocess.run([sys.executable, '-I', os.path.join(AQUI, 'cobertura-e2e.py'), salida, '--historias', h],
                          capture_output=True, text=True, encoding='utf-8', errors='replace')
     caso('M-108: cobertura-e2e lee la traza del esqueleto: 3 Escenarios solo esqueleto, ninguno automatizado (1)',
@@ -103,9 +103,20 @@ def main():
     cob2 = subprocess.run([sys.executable, '-I', os.path.join(AQUI, 'cobertura-e2e.py'), os.path.join(suite, 'tests'), '--historias', h],
                           capture_output=True, text=True, encoding='utf-8', errors='replace')
     caso('M-108: cobertura-e2e sigue leyendo la traza del comentario con el describe de la Tarea y en una subcarpeta', cob2.returncode == 1 and '0 automatizado(s), 3 solo esqueleto' in cob2.stdout, cob2.stdout[:300])
-    caso('M-108: cada Escenario recibe paso() y los pasos van con su nombre (la traza no cambia)', t.count("async ({ page, paso })") == 3 and t.count("await paso('") == 6 and t.count('page.goto(BASE + RUTA)') == 3)
-    caso('las Notas para QA entran: la ruta va al goto y las lineas con valor como comentarios', "const RUTA = '/salas/1/reservas'" in t and 'page.goto(BASE + RUTA)' in t and '// Rol / usuario de prueba: operador' in t and 'Datos iniciales: una reserva activa' in t)
+    caso('M-108: cada Escenario recibe paso() y los pasos van con su nombre (la traza no cambia)', t.count("async ({ page, paso })") == 3 and t.count("await paso('") == 6 and t.count('page.goto(RUTA)') == 3 and 'BASE' not in t and 'E2E_BASE_URL' not in t)
+    caso('las Notas para QA entran: la ruta va al goto y las lineas con valor como comentarios', "const RUTA = '/salas/1/reservas'" in t and 'page.goto(RUTA)' in t and 'BASE + RUTA' not in t and '// Rol / usuario de prueba: operador' in t and 'Datos iniciales: una reserva activa' in t)
     caso('lo que falta en las Notas para QA (completar / a definir) se avisa como pregunta a la Historia', 'AVISO la Historia no trae' in out and 'identificadores estables' in out and 'ambiente' in out and 'rol' not in out.split('no trae en sus Notas para QA:')[1].split('.')[0])
+    # M-108 cierre: el goto va con la ruta sola (la URL es la del ambiente de la suite) aunque se pase --url, y la linea de
+    # Identificadores sale sin las comillas invertidas de Markdown (antes quedaban sobrantes en el medio).
+    h2 = os.path.join(tmp, 'historia-ids.md')
+    escribir(h2, HISTORIA.replace('`<completar>`', '`btn-guardar`, `btn-cancelar` y `input-sala`'))
+    salida2 = os.path.join(tmp, 'qa-ids', 'tests')
+    rc, out = correr(h2, '--motor', 'playwright', '--salida', salida2, '--url', 'http://127.0.0.1:5173')
+    t2 = open(os.path.join(salida2, 'historia-7-cancelar-una-reserva.spec.ts'), encoding='utf-8').read()
+    caso('M-108: con --url, el esqueleto de Playwright no fija la URL (usa el ambiente de la suite) y el goto va con la ruta sola',
+         rc == 0 and '127.0.0.1' not in t2 and 'baseURL' in t2 and 'page.goto(RUTA)' in t2 and 'E2E_AMBIENTE' not in t2 and 'AMBIENTE)' in t2, out[:200])
+    caso('M-108: la linea Identificadores sale sin comillas invertidas, ni al borde ni en el medio',
+         '// Identificadores: btn-guardar, btn-cancelar y input-sala' in t2 and '`' not in t2.split('test.describe')[0], t2[:600])
     rc, out = correr(h, '--motor', 'playwright', '--salida', salida)
     caso('si ya existe con todos los Escenarios: OK (0) y no se toca', rc == 0 and 'no se toca' in out)
     escribir(spec, t.replace('// Historia #7 %s Escenario: Cancelar una reserva ya cancelada' % MEDIO, '// (borrado)'))

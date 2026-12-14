@@ -283,6 +283,30 @@ def casos(base):
     chequeo('puntero a un #ID que no esta en el set: AVISO, no HALLAZGO',
             (c, cuantos(d, 'AVISO', 'AN-7d', '#100099'), cuantos(d, 'HALLAZGO')), (0, 1, 0), d)
 
+    # --- M-108 cierre: ids cortos (#12 del tablero local o de GitLab) con Tareas en Markdown; en HTML, no ----------
+    md = ('### Objetivo\n\nHacer su parte.\n\n---\n\n### Alcance t' + E + 'cnico\n\n- **Componente / repo:** backend-monolito\n'
+          '- **Capa:** `api` y `domain`\n- **Requiere test de integraci' + O + 'n:** no\n\n---\n\n### Especificaci' + O + 'n cerrada (SDD)\n\n'
+          '| Escenario de la Historia #12 | Qu' + E + ' parte cubre esta Tarea | Tests que lo verifican |\n|---|---|---|\n'
+          '| Alta de una reserva | Todo el escenario | 1 |\n\n**No cubre:** Reserva repetida (#99) ' + PUNTO + ' Aviso en pantalla (#98)\n\n---\n\n'
+          '### Tests a escribir PRIMERO\n\n1. Caso feliz: alta ' + F + ' 201 *[RN-PRU-01]*\n\n---\n\n### Subtareas\n\n1. Escribir el test 1.\n\n---\n\n'
+          '### Definici' + O + 'n de terminado\n\n- El test 1 pasa.\n\n## Comentarios\n- 2026-12-14 (ia): algo\n')
+    c, d = Caso(base).set([('0001-back.md', '# #1 Back: alta\n\n' + md)], historia=gherkin(ESC))
+    chequeo('Markdown (tablero local): la Tarea se lee (no es SIN DATOS) y los punteros #99 y #98 se siguen',
+            (c in (0, 1), d.get('codigo'), cuantos(d, 'AVISO', 'AN-7d', '#99'), cuantos(d, 'AVISO', 'AN-7d', '#98')), (True, 1, 1, 1), d)
+    chequeo('Markdown: el encabezado propio "# #1" y los "## Comentarios" no cuentan como Tarea ni como puntero',
+            cuantos(d, 'AVISO', 'AN-7d', '#1 '), 0, d)
+    chequeo('ids cortos: token(#12) y tokens_texto con el ancho de Markdown', (an.token('#12'), an.token('0004'),
+            an.tokens_texto('ver #12 y [T-03]')), ('#12', '#4', ['T-3']), d)
+    anterior = an.texto.usar_ids_cortos(True)
+    try:
+        chequeo('ids cortos prendidos: tokens_texto "(#12)", un rango "#12 a #14" y el nombre 0004-x.md',
+                (an.tokens_texto('ver (#12)'), sorted(an.tokens_con_rangos('#12 a #14')), an.tokens_nombre('0004-x.md'),
+                 an.tokens_nombre('T-09-front.md')), (['#12'], ['#12', '#13', '#14'], ['#4'], ['T-9']), d)
+    finally:
+        an.texto.usar_ids_cortos(anterior)
+    chequeo('HTML (ids de 5 a 7 cifras): "punto #1" y "#12" de la prosa no son ids', (an.tokens_texto('el punto #1 y el #12'),
+            an.tokens_texto('ver #100099')), ([], ['#100099']), d)
+
     # --- AN-7e, 7c, 7b -----------------------------------------------------------------
     b = back(filas=[('Alta de una reserva', 'Todo el escenario', '1'),
                     ('Reserva repetida', 'Solo el lado del back: el 409', '2')])

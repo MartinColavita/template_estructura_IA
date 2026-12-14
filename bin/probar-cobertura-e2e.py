@@ -70,6 +70,38 @@ def main():
     rc, out = correr(qa, '--historias', bl, '--json')
     estados = {f['escenario']: f['estado'] for f in json.loads(out)['filas']}
     caso('M-108: un describe con el numero de la Historia pero sin la traza "· Escenario:" no cuenta como prueba del Escenario', estados.get('Cancelar una reserva activa') == 'sin prueba', str(estados))
+    # M-108 cierre: la ventana del Escenario termina en la proxima traza o la proxima declaracion de test, no en 12 lineas
+    # fijas: el test.fixme(true, ...) de un esqueleto de 11 pasos (lo que genera bin/armar-e2e.py) queda a mas de 12 lineas de su traza.
+    pasos = ''.join('    // Dado el paso %d\n' % k for k in range(1, 12))
+    largo_ok = ''.join("    await paso('paso %d', async () => {});\n" % k for k in range(1, 16))
+    escribir(os.path.join(qa, 'tests', 'h3.spec.ts'),
+             "import { test } from '../src/soporte/fixtures';\ntest.describe('#12 Cancelar reservas', () => {\n"
+             "  // Historia #3 %s Escenario: Cancelar una reserva activa\n  test('Escenario: Cancelar una reserva activa', async ({ page, paso }) => {\n%s"
+             "    test.fixme(true, 'sin automatizar todavia: escribir los pasos de arriba');\n    await paso('x', async () => {});\n  });\n\n"
+             "  // Historia #3 %s Escenario: Cancelar una ya cancelada\n  test('Escenario: Cancelar una ya cancelada', async ({ page, paso }) => {\n%s    await paso('ok', async () => {});\n  });\n});\n"
+             % (MEDIO, pasos, MEDIO, largo_ok))
+    rc, out = correr(qa, '--historias', bl, '--json')
+    estados = {f['escenario']: f['estado'] for f in json.loads(out)['filas']}
+    caso('M-108: un Escenario de 11 pasos con test.fixme(true, ...) a mas de 12 lineas de la traza cuenta como esqueleto, y el test automatizado de 15 lineas que sigue, no',
+         estados.get('Cancelar una reserva activa') == 'esqueleto' and estados.get('Cancelar una ya cancelada') == 'automatizada', str(estados))
+    # el fixme del cuerpo de un test NO se pasa al Escenario anterior ni al siguiente (cada uno mira solo el suyo)
+    escribir(os.path.join(qa, 'tests', 'h3.spec.ts'),
+             "// Historia #3 %s Escenario: Cancelar una reserva activa\ntest('Escenario: Cancelar una reserva activa', async () => {\n%s});\n"
+             "// Historia #3 %s Escenario: Cancelar una ya cancelada\ntest('Escenario: Cancelar una ya cancelada', async () => {\n  test.fixme(true, 'x');\n});\n"
+             "test('un test sin traza', async () => {\n  test.fixme(true, 'no es de nadie');\n});\n" % (MEDIO, largo_ok, MEDIO))
+    rc, out = correr(qa, '--historias', bl, '--json')
+    estados = {f['escenario']: f['estado'] for f in json.loads(out)['filas']}
+    caso('M-108: dos tests seguidos, el primero largo y sin fixme: el fixme del segundo y el de un test sin traza no le cuentan al primero',
+         estados.get('Cancelar una reserva activa') == 'automatizada' and estados.get('Cancelar una ya cancelada') == 'esqueleto', str(estados))
+    # unittest: el decorador va antes del def y el cuerpo puede ser largo
+    escribir(os.path.join(qa, 'tests', 'h3.spec.ts'), "// nada\n")
+    escribir(os.path.join(qa, 'tests', 'test_h3.py'),
+             "import unittest\nclass T(unittest.TestCase):\n    # Historia #3 %s Escenario: Cancelar una reserva activa\n    def test_a(self):\n%s        self.assertTrue(True)\n\n"
+             "    # Historia #3 %s Escenario: Cancelar una ya cancelada\n    @unittest.skip('sin automatizar')\n    def test_b(self):\n        pass\n" % (MEDIO, ''.join('        x = %d\n' % k for k in range(20)), MEDIO))
+    rc, out = correr(qa, '--historias', bl, '--json')
+    estados = {f['escenario']: f['estado'] for f in json.loads(out)['filas']}
+    caso('M-108: en unittest, el skip del segundo test no se le pasa al primero (de 20 lineas)',
+         estados.get('Cancelar una reserva activa') == 'automatizada' and estados.get('Cancelar una ya cancelada') == 'esqueleto', str(estados))
     shutil.rmtree(tmp, ignore_errors=True)
     fallas = [n for n, ok, _ in ESPERADOS if not ok]
     print()

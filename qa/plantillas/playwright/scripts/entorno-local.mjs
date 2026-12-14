@@ -28,28 +28,32 @@ import { cargarEnv, piezaDelEnv } from './servidor-local.mjs';
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const carpeta = path.join(raiz, '.back-local');
 const archivoPids = path.join(carpeta, 'entorno.json');
-const TIEMPO_MAXIMO_MS = (Number.parseInt(process.env.E2E_ESPERA_BACK_S ?? '', 10) || 300) * 1000;
 
+// El .env se carga ANTES de leer cualquier E2E_…: si no, E2E_ESPERA_BACK_S del .env no se vería.
 cargarEnv();
+const TIEMPO_MAXIMO_MS = (Number.parseInt(process.env.E2E_ESPERA_BACK_S ?? '', 10) || 300) * 1000;
+const accion = process.argv[2];
 
 // `puertos`: todos tienen que estar ocupados para dar la pieza por arriba (si el back atiende en un puerto y da su
 // salud en otro, por E2E_SALUD_BACK: si otro programa ocupa el de la salud, la salud sola no alcanza).
-const armarPiezas = () => {
+// `bajar` no necesita los comandos del .env (baja lo que anotó este script, no lo levanta): con él se consideran las dos
+// piezas aunque no tengan comando, para que salga con 0 y diga qué se bajó o que no había nada, no con 2.
+const armarPiezas = (todas = false) => {
   const piezas = {};
   const back = piezaDelEnv('back');
-  if (back.comando !== '') {
+  if (back.comando !== '' || todas) {
     const salud = back.salud || `http://localhost:${back.puerto}/`;
     const puertoSalud = Number.parseInt(new URL(salud).port, 10);
     const puertos = [...new Set([back.puerto, ...(Number.isInteger(puertoSalud) ? [puertoSalud] : [])])];
     piezas.back = { script: 'levantar-back.mjs', puerto: back.puerto, puertos, salud };
   }
   const front = piezaDelEnv('front');
-  if (front.comando !== '') {
+  if (front.comando !== '' || todas) {
     piezas.front = { script: 'levantar-front.mjs', puerto: front.puerto, puertos: [front.puerto], salud: `http://localhost:${front.puerto}/` };
   }
   return piezas;
 };
-const PIEZAS = armarPiezas();
+const PIEZAS = armarPiezas(accion === 'bajar');
 if (Object.keys(PIEZAS).length === 0) {
   process.stdout.write(
     `${JSON.stringify({ estado: 'SIN DATOS', motivo: 'El .env no tiene E2E_COMANDO_BACK ni E2E_COMANDO_FRONT: no hay nada que levantar. Ver .env.example.' }, null, 2)}\n`
@@ -172,8 +176,6 @@ const estado = async () => {
   }
   return resultado;
 };
-
-const accion = process.argv[2];
 
 if (accion === 'estado') {
   salir({ accion, ...(await estado()), levantadoPorEsteScript: pidsVigentes() });

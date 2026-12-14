@@ -6,7 +6,7 @@ modulo: general
 title: "QA y pruebas de punta a punta"
 description: Portada de la sección transversal de QA — el plan de pruebas de aceptación desde el Gherkin y las pruebas de punta a punta de la aplicación desplegada; cómo se le pide a la IA, las guías, los scripts, la decisión que fija el motor y dónde va lo del proyecto.
 tags: [qa, pruebas, e2e, aceptacion, indice, seccion]
-last_updated: 2026-11-27
+last_updated: 2026-12-14
 author: "equipo"
 ---
 
@@ -57,8 +57,7 @@ propias pruebas automatizadas (otra herramienta, otro repositorio), la IA **no l
 publica**; ante un pedido ambiguo, pregunta cuáles (`DEC-011`).
 
 **El flujo (`DEC-011`):** cada prueba de punta a punta es **una tarjeta aparte**, la Tarea de prueba de punta a
-punta, vinculada a lo que cubre (hija de la Historia que prueba y, si cubre varias de la misma Feature, «relacionada
-con» las demás, ⚠ a confirmar por el dueño) → **se desarrolla como su propia tarjeta** (se redacta, se escriben sus pruebas en su rama y entran
+punta, vinculada a lo que cubre (una por Historia, hija de la Historia que prueba, nunca dos ni para varias) → **se desarrolla como su propia tarjeta** (se redacta, se escriben sus pruebas en su rama y entran
 por su Merge Request) → una vez escrita, **se corre cuando se pide** correr las pruebas: a mano, sin pipeline, lo
 ya desarrollado. El cierre se propone sólo con la corrida en el ambiente desplegado en verde; lo cambia una persona.
 
@@ -98,8 +97,7 @@ Obsidian no las muestra (la carpeta de skills está oculta en el vault): se abre
 `DEC-003` — Stack técnico: el tipo de aplicación y su motor de punta a punta (Playwright, WebDriver, Appium o
 Maestro, proceso, HTTP), el atributo de identificación estable y la herramienta de las pruebas de aceptación. Vive
 en [[decisiones]], en `⚠` hasta que el equipo la decida; mientras tanto, la capa de aceptación es `SIN DATOS`.
-`DEC-011` (decidida; dos filas siguen con `⚠`: una Tarea para varias Historias de la misma Feature y su vínculo
-directo con la Feature, y el adjunto en una tarjeta congelada) fija la tarjeta aparte, dónde viven las pruebas, quién
+`DEC-011` (decidida, sin filas en `⚠`) fija la tarjeta aparte, dónde viven las pruebas, quién
 las escribe y las corre, cuándo, en qué ambientes, qué se publica en el tablero y cuándo se propone el cierre; y, con
 eso, que ningún pipeline las corre, así que no frenan la entrega.
 

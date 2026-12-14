@@ -2,7 +2,8 @@
 
 Acá viven las **pruebas de punta a punta** del proyecto, en `qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones,
 `armar-e2e.py --salida`), **versionadas en este repositorio**
-(decisión del dueño, M-045): prueban la aplicación desplegada de punta a punta. No hace falta esperar un repo: [[disenar-pruebas]] arma el plan desde el Gherkin de cada Historia y
+(decisión del dueño, M-045): prueban la aplicación de punta a punta, **en local por defecto** (back y front levantados en la máquina de
+quien prueba) y, si hay uno autorizado, en el ambiente desplegado de pruebas. No hace falta esperar un repo: [[disenar-pruebas]] arma el plan desde el Gherkin de cada Historia y
 [[automatizar-e2e]] escribe las pruebas con el motor que fija `DEC-003` según el tipo de aplicación (Playwright para
 web; WebDriver para escritorio; Appium o Maestro para móvil; proceso para línea de comandos; HTTP para API).
 `bin/armar-e2e.py` arma el esqueleto de cada Historia y `bin/cobertura-e2e.py` dice qué Escenarios quedaron sin prueba.
@@ -14,7 +15,7 @@ web; WebDriver para escritorio; Appium o Maestro para móvil; proceso para líne
 |---|---|---|---|---|
 | **Unitaria y de contrato** | `back/`, `front/` (con `guiar-tdd`) | Que cada módulo haga lo que la Tarea dice: cada `[RN-…]`, cada código del contrato, cada Escenario mapeado en la SDD | El worker que programa, test primero | En cada commit y en el Merge Request |
 | **De integración** | `back/`, `front/` (sólo si la Tarea lo declara) | Que una dependencia externa real responda como el contrato dice | Idem | En el Merge Request |
-| **De aceptación (punta a punta)** | **`qa/`**, versionadas acá | Que **la aplicación desplegada** cumpla los **Escenarios de la Historia**, de afuera, como la usa una persona: pantalla, API y datos juntos | Las de desarrollo, el dev con la IA, a partir de su Tarea de prueba de punta a punta y del Gherkin de la Historia (`DEC-011`); las de un equipo de QA propio, ese equipo | A mano y a pedido, en local y en el ambiente desplegado de pruebas; ningún pipeline las corre, así que no frenan la entrega (`DEC-011`); antes de cortar a producción en una migración |
+| **De aceptación (punta a punta)** | **`qa/`**, versionadas acá | Que **la aplicación levantada** (en local o en el ambiente desplegado de pruebas) cumpla los **Escenarios de la Historia**, de afuera, como la usa una persona: pantalla, API y datos juntos | Las de desarrollo, el dev con la IA, a partir de su Tarea de prueba de punta a punta y del Gherkin de la Historia (`DEC-011`); las de un equipo de QA propio, ese equipo | A mano y a pedido, en local y en el ambiente desplegado de pruebas; ningún pipeline las corre, así que no frenan la entrega (`DEC-011`); antes de cortar a producción en una migración |
 
 Las dos primeras prueban **piezas**; la tercera prueba **el sistema**. Un Escenario puede estar
 verde en el back y en el front por separado (cada uno simula al otro) y fallar cuando se juntan:
@@ -53,10 +54,14 @@ Historia con `paso()` de `src/soporte/fixtures`.
   «sí» sobre lo que se publica (G4): ningún script del molde escribe en el tablero.
 - Un ambiente con una URL que no es de esta máquina se presenta como **externo** en el informe y en la evidencia, y el
   diagnóstico con IA queda apagado. Un ambiente que no es de esta máquina se corre **sólo si figura en el inventario autorizado**
-  (`bin/activo-autorizado.py`); el molde no lo reemplaza.
+  (`bin/activo-autorizado.py`); el molde no lo reemplaza. **Sin ambiente desplegado autorizado se prueba en local, y lo decide el dev
+  en el momento** (`DEC-011`): la guardia (`bin/guardia-punta-a-punta.py`) guarda el ambiente en su marca, exige el OK del inventario
+  para la URL de `E2E_URL_DESA` y frena las formas conocidas de correr con `AMBIENTE=desa`, o `npm run auth:login`, sin esa marca (una red, no una cerradura: sus límites están en su encabezado).
+- Primera instalación: `npm install` (genera `package-lock.json`, que se versiona en el proyecto) y después `npm ci`. El README del molde
+  dice qué lee `npm run cobertura` del front y que su página de ejemplo da HALLAZGO hasta que se reemplaza.
 - Fuera del molde: las pruebas de escritorio y móvil (otros motores, ver [[automatizar-e2e]]) y la instalación desde la IA: no
   se instala nada solo, la compilación queda SIN DATOS hasta que la persona instale.
-- Del molde de la fase 1 a este: las carpetas pasaron a `src/` (`soporte/` por `src/soporte/`, `informe/` por `src/informe/`,
+- **Antecedente (la fase 1, ya reemplazada; no es el estado vigente):** el primer molde de M-108 era más simple, y de ahí a este las carpetas pasaron a `src/` (`soporte/` por `src/soporte/`, `informe/` por `src/informe/`,
   `objetos/` por `src/paginas/`, `datos/` por `src/datos/`), `E2E_AMBIENTE` pasó a `AMBIENTE` (`local` o `desa`), los servidores
   (`E2E_SERVIDOR_*`) a `E2E_COMANDO_BACK` y `E2E_COMANDO_FRONT`, y la evidencia de `borrador/e2e/` a `evidencias/`. Un
   proyecto que ya copió la fase 1 recibe un HALLAZGO por archivo (no se pisa nada): se migra a mano o se vuelve a armar.

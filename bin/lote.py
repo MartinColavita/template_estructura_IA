@@ -4,12 +4,12 @@
     python bin/lote.py preparar <tema> --ficha <ruta.md> [--fecha AAAAMMDD] [--raiz-output <dir>]
     python bin/lote.py item <carpeta> --clave T-01 [--tipo Tarea|Historia]
                        [--accion ALTA|PISA|RELACION|EXISTE] [--titulo "..."]
-                       [--padre "#125063" | "[H-01]"] [--criterios-padre <ruta>] [--archivo <ruta>]
-                       [--criterios <ruta>] [--puntos N] [--actividad Development] [--id 125280]
+                       [--padre "#900063" | "[H-01]"] [--criterios-padre <ruta>] [--archivo <ruta>]
+                       [--criterios <ruta>] [--puntos N] [--actividad Development] [--id 900280]
                        [--flujo F-04] [--ficha <ruta.md>] [--relacion "#ID" ...] [--dedup "..."]
                        [--gates "..."] [--cambia "..."] [--desde-json]
     python bin/lote.py mision <carpeta> redactar|auditar|corregir <clave> [<clave> ...] [--guardar]
-    python bin/lote.py mision <carpeta> auditar set-<padre>          (ej. set-H-01, set-125063)
+    python bin/lote.py mision <carpeta> auditar set-<padre>          (ej. set-H-01, set-900063)
     python bin/lote.py auditar <carpeta> [--bin <dir>]
     python bin/lote.py cierre <carpeta>
     python bin/lote.py ids <carpeta> [--mapa mapa-ids.json]
@@ -91,7 +91,7 @@ ARCHIVOS DEL LOTE (la tabla de planificar-lote, mas los de este script)
   antes/<id>.html           lo que tenia cada tarjeta que se PISA
   misiones/                 las misiones guardadas con --guardar
   CIERRE.md                 la tabla del cierre
-  mapa-ids.json             {"[T-01]": "125272", ...}, despues de escribir
+  mapa-ids.json             {"[T-01]": "900272", ...}, despues de escribir
   <clave>.final.html        el texto con los #ID, el que se carga en la fase 5
   tiempos.json              {"fases": {"<fase>": [{"inicio": ISO, "fin": ISO | null}]}}
 
@@ -673,7 +673,7 @@ def cmd_preparar(a):
 # ---------------------------------------------------------------------------------------
 
 def _ref(valor, que):
-    """'#125063' / '125063' -> '#125063';  'H-01' / '[H-01]' -> '[H-01]'."""
+    """'#900063' / '900063' -> '#900063';  'H-01' / '[H-01]' -> '[H-01]'."""
     v = (valor or '').strip()
     if not v:
         return None
@@ -1751,7 +1751,7 @@ def _leer_mapa(ruta, carpeta=None):
         raise Falla(SIN_DATOS, 'SIN DATOS -- no se pudo leer el mapa ' + ruta + ' (' +
                     type(e).__name__ + ')')
     if not isinstance(crudo, dict):
-        raise Falla(SIN_DATOS, 'SIN DATOS -- el mapa tiene que ser {"[T-01]": "125272", ...}')
+        raise Falla(SIN_DATOS, 'SIN DATOS -- el mapa tiene que ser {"[T-01]": "900272", ...}')
     mapa = {}
     for k, v in crudo.items():
         marca = _ref(str(k), 'la clave del mapa')

@@ -7,7 +7,8 @@
 //   npm run cobertura -- --json                        el mismo resultado en JSON (para las skills)
 //
 // Mira:
-//   1. Tareas con pruebas: los "#<id>" de los títulos de tests/ (pruebas, pendientes con test.fixme, archivo).
+//   1. Tareas con pruebas: los "#<id>" de los títulos de tests/ (pruebas, pendientes, archivo). Una pendiente es un
+//      test.fixme('título', …) o un test con test.fixme(true, …) en el cuerpo (el esqueleto de bin/armar-e2e.py).
 //   2. Tareas sin pruebas: de la lista --tareas (la arma la IA leyendo el tablero de DEC-006), las que no
 //      aparecen en ningún test.
 //   3. Selectores rotos: el identificador (el atributo de DEC-003, o id) que usan src/paginas/ y tests/ y que el
@@ -94,7 +95,16 @@ for (const archivo of specs) {
   // El título termina en la MISMA comilla con que empieza: así un 'título con "comillas" adentro'
   // no se corta en la primera comilla doble.
   const pruebas = [...texto.matchAll(/\btest(?:\.fixme|\.skip|\.only)?\(\s*(['"`])((?:(?!\1).)+)\1/g)].map((m) => m[2]);
+  // Pendiente: un test declarado con test.fixme('título', …) o, como deja el esqueleto de bin/armar-e2e.py, un test con
+  // test.fixme(true, '…') en el cuerpo (cuenta el título del test que lo contiene).
   const pendientes = [...texto.matchAll(/\btest\.fixme\(\s*(['"`])((?:(?!\1).)+)\1/g)].map((m) => m[2]);
+  const declaraciones = [
+    ...texto.matchAll(/\btest(?:\.describe(?:\.(?:serial|parallel|only|skip|fixme))?|\.fixme|\.skip|\.only)?\(\s*(['"`])((?:(?!\1).)+)\1/g)
+  ].map((m) => ({ posicion: m.index, titulo: m[2] }));
+  for (const m of texto.matchAll(/\btest\.fixme\(\s*true\b/g)) {
+    const contenedora = declaraciones.filter((d) => d.posicion < m.index).pop();
+    if (contenedora && !pendientes.includes(contenedora.titulo)) pendientes.push(contenedora.titulo);
+  }
   const resumen = { archivo: relativo(archivo), pruebas: pruebas.length, pendientes };
   if (tareasDelArchivo.length === 0) generales.push(resumen);
   for (const tarea of tareasDelArchivo) {

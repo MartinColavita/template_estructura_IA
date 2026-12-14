@@ -286,19 +286,19 @@ def probar(base):
     for clave, titulo in (('T-02', 'Front: pantalla'), ('T-03', 'Back: paginar')):
         correr('item', L, '--clave', clave, '--tipo', 'Tarea', '--accion', 'ALTA', '--titulo',
                titulo, '--padre', '[H-01]', '--gates', 'OK', '--dedup', '1 consulta')
-    correr('item', L, '--clave', 'T-04', '--tipo', 'Tarea', '--accion', 'PISA', '--id', '#125280',
-           '--titulo', 'Back: ajustar validacion', '--padre', '#125063', '--criterios-padre',
-           'padre-125063-criterios.html', '--gates', 'OK', '--cambia',
+    correr('item', L, '--clave', 'T-04', '--tipo', 'Tarea', '--accion', 'PISA', '--id', '#900280',
+           '--titulo', 'Back: ajustar validacion', '--padre', '#900063', '--criterios-padre',
+           'padre-900063-criterios.html', '--gates', 'OK', '--cambia',
            'Se agrega el caso de error de la sala no disponible.')
     correr('item', L, '--clave', 'R-01', '--tipo', 'Tarea', '--accion', 'RELACION', '--titulo',
-           'Relacionar #125100 con [T-01]', '--id', '125100', '--relacion', '[T-01]', '--gates', 'OK')
+           'Relacionar #900100 con [T-01]', '--id', '900100', '--relacion', '[T-01]', '--gates', 'OK')
     c, out, _ = correr('item', L, '--clave', 'E-01', '--tipo', 'Tarea', '--accion', 'EXISTE',
-                       '--id', '125200', '--titulo', 'Back: alta ya cargada', '--padre', '[H-01]',
-                       '--archivo', 'existe-125200.html')
+                       '--id', '900200', '--titulo', 'Back: alta ya cargada', '--padre', '[H-01]',
+                       '--archivo', 'existe-900200.html')
     e1 = item_de(L, 'E-01')
     chequeo('item: EXISTE (Tarea ya cargada) se anota con su #ID, su html y su padre',
             (c, e1['accion'], e1['id'], e1['archivo'], e1['criterios_padre']),
-            (0, 'EXISTE', '125200', 'existe-125200.html', 'H-01-criterios.html'))
+            (0, 'EXISTE', '900200', 'existe-900200.html', 'H-01-criterios.html'))
     c, out, _ = correr('item', L, '--clave', 'E-02', '--tipo', 'Tarea', '--accion', 'EXISTE',
                        '--titulo', 'x')
     chequeo('item: EXISTE sin --id no se acepta (1)', c, 1)
@@ -324,7 +324,7 @@ def probar(base):
                        '--raiz-output', raiz)
     LP = os.path.join(raiz, 'lote-20261001-pae')
     correr('item', LP, '--clave', 'H-01', '--tipo', 'Historia', '--accion', 'ALTA', '--titulo',
-           'Reservar un turno', '--padre', '125051', '--flujo', 'F-01')
+           'Reservar un turno', '--padre', '900051', '--flujo', 'F-01')
     TIT_PAP = 'Prueba de punta a punta: reservar un turno'
     c, out, _ = correr('item', LP, '--clave', 'T-01', '--tipo', 'Tarea', '--accion', 'ALTA',
                        '--titulo', TIT_PAP, '--padre', '[H-01]')
@@ -388,11 +388,11 @@ def probar(base):
                        '--padre', '[H-01]')
     chequeo('punta a punta: una de desarrollo que solo nombra las pruebas entra', c, 0)
     c, out, _ = correr('item', LP, '--clave', 'T-04', '--tipo', 'Tarea', '--accion', 'EXISTE',
-                       '--id', '#125900', '--titulo', 'Pruebas de punta a punta: vieja',
-                       '--padre', '#125901')
+                       '--id', '#900900', '--titulo', 'Pruebas de punta a punta: vieja',
+                       '--padre', '#900901')
     chequeo('punta a punta: una ya cargada (EXISTE) con titulo viejo no se frena por el titulo', c, 0)
     c, out, _ = correr('item', LP, '--clave', 'T-05', '--tipo', 'Tarea', '--accion', 'ALTA',
-                       '--titulo', TIT_PAP, '--padre', '#125901', '--etiquetas', 'punta-a-punta')
+                       '--titulo', TIT_PAP, '--padre', '#900901', '--etiquetas', 'punta-a-punta')
     chequeo('punta a punta: una ya cargada con titulo viejo cuenta: otra para su padre frena',
             (c != 0, 'segunda' in out), (True, True))
     c, mp, _ = correr('mision', LP, 'redactar', 'T-01')
@@ -410,9 +410,9 @@ def probar(base):
     # --- borradores del lote ------------------------------------------------------------
     for nombre, contenido in (('H-01-criterios.html', CRITERIOS), ('H-01.html', H01),
                               ('T-01.html', T01), ('T-02.html', T02), ('T-03.html', T03),
-                              ('T-04.html', T04), ('padre-125063-criterios.html', CRITERIOS),
-                              ('antes/125280.html', '<p>lo de antes</p>'),
-                              ('existe-125200.html', E01)):
+                              ('T-04.html', T04), ('padre-900063-criterios.html', CRITERIOS),
+                              ('antes/900280.html', '<p>lo de antes</p>'),
+                              ('existe-900200.html', E01)):
         escribir(os.path.join(L, nombre), contenido)
 
     # --- mision -----------------------------------------------------------------------
@@ -422,7 +422,7 @@ def probar(base):
             (0, True))
     chequeo('mision redactar: lista el brief, los Criterios del padre, las hermanas y las skills',
             (rel_lote + '/CONTEXTO.md' in m1, rel_lote + '/H-01-criterios.html' in m1,
-             'Tarea hermana T-02' in m1, 'Tarea ya cargada #125200' in m1,
+             'Tarea hermana T-02' in m1, 'Tarea ya cargada #900200' in m1,
              '**plantillas/tarea**' in m1, '**estimar-story-points**' in m1,
              rel_lote + '/T-01.json' in m1, '**redaccion-de-tickets**' in m1),
             (True, True, True, True, True, True, True, True))
@@ -458,7 +458,7 @@ def probar(base):
             (True, True, True, True, True, True, True))
     c, mp, _ = correr('mision', L, 'redactar', 'T-04')
     chequeo('mision redactar (PISA): le pasa el ANTES de la tarjeta', (c, rel_lote +
-            '/antes/125280.html' in mp), (0, True))
+            '/antes/900280.html' in mp), (0, True))
     c, _, _ = correr('mision', L, 'redactar', 'R-01')
     chequeo('mision: una RELACION no se redacta (1)', c, 1)
     c, _, _ = correr('mision', L, 'auditar', 'E-01')
@@ -516,7 +516,7 @@ def probar(base):
             (a_args[0], a_args[a_args.index('--descripcion') + 1].endswith('H-01.html'),
              a_args[a_args.index('--ids') + 1].endswith('items.json'),
              sum(1 for x in a_args if x.endswith(('T-01.html', 'T-02.html', 'T-03.html',
-                                                  'existe-125200.html')))),
+                                                  'existe-900200.html')))),
             ('--historia', True, True, 4))
     chequeo('auditar: deja json, md y huella por item y por set',
             [os.path.exists(os.path.join(L, 'auditorias', n + x)) for n in ('T-02', 'set-H-01')
@@ -526,7 +526,7 @@ def probar(base):
              leer_json(os.path.join(L, 'auditorias', 'T-02.json'))['veredicto']),
             ('SIN HALLAZGOS', 'CON HALLAZGOS'))
     correr('item', L, '--clave', 'T-08', '--tipo', 'Tarea', '--accion', 'ALTA', '--titulo',
-           'Sin archivo', '--padre', '#125063', '--criterios-padre', 'padre-125063-criterios.html',
+           'Sin archivo', '--padre', '#900063', '--criterios-padre', 'padre-900063-criterios.html',
            '--gates', 'OK', '--dedup', '1 consulta')
     c, out, _ = correr('auditar', L, '--bin', dobles)
     d8 = leer_json(os.path.join(L, 'auditorias', 'T-08.json'))
@@ -567,7 +567,7 @@ def probar(base):
             (celda(cierre, 'T-03', 6) or '').startswith(OTRA_VERSION), True)
     chequeo('huella: un informe con otra Huella no se sella (y suma lo del set)',
             ((celda(cierre, 'T-04', 6) or '').startswith(OTRA_VERSION),
-             NO_SELLA + 'set #125063 sin informe' in (celda(cierre, 'T-04', 6) or '')), (True, True))
+             NO_SELLA + 'set #900063 sin informe' in (celda(cierre, 'T-04', 6) or '')), (True, True))
     informar('T-03', 'CON HUECOS')
     informar('T-04', 'COMPLETA')
     _, cierre, _ = correr('cierre', L)
@@ -581,10 +581,10 @@ def probar(base):
     chequeo('mision auditar set-H-01: mismo texto dos veces; Tareas, Criterios, Descripcion, '
             'chequeo del set, skill y huella',
             (c, bs1 == bs2, all(rel_lote + '/' + x in ms for x in (
-                'T-01.html', 'T-02.html', 'T-03.html', 'existe-125200.html',
+                'T-01.html', 'T-02.html', 'T-03.html', 'existe-900200.html',
                 'H-01-criterios.html', 'H-01.html', 'auditorias/set-H-01.md',
                 'auditorias/set-H-01-auditor.md')),
-             'ya cargada: #125200' in ms, '**analizar-tareas**' in ms,
+             'ya cargada: #900200' in ms, '**analizar-tareas**' in ms,
              'CIERRA | CON HUECOS | NO AUDITABLE' in ms, len(huella_de(ms) or ''),
              re.findall(r'\{[a-z_]+\}', ms)),
             (0, True, True, True, True, True, 16, []))
@@ -593,10 +593,10 @@ def probar(base):
     c, _, _ = correr('mision', L, 'auditar', 'set-H-99')
     chequeo('mision: un set que no existe (1)', c, 1)
     hu['set-H-01'] = huella_de(ms)
-    hu['set-125063'] = huella_de(correr('mision', L, 'auditar', 'set-125063')[1])
+    hu['set-900063'] = huella_de(correr('mision', L, 'auditar', 'set-900063')[1])
     informar('set-H-01', 'CIERRA', p='P-1 ' + MEDIO + ' quien prueba la union ' + MEDIO +
              ' Recomiendo: T-02')
-    informar('set-125063', 'CIERRA')
+    informar('set-900063', 'CIERRA')
     escribir(bandera, 'x')
     c, _, _ = correr('auditar', L, '--bin', dobles)
     _, cierre, _ = correr('cierre', L)
@@ -604,7 +604,7 @@ def probar(base):
             (c, celda(cierre, 'T-01', 6), celda(cierre, 'T-04', 6)),
             (1, 'COMPLETA (script: SIN HALLAZGOS) ' + MEDIO + ' set [H-01] CON HALLAZGOS (van como '
              'pendientes a confirmar)', 'COMPLETA (script: SIN HALLAZGOS) ' + MEDIO +
-             ' set #125063 CON HALLAZGOS (van como pendientes a confirmar)'))
+             ' set #900063 CON HALLAZGOS (van como pendientes a confirmar)'))
     # el set CON HALLAZGOS sin informe valido del auditor no se sella (no alcanza con el script)
     informe_set = os.path.join(L, 'auditorias', 'set-H-01-auditor.md')
     guardado_set = leer_bytes(informe_set)
@@ -706,12 +706,12 @@ def probar(base):
     escribir(afuera, '<p>Usa [T-01].</p>')
     correr('item', L, '--clave', 'T-09', '--tipo', 'Tarea', '--accion', 'ALTA', '--titulo',
            'Fuera del lote', '--archivo', afuera)
-    mapa = {'[H-01]': '125271', 'T-01': '#125272', '[T-02]': '125273', '[T-03]': 125274}
+    mapa = {'[H-01]': '900271', 'T-01': '#900272', '[T-02]': '900273', '[T-03]': 900274}
     escribir(os.path.join(L, 'mapa-ids.json'), json.dumps(mapa))
     c, out, _ = correr('ids', L)
     final = leer(os.path.join(L, 'T-01.final.html'))
     chequeo('ids: escribe <clave>.final.html con los #ID y sin marcas (0)',
-            (c, '#125273' in final, '#125271' in final, '[' in final.replace('[[', '')),
+            (c, '#900273' in final, '#900271' in final, '[' in final.replace('[[', '')),
             (0, True, True, False))
     chequeo('ids: el original auditado no se toca', leer_bytes(os.path.join(L, 'T-01.html')),
             original)
@@ -722,14 +722,14 @@ def probar(base):
              os.path.exists(os.path.join(L, 'H-01-criterios.final.html')),
              os.path.exists(os.path.join(L, 'E-01.final.html'))),
             (True, False, True, False))
-    chequeo('ids: anota el #ID en items.json', item_de(L, 'T-01')['id'], '125272')
-    escribir(os.path.join(L, 'mapa-parcial.json'), json.dumps({'[H-01]': '125271'}))
+    chequeo('ids: anota el #ID en items.json', item_de(L, 'T-01')['id'], '900272')
+    escribir(os.path.join(L, 'mapa-parcial.json'), json.dumps({'[H-01]': '900271'}))
     c, out, _ = correr('ids', L, '--mapa', 'mapa-parcial.json')
     chequeo('ids: una marca sin #ID en el mapa sale 1 y se nombra', (c, '[T-02]' in out), (1, True))
 
     # --- comparar ---------------------------------------------------------------------
     azure = os.path.join(L, 'azure-T-01.html')
-    escribir(azure, '<div>  <h3>Objetivo</h3>' + NL + '<p>Usa&nbsp;#125273 y   cuelga de #125271.</p>'
+    escribir(azure, '<div>  <h3>Objetivo</h3>' + NL + '<p>Usa&nbsp;#900273 y   cuelga de #900271.</p>'
              '<h3>&#9888; Datos a confirmar</h3><ul><li>P-001 el codigo</li>' + NL +
              '<li>P-004 otra</li></ul></div>')
     c, out, _ = correr('comparar', os.path.join(L, 'T-01.html'), azure, '--mapa', 'mapa-ids.json')
@@ -749,7 +749,7 @@ def probar(base):
     c, out, _ = correr('comparar', os.path.join(L, 'vacio.html'), os.path.join(L, 'vacio.html'))
     chequeo('comparar: dos textos vacios no son IGUALES: SIN DATOS (2)', c, 2)
     escribir(os.path.join(L, 'azure-T-01.json'), json.dumps(
-        {'id': 125272, 'fields': {'System.Description': leer(azure)}}))
+        {'id': 900272, 'fields': {'System.Description': leer(azure)}}))
     c, out, _ = correr('comparar', os.path.join(L, 'T-01.html'), os.path.join(L, 'azure-T-01.json'),
                        '--mapa', os.path.join(L, 'mapa-ids.json'), '--campo', 'System.Description')
     chequeo('comparar --campo: lee el campo del json del work item (0)', c, 0)
@@ -757,12 +757,12 @@ def probar(base):
     # --- item --desde-json --------------------------------------------------------------
     escribir(os.path.join(L, 'T-03.json'), json.dumps(
         {'clave': 'T-03', 'titulo': 'Back: paginar resultados', 'tipo': 'Tarea', 'padre': '[H-01]',
-         'puntos': 5, 'actividad': 'Development', 'relaciones': ['#125100']}))
+         'puntos': 5, 'actividad': 'Development', 'relaciones': ['#900100']}))
     c, out, _ = correr('item', L, '--clave', 'T-03', '--desde-json')
     t3 = item_de(L, 'T-03')
     chequeo('item --desde-json: toma titulo, puntos, actividad y relaciones del <clave>.json',
             (c, t3['titulo'], t3['puntos'], t3['actividad'], t3['relaciones'], t3['gates']),
-            (0, 'Back: paginar resultados', 5, 'Development', ['#125100'], 'OK'))
+            (0, 'Back: paginar resultados', 5, 'Development', ['#900100'], 'OK'))
     c, out, _ = correr('item', L, '--clave', 'T-03', '--desde-json', '--puntos', '8')
     chequeo('item --desde-json: lo que se pasa por la linea de comandos gana',
             (c, item_de(L, 'T-03')['puntos']), (0, 8))
@@ -854,22 +854,22 @@ def probar(base):
            '--padre', '200051', '--flujo', 'F-01', '--gates', 'OK', '--dedup', 'OK')
     correr('item', L3, '--clave', 'H-02', '--tipo', 'Historia', '--accion', 'ALTA', '--titulo', 'Dos',
            '--padre', '200051', '--flujo', 'F-01', '--gates', 'listo', '--dedup', '2 consultas, 0 cand.')
-    altas = (('H-03', 'OK', '3 consultas ' + MEDIO + ' 1 cand. ' + MEDIO + ' #125100=distinto'),
+    altas = (('H-03', 'OK', '3 consultas ' + MEDIO + ' 1 cand. ' + MEDIO + ' #900100=distinto'),
              ('H-04', 'OK', 'no aplica'),
-             ('H-06', 'OK', '3 consultas ' + MEDIO + ' #125100=equivalente'),
-             ('H-07', 'OK', '3 consultas ' + MEDIO + ' #125100=solapa'),
+             ('H-06', 'OK', '3 consultas ' + MEDIO + ' #900100=equivalente'),
+             ('H-07', 'OK', '3 consultas ' + MEDIO + ' #900100=solapa'),
              ('H-08', 'OK', '2 consultas ' + MEDIO + ' 3 cand.'),
-             ('H-09', 'OK', '2 consultas ' + MEDIO + ' #125100 no es equivalente'),
+             ('H-09', 'OK', '2 consultas ' + MEDIO + ' #900100 no es equivalente'),
              ('H-10', 'no aplica', '1 consulta ' + MEDIO + ' 0 cand.'),
-             ('H-11', 'OK', '3 consultas ' + MEDIO + ' #125100=distinto, #125101=duda'),
-             ('H-12', 'OK', '3 consultas ' + MEDIO + ' #125100=distinto (otro alcance: no solapa)'),
-             ('H-13', 'OK', '2 consultas ' + MEDIO + ' #125100=equivalente-cerrado (va como evolutivo)'),
+             ('H-11', 'OK', '3 consultas ' + MEDIO + ' #900100=distinto, #900101=duda'),
+             ('H-12', 'OK', '3 consultas ' + MEDIO + ' #900100=distinto (otro alcance: no solapa)'),
+             ('H-13', 'OK', '2 consultas ' + MEDIO + ' #900100=equivalente-cerrado (va como evolutivo)'),
              ('H-14', 'SIN DATOS: auditar-tarea.py no corrio', '1 consulta ' + MEDIO + ' 0 cand.'))
     for clave, gates, dedup in altas:
         correr('item', L3, '--clave', clave, '--tipo', 'Historia', '--accion', 'ALTA', '--titulo', clave,
                '--padre', '200051', '--flujo', 'F-01', '--gates', gates, '--dedup', dedup)
     correr('item', L3, '--clave', 'R-02', '--tipo', 'Tarea', '--accion', 'RELACION', '--titulo', 'Relacionar',
-           '--id', '125100', '--relacion', '[H-01]', '--gates', 'no aplica', '--dedup', 'no aplica')
+           '--id', '900100', '--relacion', '[H-01]', '--gates', 'no aplica', '--dedup', 'no aplica')
     _, cierre3, _ = correr('cierre', L3)
     chequeo('cierre: un dedup que no dice cuantas consultas se corrieron ("OK") FRENA',
             'FRENA' in ' '.join(fila(cierre3, 'H-01')) and 'consultas' in ' '.join(fila(cierre3, 'H-01')), True)
@@ -922,10 +922,10 @@ def probar(base):
     chequeo('guardar: si Windows no deja reemplazar items.json (otro proceso lo tiene abierto), SIN DATOS y no '
             'escribe nada a medias', guardado, (2, True, []))
     correr('item', L3, '--clave', 'H-05', '--tipo', 'Historia', '--accion', 'ALTA', '--titulo', 'Cinco',
-           '--padre', '200051', '--flujo', 'F-01', '--gates', 'OK', '--dedup', 'FRENA: duplicado de #125063')
+           '--padre', '200051', '--flujo', 'F-01', '--gates', 'OK', '--dedup', 'FRENA: duplicado de #900063')
     _, cierre4, _ = correr('cierre', L3)
     chequeo('cierre: un dedup que ya dice FRENA (duplicado de #ID) se muestra tal cual, con su #ID',
-            '#125063' in ' '.join(fila(cierre4, 'H-05')), True)
+            '#900063' in ' '.join(fila(cierre4, 'H-05')), True)
     c, out, _ = correr('item', os.path.join(raiz, 'lote-que-no-existe'), '--clave', 'T-01', '--tipo', 'Tarea',
                        '--accion', 'ALTA', '--titulo', 'x', '--padre', '[H-01]')
     chequeo('item: una carpeta de lote que no existe es SIN DATOS (sale 2) y lo dice',

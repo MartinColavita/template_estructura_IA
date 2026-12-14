@@ -10,6 +10,7 @@ usan dominios de ejemplo (example.com, .test) y direcciones de documentacion (19
 """
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -45,6 +46,21 @@ DEC003_PENDIENTE = DEC003_FIJADA.replace('| confirmada |', '| ⚠ a definir |').
 def caso(nombre, ok, detalle=''):
     ESPERADOS.append((nombre, ok, detalle))
     print('  %s %s%s' % ('ok  ' if ok else 'FALLA', nombre, ('  -- ' + detalle) if (detalle and not ok) else ''))
+
+
+def revisar_html(texto):
+    """Problemas de estructura de un .html del molde (M-108): aperturas y cierres de <section> que no coinciden, y cada
+    href="#x" (de un <a> o de un <use>) que no lleva a ningun id="x". Lista vacia = bien."""
+    problemas = []
+    abre = len(re.findall(r'<section\b', texto))
+    cierra = len(re.findall(r'</section\s*>', texto))
+    if abre != cierra:
+        problemas.append('<section>: %d aperturas y %d cierres' % (abre, cierra))
+    ids = set(re.findall(r'\bid="([^"]+)"', texto))
+    for ancla in sorted(set(re.findall(r'\bhref="#([^"]+)"', texto))):
+        if ancla not in ids:
+            problemas.append('href="#%s" no lleva a ningun id' % ancla)
+    return problemas
 
 
 def escribir(p, t):
@@ -209,6 +225,16 @@ def main():
         rc, out = correr('--nucleo', RAIZ, '--molde', m3, '--destino', os.path.join(tmp, 'palabra2'),
                          env=entorno(E2E_PALABRAS_PROHIBIDAS_CLIENTE=CASO_PALABRA))
         caso('con la variable, la palabra es HALLAZGO (1) y no se muestra en la salida', rc == 1 and 'palabra prohibida' in out and CASO_PALABRA not in out, out[:300])
+
+        # 9b. MANUAL.html del molde real (M-108): las aperturas y los cierres de <section> coinciden y cada ancla (la barra
+        # lateral incluida) lleva a un id. Los casos de abajo prueban que el control mira de verdad.
+        manual = leer(os.path.join(MOLDE_REAL, 'MANUAL.html'))
+        caso('MANUAL.html del molde: %d aperturas y %d cierres de <section>, y todas las anclas llevan a un id' % (
+            len(re.findall(r'<section\b', manual)), len(re.findall(r'</section\s*>', manual))), not revisar_html(manual), '; '.join(revisar_html(manual)))
+        caso('MANUAL.html del molde: las 12 secciones y las 12 anclas de la barra lateral',
+             len(re.findall(r'<section class="card" id="', manual)) == 12 and len(re.findall(r'class="sidebar__item" href="#', manual)) == 12)
+        caso('el control ve una apertura de <section> que falta', revisar_html(manual.replace('<section class="card" id="usar">', '', 1)) != [])
+        caso('el control ve un ancla sin id', any('no lleva' in x for x in revisar_html(manual + '<a href="#no-existe">x</a>')))
 
         # 10. Sin molde: SIN DATOS (2).
         rc, out = correr('--nucleo', os.path.join(tmp, 'vacio'), env=entorno())

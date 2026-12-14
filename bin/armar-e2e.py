@@ -119,7 +119,7 @@ def notas_qa(texto):
         ml = re.match(r'^\s*-\s*\*\*([^*]+)\*\*\s*:?\s*(.*)$', linea)
         if not ml:
             continue
-        rotulo, valor = ml.group(1).strip().lower(), ml.group(2).strip().strip('`')
+        rotulo, valor = ml.group(1).strip().lower(), ml.group(2).strip().replace('`', '')
         for clave, patron in NOTAS_QA:
             if re.search(patron, rotulo) and valor and not valor.startswith('<') and '\u26a0' not in valor:
                 out[clave] = valor
@@ -171,7 +171,7 @@ def playwright(hid, titulo, escenarios, url, notas=None, tarea='', importa=IMPOR
          "// test y expect vienen de src/soporte/fixtures (molde de M-108): paso() pone nombre, captura y registro a cada paso.",
          '// La Historia va en un comentario sobre cada test (la lee bin/cobertura-e2e.py), nunca en un titulo: un #numero en un titulo es una Tarea.',
          '// El describe lleva el #<id> de la Tarea del tablero%s; la regla de negocio, [RN-<MOD>-<nnn>], va al final del titulo de cada test.' % ('' if tarea else ' (completar: este esqueleto no la conoce)'),
-         "const BASE = process.env.E2E_BASE_URL ?? '%s';" % (url or 'http://127.0.0.1:3000'),
+         '// La URL base la pone el ambiente de la suite (baseURL de playwright.config.ts, AMBIENTE): page.goto va con la ruta sola.',
          "const RUTA = '%s';   // de las Notas para QA de la Historia" % ruta_de(notas)] + comentarios_qa(notas, '//') + ['',
          "test.describe('%s', () => {" % titulo_describe.replace("'", "\\'")]
     for esc, pasos in escenarios:
@@ -181,7 +181,7 @@ def playwright(hid, titulo, escenarios, url, notas=None, tarea='', importa=IMPOR
             L.append('    // %s' % p)
         L.append("    test.fixme(true, 'sin automatizar todavia: escribir los pasos de arriba');")
         L.append("    await paso('Abrir la pantalla de la Historia', async () => {")
-        L.append('      await page.goto(BASE + RUTA);')
+        L.append('      await page.goto(RUTA);')
         L.append('    });')
         L.append("    await paso('La pantalla carga con un titulo', async () => {")
         L.append('      await expect(page).toHaveTitle(/.+/);')
@@ -233,7 +233,7 @@ def main():
     ap.add_argument('--motor', choices=['playwright', 'proceso', 'http'], required=True)
     ap.add_argument('--salida', default='', help='carpeta de las pruebas (por defecto qa/e2e/tests)')
     ap.add_argument('--nucleo', default=RAIZ)
-    ap.add_argument('--url', default='', help='URL base de la app (queda como valor por defecto en el archivo)')
+    ap.add_argument('--url', default='', help='URL base de la app (queda como valor por defecto en el archivo; con Playwright no se usa: la URL es la del ambiente de la suite)')
     ap.add_argument('--tarea', default='', help='#id de la Tarea del tablero: va al principio del describe (solo Playwright)')
     a = ap.parse_args()
     p = buscar_historia(a.historia, a.nucleo)

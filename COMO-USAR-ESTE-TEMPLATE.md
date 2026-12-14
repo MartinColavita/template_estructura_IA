@@ -307,5 +307,9 @@ Esto no es parte de arrancar un proyecto: es para quien mantiene el template.
 - Chequeo rápido de que no quedó negocio ni stack:
 
   ```bash
-  grep -r -n -i -E '\b(quarkus|java|maven|react|vite|vitest|msw|typescript|pnpm)\b' --include='*.md' --include='*.html' --include='*.toml' --include='*.sh' --include='*.ps1' . | grep -v -E 'COMO-USAR|doctor/'
+  grep -r -n -i -E '\b(quarkus|java|maven|react|vite|vitest|msw|typescript|pnpm)\b' --include='*.md' --include='*.html' --include='*.toml' --include='*.sh' --include='*.ps1' . | grep -v -E 'COMO-USAR|doctor/|qa/plantillas/'
   ```
+
+  `qa/plantillas/` se excluye a propósito: las recetas por stack del molde de Playwright (Maven, Vite, pnpm, TypeScript) nombran esos productos como
+  ejemplos y darían falsos hallazgos. Ese molde tiene su propio control, de negocio y de cliente: `python bin/armar-suite-e2e.py` lo revisa en cada copia
+  (URLs, correos, IPs y palabras prohibidas que cada persona pasa por `E2E_PALABRAS_PROHIBIDAS_CLIENTE`).

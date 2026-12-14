@@ -99,7 +99,8 @@ regla que verifica al final del título (`[RN-<MOD>-<nnn>]`). Encima de cada tes
    con tests unitarios, **no es para esta skill**. Sin acceso al tablero: **SIN DATOS**, y se frena (una tarjeta
    pegada en el chat vale como leída).
 3. **La tabla de completitud: ¿alcanza la tarjeta?** Primero el script (`python bin/auditar-tarea.py … --titulo
-   … --etiquetas punta-a-punta --json`) y después una tabla por ítem con la cita textual o «FALTA». **Con algún FALTA
+   … --etiquetas punta-a-punta --formato <html|markdown> --json`, con el formato del tablero de `DEC-006`: HTML en Azure,
+   Markdown en el local, GitLab y los que lo muestran; sin ese formato el script lo detecta y, si es ambiguo, da SIN DATOS) y después una tabla por ítem con la cita textual o «FALTA». **Con algún FALTA
    se frena la Tarea entera**: no se escribe nada y se entrega la lista de qué completar, lista para pegar.
    El método, las excepciones y el formato: [references/tabla-de-completitud.md](references/tabla-de-completitud.md).
 4. **Antes de escribir:** lo que ya hay (`cobertura.mjs`: se completan las pruebas que faltan, no se duplican), el

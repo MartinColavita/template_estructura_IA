@@ -86,8 +86,8 @@ _FIN_CELDA = re.compile(r'(</t[dh]\s*>)', re.I)
 def celdas_separadas(doc):
     """El html con un espacio despues de cada </td> y </th>.
 
-    texto.texto_plano() corta renglones en </tr> pero no entre celdas, asi que "#125274</td>
-    <td>1, 2" se leia como "#1252741, 2". Con el espacio, cada celda queda separada y el resto
+    texto.texto_plano() corta renglones en </tr> pero no entre celdas, asi que "#900274</td>
+    <td>1, 2" se leia como "#9002741, 2". Con el espacio, cada celda queda separada y el resto
     del html no cambia.
     """
     return _FIN_CELDA.sub(r'\1 ', doc or '')
@@ -265,7 +265,7 @@ def numeros(celda):
 def tests_mencionados(prosa):
     """Numeros de test que una frase nombra ("el test 8", "los tests 14 a 16 y 20").
 
-    No cuenta los tests de OTRA Tarea ("el test 1 de #125231", "sus tests 2 y 3").
+    No cuenta los tests de OTRA Tarea ("el test 1 de #900231", "sus tests 2 y 3").
     """
     res = []
     s = prosa or ''
@@ -338,7 +338,7 @@ def enums_detalle(contrato):
     """[{'valor', 'comentario'}] de cada enum: [A, B] (en una o varias lineas) o con '- A'.
 
     'comentario' es el comentario YAML (#...) del renglon donde esta el valor: el contrato lo
-    usa para marcar lo que viene de otra Tarea ("# de #125232") y lo nuevo ("# nuevo").
+    usa para marcar lo que viene de otra Tarea ("# de #900232") y lo nuevo ("# nuevo").
     """
     res, vistos = [], set()
     s = contrato or ''
@@ -401,7 +401,7 @@ def _celda(fila, i):
 
 
 def _ids(s):
-    return re.findall(r'(?<![\w/])#(\d{5,7})\b', s or '')
+    return re.findall(r'(?<![\w/])#(' + texto.ancho_id() + r')\b', s or '')
 
 
 def _es_encabezado_sdd(fila):
@@ -439,7 +439,7 @@ def _no_cubre(lineas):
             t = p
             while True:
                 t2 = re.sub(r'\s*\((?:[^()]*?(?:#\d|\[T-\d)[^()]*)\)\s*$', '', t)
-                t2 = re.sub(r'\s*[-' + GUION_N + GUION_M + r':]\s*(?:#\d{5,7}|\[T-\d+\])\s*$', '', t2)
+                t2 = re.sub(r'\s*[-' + GUION_N + GUION_M + r':]\s*(?:#' + texto.ancho_id() + r'|\[T-\d+\])\s*$', '', t2)
                 if t2 == t:
                     break
                 t = t2

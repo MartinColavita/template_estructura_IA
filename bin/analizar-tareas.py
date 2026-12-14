@@ -23,10 +23,10 @@ caracteres cuenta distinto cada vez. Este script cuenta igual siempre. Al audito
 que pide criterio, y el reporte lo lista al final ("Lo que este script NO mira"). Lo que este
 script marca HALLAZGO, el modelo no lo da por bueno.
 
-QUIEN ES CADA TAREA. Para seguir un puntero "(#125280)" hay que saber que archivo es #125280:
+QUIEN ES CADA TAREA. Para seguir un puntero "(#900280)" hay que saber que archivo es #900280:
 - del nombre del archivo: "T09-..." o "T-09.html" es [T-09]; un numero de 5 a 7 cifras es #ID;
 - de --ids: {"<archivo o clave>": "#NNNNNN" | NNNNNN | "[T-nn]"}. Vale el mapa-fichas.json
-  ({"[T-09]": 125280}), el mapa-ids.json del lote y su items.json (clave, id, archivo);
+  ({"[T-09]": 900280}), el mapa-ids.json del lote y su items.json (clave, id, archivo);
 - sin --ids, si junto a las Tareas hay un items.json, mapa-ids.json o mapa-fichas.json, se lee.
 Un puntero a un #ID que no es de ninguna Tarea del set es AVISO (se verifica en el tablero),
 nunca OK.
@@ -117,19 +117,22 @@ def _cargar_auditar_tarea():
 # Identidades: que #ID / [T-nn] es cada archivo
 # ---------------------------------------------------------------------------------------
 
-_TOK_ID = re.compile(r'^\s*#?\s*(\d{5,7})\s*$')
+_TOK_ID = re.compile(r'^\s*#?\s*(\d{1,7})\s*$')   # un valor suelto y explicito (mapa de ids): de 1 a 7 cifras
 _TOK_MARCA = re.compile(r'^\s*\[?\s*([TH])\s*-?\s*(\d{1,4})\s*\]?\s*$', re.I)
-_REF = re.compile(r'(?<![\w/])#(\d{5,7})\b|\[([TH])-(\d+)\]')
+
+
+def _ref():
+    return re.compile(r'(?<![\w/])#(' + texto.ancho_id() + r')\b|\[([TH])-(\d+)\]')
 
 
 def token(valor):
-    """'#125280' | 'T-9' | 'H-2' | None, de un valor suelto (125280, '#125280', '[T-09]')."""
+    """'#900280' | 'T-9' | 'H-2' | None, de un valor suelto (900280, '#900280', '[T-09]')."""
     if valor is None or isinstance(valor, bool):
         return None
     s = str(valor)
     m = _TOK_ID.match(s)
     if m:
-        return '#' + m.group(1)
+        return '#' + (m.group(1).lstrip('0') or '0')
     m = _TOK_MARCA.match(s)
     if m:
         return '%s-%d' % (m.group(1).upper(), int(m.group(2)))
@@ -137,7 +140,7 @@ def token(valor):
 
 
 def mostrar(tok):
-    """'#125280' -> '#125280';  'T-9' -> '[T-09]'."""
+    """'#900280' -> '#900280';  'T-9' -> '[T-09]'."""
     if tok.startswith('#'):
         return tok
     letra, num = tok.split('-', 1)
@@ -147,20 +150,24 @@ def mostrar(tok):
 def tokens_texto(s):
     """#ID y [T-nn]/[H-nn] de un texto, como tokens, en orden y sin repetir."""
     res = []
-    for m in _REF.finditer(s or ''):
+    for m in _ref().finditer(s or ''):
         t = ('#' + m.group(1)) if m.group(1) else '%s-%d' % (m.group(2), int(m.group(3)))
         if t not in res:
             res.append(t)
     return res
 
 
-_RANGO_IDS = re.compile(r'#(\d{5,7})\s*(?:a|al|hasta|-|' + tarea.GUION_N + r')\s*#(\d{5,7})\b')
+
+
+def _rango_ids():
+    ancho = texto.ancho_id()
+    return re.compile(r'#(' + ancho + r')\s*(?:a|al|hasta|-|' + tarea.GUION_N + r')\s*#(' + ancho + r')\b')
 
 
 def tokens_con_rangos(s):
-    """Como tokens_texto, y "#125272 a #125283" cuenta los doce (hasta 40)."""
+    """Como tokens_texto, y "#900272 a #900283" cuenta los doce (hasta 40)."""
     res = tokens_texto(s)
-    for m in _RANGO_IDS.finditer(s or ''):
+    for m in _rango_ids().finditer(s or ''):
         a, b = int(m.group(1)), int(m.group(2))
         if a < b <= a + 40:
             for x in range(a + 1, b):
@@ -170,13 +177,13 @@ def tokens_con_rangos(s):
 
 
 def tokens_nombre(ruta):
-    """Lo que dice el nombre del archivo: 'T09-...' o 'T-09.html' -> T-9; 125280 -> #125280."""
+    """Lo que dice el nombre del archivo: 'T09-...' o 'T-09.html' -> T-9; 900280 -> #900280."""
     base = os.path.basename(ruta or '')
     res = []
     m = re.match(r'^\[?T-?(\d{1,3})(?!\d)', base, re.I)
     if m:
         res.append('T-%d' % int(m.group(1)))
-    for x in re.findall(r'(?<!\d)(\d{5,7})(?!\d)', base):
+    for x in texto.numeros_de_nombre(base):
         if '#' + x not in res:
             res.append('#' + x)
     return res
@@ -217,7 +224,7 @@ def _es_archivo(clave, ruta):
 
 
 def identidades(ruta, pares):
-    """Conjunto de tokens ('#125280', 'T-9') que identifican a este archivo."""
+    """Conjunto de tokens ('#900280', 'T-9') que identifican a este archivo."""
     ids = set(tokens_nombre(ruta))
     for k, v in pares:
         if _es_archivo(k, ruta) and token(v):
@@ -858,6 +865,28 @@ def ch_errores(r, ts):
 
 def analizar(criterios, ruta_historia, tareas, descripcion=None, error_descripcion=None,
              pares=None, error_ids=None, fuente_ids=None, at=None):
+    """Corre los chequeos del set (ver _analizar). Las Tareas pueden venir en HTML (Azure) o en Markdown (tablero local,
+    GitLab Issues): el Markdown se lleva al mismo HTML, y con alguna en Markdown los ids de tarjeta son de 1 a 7 cifras
+    (#12); en HTML, de 5 a 7."""
+    nuevas, markdown = [], False
+    for ruta, doc, error in tareas:
+        if doc and not error and texto.detectar_formato(doc) == 'markdown':
+            markdown = True
+            doc = texto.descripcion_markdown_a_html(doc)
+        nuevas.append((ruta, doc, error))
+    if criterios and texto.detectar_formato(criterios) != 'html':
+        criterios = texto.markdown_a_texto(criterios)
+    if descripcion and texto.detectar_formato(descripcion) == 'markdown':
+        descripcion = texto.descripcion_markdown_a_html(descripcion)
+    anterior = texto.usar_ids_cortos(markdown)
+    try:
+        return _analizar(criterios, ruta_historia, nuevas, descripcion, error_descripcion, pares, error_ids, fuente_ids, at)
+    finally:
+        texto.usar_ids_cortos(anterior)
+
+
+def _analizar(criterios, ruta_historia, tareas, descripcion=None, error_descripcion=None,
+              pares=None, error_ids=None, fuente_ids=None, at=None):
     """Corre los chequeos del set. tareas: [(ruta, html | None, error | None)]. Sin efectos."""
     r = rep.Reporte(HERRAMIENTA, '%s + %d Tareas' % (ruta_historia or '<historia>', len(tareas)))
     if criterios is None or not criterios.strip():
@@ -887,7 +916,7 @@ def analizar(criterios, ruta_historia, tareas, descripcion=None, error_descripci
         r.falta_insumo('no se pudo leer ninguna Tarea del set')
         return r
 
-    m = re.findall(r'(?<!\d)(\d{5,7})(?!\d)', os.path.basename(ruta_historia or ''))
+    m = texto.numeros_de_nombre(ruta_historia)
     id_historia = '#' + m[0] if m else None
     if not id_historia:
         padres = [T['d']['sdd_padre'][0] for T in ts if T['d']['sdd_padre']]

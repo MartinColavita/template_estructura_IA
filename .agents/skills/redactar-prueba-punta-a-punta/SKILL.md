@@ -3,7 +3,7 @@ name: redactar-prueba-punta-a-punta
 description: >-
   Redactar UNA Tarea de prueba de punta a punta DE DESARROLLO (etiqueta punta-a-punta, título «Prueba de punta a punta:
   <flujo>») a partir de su Historia y de las Tareas de desarrollo que prueba, con su plantilla propia: Ambiente fijo
-  (local y desplegado), Datos de prueba citados de la ficha con sus valores, Carga base, y cada test «Dado <dato> ·
+  (local; el desplegado, sólo si está autorizado), Datos de prueba citados de la ficha con sus valores, Carga base, y cada test «Dado <dato> ·
   Cuando <acción> · Entonces <resultado literal> [RN-…]». Lo que ninguna fuente define lo pregunta en UNA tanda con
   recomendación; con «a definir» queda como ⚠ declarado. Antes de entregar corre bin/auditar-tarea.py en modo punta a
   punta. Es la ÚNICA skill que redacta estas Tareas (redactar-tarea, el modo lote y sincronizar-backlog le delegan
@@ -58,11 +58,11 @@ Nada «a ojo».
 - **Sólo redacta.** No llama a ninguna herramienta de escritura del tablero. La carga va por la puerta
   [[tickets]], con todos sus GATEs (tablero, dedup, nivel, tarjeta congelada, confirmación). Las tarjetas que ya
   existen no se tocan: una corrección de una congelada va como comentario ([[comentar-tarea]]).
-- **Nunca dos para la misma Historia.** Si ya hay una Tarea que cumple el criterio y prueba esa Historia (hija,
-  o relacionada con ella o con su Feature), **se frena y se pregunta si se actualiza esa** (paso 2). Una misma
-  Tarea puede cubrir varias Historias de la misma Feature, sólo si la persona lo pide: Historia padre = una y «relacionada con» =
-  las demás (⚠ **a confirmar por el dueño**: `DEC-011` lo recomienda así; un vínculo directo con la Feature, además,
-  no lo fija y recomienda que no).
+- **Una Tarea de punta a punta por Historia, nunca dos** (`DEC-011`, decisión del dueño). Si ya hay una Tarea que
+  cumple el criterio y prueba esa Historia (hija de ella), **se frena y se pregunta si se actualiza esa** (paso 2).
+  La Tarea se vincula a la **Historia** (no a la Feature) y **no cubre varias Historias**: si el pedido es probar
+  varias, son tantas Tareas como Historias. Su «relacionada con» sólo apunta a Tareas o Historias que no son lo
+  que prueba.
 - **No inventar.** Lo que ninguna fuente define se pregunta (paso 5). Lo que la persona deja «a definir» queda
   como `⚠` **declarado**. Lo que no se acepta es la vaguedad sin declarar.
 - **Una contradicción entre fuentes del mismo rango se pregunta siempre.** Nunca se elige una.
@@ -101,10 +101,9 @@ Historia pegada en el chat vale como leída.
 
 ### 2. ¿Ya tiene una? (dedup: nunca dos para la misma Historia)
 
-Se buscan las Tareas que cumplen el criterio único en **tres lugares**: las hijas de la Historia, las
-relacionadas con ella y las hijas o relacionadas de **su Feature** (una de punta a punta puede cubrir varias
-Historias). De las que aparecen fuera de la Historia, se mira si su «Qué prueba» nombra a esta o a sus
-Escenarios. **Si hay una que la prueba**, se frena con su `#ID`, título y Estado y se pregunta: *«La Historia
+Se buscan las Tareas que cumplen el criterio único entre las hijas de la Historia y las relacionadas con ella (una
+Tarea relacionada que su «Qué prueba» dice que prueba a esta o a sus Escenarios también cuenta: es la misma
+Historia con la tarjeta mal vinculada). **Si hay una que la prueba**, se frena con su `#ID`, título y Estado y se pregunta: *«La Historia
 #‹N› ya está cubierta por la Tarea de prueba de punta a punta #‹ID›. ¿La actualizo (te muestro qué cambiaría) o
 no hago nada?»*. Sin acceso al tablero, este paso es **SIN DATOS** y se dice en la entrega. Actualizar es pisar
 la Descripción: va por la puerta [[tickets]] con su ANTES y su DIFF, y si la tarjeta está congelada, como
@@ -149,8 +148,11 @@ limpia en el desplegado, o una contradicción entre dos Historias (con **las dos
 Antes de entregar, sobre el borrador:
 
 ```
-python bin/auditar-tarea.py <borrador.html> --historia <criterios-de-la-Historia.html> --titulo "<título>" --etiquetas punta-a-punta
+python bin/auditar-tarea.py <borrador.html|.md> --historia <criterios-de-la-Historia> --titulo "<título>" --etiquetas punta-a-punta --formato <html|markdown>
 ```
+
+**El formato es el del tablero de `DEC-006`** (HTML en Azure; Markdown en el local, GitLab Issues y los que lo muestran):
+el esqueleto y el `--formato` van con el mismo. Detalle: [references/casos-y-ficha.md](references/casos-y-ficha.md).
 
 Un **HALLAZGO** se corrige antes de entregar (si depende de una respuesta que falta, es una pregunta del paso 5 y
 el test queda con su `⚠`). Lo que el script lista en «Lo que este script NO mira» lo revisa quien redacta. **Sin
@@ -165,7 +167,7 @@ prioridad, Historia padre, «depende de» y «relacionada con»; el nombre de ca
 recomendación; **(4)** cómo sigue: *«Con tus respuestas la ajusto; la carga la hace la puerta tickets, con sus
 GATEs.»*
 
-El HTML va a **`borrador/punta-a-punta/<Historia>-<fecha>.html`** (nunca se versiona) y la salida del script al
+La Descripción va a **`borrador/punta-a-punta/<Historia>-<fecha>.html`** (o `.md`, según el formato del tablero; nunca se versiona) y la salida del script al
 lado, en `<mismo nombre>.auditoria.txt`; en la entrega se nombran las dos rutas.
 
 ## Más detalle

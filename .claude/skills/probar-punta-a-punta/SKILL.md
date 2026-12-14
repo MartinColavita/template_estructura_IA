@@ -21,7 +21,7 @@ a cada tarjeta: el informe HTML adjunto (si el tablero lo admite) y un comentari
 depende del ambiente (paso 7): en local, el informe y el comentario completo; en el ambiente desplegado (que usa
 los datos de la base del ambiente) y con una corrida externa, sólo un comentario reducido, sin adjunto, salvo una
 corrida en el desplegado que la persona pidió con datos de prueba. El cierre se propone **sólo con la prueba en el
-desplegado**. Las pruebas nuevas entran a la rama principal por una rama y su Merge Request
+desplegado** (sin uno autorizado, la evidencia local queda en la tarjeta y el cierre lo decide una persona). Las pruebas nuevas entran a la rama principal por una rama y su Merge Request
 ([[escribir-pruebas-punta-a-punta]]); esta skill no abre ninguno. Se corren a mano, en local o contra el
 ambiente desplegado, sin pipeline: cuando se pide correr las pruebas, se corre lo ya escrito (`DEC-011`).
 
@@ -68,6 +68,11 @@ dice y no se lo reemplaza a mano.
   la persona elige va sólo en el comando de esa corrida. **El `.env` no se muestra nunca entero.**
 - **Una corrida por vez.** Dos corridas a la vez comparten la base y los puertos: nunca en paralelo, ni dentro de
   esta skill ni con otra sesión.
+- **Sin ambiente desplegado autorizado, se prueba en local, y lo decide el dev en el momento** (`DEC-011`). Elegido el
+  desplegado, la skill verifica con `bin/activo-autorizado.py --url "<E2E_URL_DESA>" --prueba activo` que su URL esté
+  en el inventario; si no está configurada, no figura o da SIN DATOS, **no corre contra ese ambiente**: se lo dice al dev, le
+  ofrece local y espera su respuesta. Lo respalda la guardia, una red que frena las formas conocidas y no una cerradura (`marcar --ambiente desa` exige ese OK y `revisar` frena una
+  corrida con `AMBIENTE=desa`, o `npm run auth:login`, sin esa marca).
 - **Tarjetas ajenas:** en una Tarea asignada a otra persona no se escribe nada sin un «sí» puntual para esa persona.
 - **Sin PHI.** Fuera de local (cualquier ambiente que no sea `local`, también uno desconocido), la IA del
   diagnóstico y del resumen no se prende sin un «sí» explícito, aunque el `.env` diga otra cosa. Y fuera de
@@ -89,7 +94,8 @@ dice y no se lo reemplaza a mano.
 3. **Chequeo previo:** `node_modules`, el motor de IA, las dependencias del front y, en local,
    `entorno-local.mjs estado`: un puerto ocupado que no levantó el script se pregunta; nunca dos corridas en
    paralelo. [references/preguntas-y-lista.md](references/preguntas-y-lista.md)
-4. **Correr:** la marca de la guardia (`bash bin/guardia-punta-a-punta.sh marcar`), la rama y el commit, el
+4. **Correr:** la marca de la guardia con el ambiente elegido (`bash bin/guardia-punta-a-punta.sh marcar --ambiente local|desa`; el
+   desplegado exige el OK del inventario autorizado), la rama y el commit, el
    inicio en UTC, `levantar` si hace falta, `evidencia.mjs` por Tarea **en serie**, `bajar`, y al final siempre
    `guardia-punta-a-punta.sh limpiar`. [references/correr.md](references/correr.md)
 5. **Leer las evidencias** con `evidencia-resumen.mjs`: el script decide el comentario por el ambiente y lo que

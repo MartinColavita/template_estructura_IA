@@ -41,7 +41,9 @@ argumentos más `--sin-adjunto`**, para que el comentario no nombre un archivo q
 ## 6. La propuesta de cierre (no cierra nada)
 
 Se propone cierre **sólo con una corrida en el desplegado y en verde** (`propuestaDeCierre.permitida` verdadero).
-Si es falso, los `motivos` se muestran tal cual y no se propone nada. Con eso cumplido se propone cerrar:
+Si es falso, los `motivos` se muestran tal cual y no se propone nada. **Si no hay un ambiente desplegado autorizado** (la corrida fue en
+local por decisión del dev, paso 1), la evidencia local queda en la tarjeta con su comentario y **el cierre no se propone**: se dice
+*«Sin un ambiente desplegado autorizado no propongo el cierre: lo decide una persona.»* Con una corrida en el desplegado, en verde, se propone cerrar:
 
 - **La propia Tarea de punta a punta.** Se muestran su Estado, su **Definición de terminado** (para que la
   persona vea lo que la corrida no cubre, por ejemplo, que no queden datos de prueba en la base) y los
@@ -54,14 +56,19 @@ Si es falso, los `motivos` se muestran tal cual y no se propone nada. Con eso cu
   mergear, o sin Merge Request**, la evidencia se deja igual pero **no se propone el cierre**: *«Las pruebas de
   la #‹N› todavía están en el Merge Request ‹!NN›, sin mergear: el cierre lo propongo cuando entren.»*; **no se
   pudo leer**: SIN DATOS.
-- **Las Tareas de desarrollo de las que depende**, leídas del bloque «Depende de» de su Descripción y de sus
-  vínculos «depende de»: las de desarrollo (por su Actividad, si el tablero la tiene, o por tener un Merge Request), **siempre que no sea un despliegue**
+- **Las Tareas de desarrollo de las que depende**, leídas de **dos fuentes**: la línea «Tareas de desarrollo» de la
+  sección «Qué prueba» de su Descripción (la tiene todo tablero) y el vínculo «depende de» del tablero, con la
+  herramienta de la fila «Relación «depende de»» de las herramientas por función ([[tablero-autorizado]] y
+  `integracion-azure-mcp/00-index.md`; en el tablero local, `python bin/tablero-local.py ver <id> --json` y
+  `campos.depende_de`). **Si el tablero no puede leer el vínculo** (la fila trae ⚠ y no se pudo verificar), no
+  se cae en SIN DATOS: se usa la Descripción y se dice *«No pude leer los vínculos "depende de" del tablero: uso
+  los de la Descripción.»* Si las dos fuentes difieren, se muestran las dos y se pregunta. Las de desarrollo (por su Actividad, si el tablero la tiene, o por tener un Merge Request), **siempre que no sea un despliegue**
   (una Tarea de despliegue va con las demás dependencias, sin proponer nada). Para cada una se muestran el
   Estado, su Merge Request y los pendientes sin resolver. El Merge Request se toma del **comentario de cierre** y
   se verifica en sólo lectura: **mergeado**, se propone el cierre; **abierto o cerrado sin mergear**, no se
   propone; **no se pudo leer, o sin comentario de cierre con un Merge Request**: SIN DATOS.
 - **Las demás dependencias** (por ejemplo, el despliegue del back o del front) se listan aparte, **sin proponer
-  nada**. Si no hay ningún `#ID` ni en el bloque ni en los vínculos, las dependencias son **SIN DATOS**. Una
+  nada**. Si no hay ningún `#ID` ni en la Descripción ni en los vínculos, las dependencias son **SIN DATOS**. Una
   Tarea ya cerrada se lista como cerrada.
 
 **El Estado lo cambia una persona.** La skill sólo lo propone: con la Tarea en un sprint y tomada, el GATE de
@@ -88,8 +95,12 @@ cambia esta skill.
    Con el comentario reducido, el diagnóstico de cada falla se le muestra a la persona en el chat, **marcado para
    revisar**, y no sale de ahí.
 4. Por cada tarjeta, el comentario (`comentarioHtml` o `comentarioMarkdown`) **como se va a ver** y, si va, el archivo que se adjunta, con su tamaño.
-   **Si el tablero no permite adjuntar** (su MCP no tiene la herramienta, o es el tablero local), no se adjunta:
-   va sólo el comentario con las cifras y el informe queda en la máquina; se dice. Si la tarjeta está congelada
+   **Si el tablero no permite adjuntar el informe** (la fila «Adjuntar un archivo a la tarjeta» de las herramientas
+   por función no trae una herramienta verificada —Jira, ⚠—, o es el tablero local, que sólo adjunta capturas y pdf, nunca un
+   `.html`), no se adjunta: va **sólo el comentario** con las cifras y, como último párrafo, la ruta local del informe
+   (relativa a la suite, `<carpeta de evidencias>/<Tarea>/<informe>`, sin la carpeta de la persona): *«Informe
+   completo en la máquina de quien corrió: `evidencias/<Tarea>/<informe>.html`.»* Se muestra en el preview, y el
+   comentario se pide con `--sin-adjunto` para que no nombre un archivo adjunto que no está. Si la tarjeta está congelada
    se dice en criollo: *«Esta tarjeta ya está en el sprint y la tomó alguien: sólo se le puede dejar un
    comentario, sin adjunto.»*
 5. La propuesta de cierre del paso 6, o los motivos por los que no hay, aclarando que **el Estado lo cambia una
@@ -106,18 +117,19 @@ y por la puerta [[tickets]]; un «sí» vale para el lote mostrado, y lo que no 
 Por cada tarjeta:
 
 1. **GATE de TARJETA CONGELADA**, primero: si está en un sprint y con estado distinto del inicial, sólo se
-   comenta (sólo el comentario, ningún otro campo): **ni adjunto ni nada más**. Después, el **GATE de TABLERO**:
-   se lee la tarjeta y se compara su destino con el que fija [[tablero-autorizado]] para el tablero de `DEC-006`;
-   si no coincide, o no se pudo leer, no se escribe nada en esa tarjeta y se avisa. (⚠ Una excepción que deje
-   adjuntar la evidencia en una tarjeta congelada es una de las dos filas de `DEC-011` que siguen con `⚠`: el proyecto de
-   origen la tiene, pero acá choca con ese GATE de [[AGENTS]]; mientras no se apruebe, sólo el comentario.)
+   comenta (sólo el comentario, ningún otro campo): **ni adjunto ni nada más**. Es decisión del dueño (`DEC-011`,
+   2026-12-14): adjuntar la evidencia en una tarjeta congelada **no**, sólo el comentario. Después, el **GATE de
+   TABLERO**: se lee la tarjeta y se compara su destino con el que fija [[tablero-autorizado]] para el tablero de
+   `DEC-006`; si no coincide, o no se pudo leer, no se escribe nada en esa tarjeta y se avisa.
 2. **Con el comentario reducido, este paso se saltea** (`comentarioReducido` en verdadero, o
    `adjuntarRecomendado` en falso): no se adjunta nada. Si no, **adjuntar** el HTML con la herramienta de
-   adjuntar del tablero (la que figura en las herramientas por función de [[tablero-autorizado]]), con
+   adjuntar del tablero (la fila «Adjuntar un archivo a la tarjeta» de las herramientas por función,
+   `integracion-azure-mcp/00-index.md`; en GitLab, subir el archivo y poner el enlace en la nota), con
    `evidencia.archivoHtml` (ya es absoluta) y **sin** texto de comentario: el comentario va por
    [[comentar-tarea]]. Nunca se reemplaza ni se borra un adjunto anterior: cada corrida es otro archivo, con su
    fecha.
-3. **Comentar** con [[comentar-tarea]] (el campo del comentario y ningún otro), con el comentario del formato del tablero (`comentarioHtml` o `comentarioMarkdown`) tal cual.
+3. **Comentar** con [[comentar-tarea]] (el campo del comentario y ningún otro), con el comentario del formato del tablero (`comentarioHtml` o `comentarioMarkdown`) tal cual. En el tablero local el comentario es multilínea
+   y se pasa por un archivo: `python bin/tablero-local.py comentar <id> --desde <archivo> --autor ia` (conserva las líneas, y `ver` las muestra iguales).
 4. **Si el adjunto falla, no se postea el comentario** que dice que se adjuntó: se frena y se avisa. **Si el
    adjunto salió y el comentario falla**, se reintenta **sólo el comentario**.
 

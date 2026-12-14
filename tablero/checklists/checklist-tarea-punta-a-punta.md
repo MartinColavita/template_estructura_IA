@@ -27,7 +27,7 @@ redacta: `redactar-prueba-punta-a-punta`.
 |---|---|---|
 | E2E-0 | Cumple el criterio único: etiqueta `punta-a-punta` y título «Prueba de punta a punta: ‹flujo›» | Corregir el título o la etiqueta; si no es de punta a punta, que el título no lo diga |
 | ESQ | Las secciones del esqueleto de la plantilla, en su orden | Completar la que falta |
-| E2E-1 | «Ambiente» afirma que corre en local y en el desplegado, sin negarlo | Poner el texto fijo de la plantilla |
+| E2E-1 | «Ambiente» afirma que corre en local (el desplegado, sólo si está autorizado: `DEC-011`), sin negar el local | Poner el texto fijo de la plantilla |
 | E2E-2 | «Datos de prueba» enlaza la ficha y trae los **valores** de cada dato; un dato a definir lleva su `⚠ P-nnn` declarado | Copiar los valores de la ficha; declarar el pendiente |
 | E2E-3 | «Carga base» escrita | Decir con qué datos se completa lo que la prueba no verifica |
 | E2E-4 | Cada test: `Dado` con dato concreto, `Cuando` con acción, `Entonces` con resultado **literal** (entre «» o en `<code>`), y su `[RN-…]`; sin «correctamente» ni «confirma el guardado» | Escribir el literal de la fuente que decide; o declarar el `⚠` y bloquearlo en «Datos a confirmar» |
@@ -45,8 +45,8 @@ redacta: `redactar-prueba-punta-a-punta`.
 - [ ] La carga base alcanza para completar lo que la prueba no verifica.
 - [ ] Dos Historias que se contradicen: se preguntó, no se eligió una.
 - [ ] Nunca dos Tareas de punta a punta para la misma Historia (dedup).
-- [ ] Es una tarjeta aparte, vinculada a lo que cubre (`DEC-011`): Historia padre = la que prueba; «relacionada con» = las
-      demás Historias de la misma Feature, si cubre varias (⚠ a confirmar por el dueño, `DEC-011`); «depende de» = las Tareas de desarrollo que prueba.
+- [ ] Es una tarjeta aparte, vinculada a lo que cubre (`DEC-011`): Historia padre = la que prueba (una sola: no cubre varias ni se
+      vincula a la Feature); «depende de» = las Tareas de desarrollo que prueba.
 - [ ] Sin dato real de una persona: marcadores (`<documento>`, `<persona>`).
 
 ## Antes de cargarla al tablero

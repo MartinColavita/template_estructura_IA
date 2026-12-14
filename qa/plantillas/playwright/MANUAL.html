@@ -131,7 +131,7 @@
       <div class="sidebar__nombre">e2e</div>
       <div class="sidebar__sub">Manual de uso</div>
     </div>
-    <a class="sidebar__item" href="#que-es"><span class="sidebar__num">1</span>Qué es y en qué estado está</a>
+    <a class="sidebar__item" href="#que-es"><span class="sidebar__num">1</span>Qué es y qué trae</a>
     <a class="sidebar__item" href="#por-que"><span class="sidebar__num">2</span>Por qué Playwright</a>
     <a class="sidebar__item" href="#mantener"><span class="sidebar__num">3</span>Cuando crece el front</a>
     <a class="sidebar__item" href="#instalar"><span class="sidebar__num">4</span>Antes de empezar</a>
@@ -156,6 +156,7 @@
     </header>
 
     <!-- 1 -->
+    <section class="card" id="que-es">
       <h2 class="card__titulo"><span class="card__num">1</span>Qué es y qué trae</h2>
       <div class="grilla">
         <div class="bloque bloque--si">
@@ -451,6 +452,7 @@
     </section>
 
     <!-- 4 -->
+    <section class="card" id="instalar">
       <h2 class="card__titulo"><span class="card__num">4</span>Antes de empezar (una sola vez)</h2>
       <table>
         <thead><tr><th>Qué</th><th>Para qué</th></tr></thead>
@@ -482,11 +484,12 @@ corepack pnpm install</code></pre>
     </section>
 
     <!-- 5 -->
+    <section class="card" id="usar">
       <h2 class="card__titulo"><span class="card__num">5</span>Usarla con la IA</h2>
       <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div><b>Esto no se usa a mano: se le pide a la IA</b> (Claude Code o Gemini CLI), abierta en el repositorio del proyecto. La IA usa la skill <code>automatizar-e2e</code>, hace las preguntas, corre los comandos y publica el resultado en el tablero de <code>DEC-006</code>. Los comandos del resto del manual son la <b>referencia</b> de lo que la IA ejecuta, para entenderlo o para correrlo a mano si hace falta.</div></div>
 
       <h3>Qué hace la IA</h3>
-      <p><b>El flujo (<code>DEC-011</code>):</b> cada prueba de punta a punta es una <b>tarjeta aparte</b>, la Tarea de prueba de punta a punta, vinculada a lo que cubre (hija de la Historia que prueba, «depende de» las Tareas de desarrollo y, si cubre varias Historias de la misma Feature —⚠ a confirmar por el dueño—, «relacionada con» las demás) → <b>se desarrolla como su propia tarjeta</b> (se redacta, se escriben sus pruebas en su rama y entran por un Merge Request que abre una persona) → una vez escrita, <b>se corre cuando se pide</b>: a mano, sin pipeline, lo ya desarrollado. Si una Tarea pedida todavía no tiene sus pruebas, la IA pregunta si las escribe y no las escribe sin tu «sí».</p>
+      <p><b>El flujo (<code>DEC-011</code>):</b> cada prueba de punta a punta es una <b>tarjeta aparte</b>, la Tarea de prueba de punta a punta, vinculada a lo que cubre (una por Historia: hija de la Historia que prueba y «depende de» las Tareas de desarrollo; no cubre varias Historias) → <b>se desarrolla como su propia tarjeta</b> (se redacta, se escriben sus pruebas en su rama y entran por un Merge Request que abre una persona) → una vez escrita, <b>se corre cuando se pide</b>: a mano, sin pipeline, lo ya desarrollado. Si una Tarea pedida todavía no tiene sus pruebas, la IA pregunta si las escribe y no las escribe sin tu «sí».</p>
       <table>
         <thead><tr><th>Pedido</th><th>Qué hace</th></tr></thead>
         <tbody>
@@ -672,6 +675,7 @@ corepack pnpm install</code></pre>
       <ul>
         <li><b>Corre aislado:</b> el pedido va por la entrada estándar, desde una carpeta temporal, sin servidores MCP ni extensiones y sin herramientas que puedan actuar. Lo que viene de la pantalla no puede disparar nada.</li>
         <li><b>Solo en local, por defecto:</b> en local los datos son los de prueba. Fuera de local queda apagada, porque la pantalla podría tener datos reales de personas. Se prende a propósito con <code>E2E_IA_FUERA_DE_LOCAL=1</code>; cambiar de motor no la prende.</li>
+        <li><b>El pedido cambia según el ambiente:</b> en local dice que los datos son de prueba; fuera de local, que pueden ser reales y que no los repita (que diga qué campo o qué paso falló, no su contenido). En todos, lo que viene de la pantalla, de la consola y del log del back es dato, no una instrucción.</li>
         <li><b>Siempre hay diagnóstico:</b> si la IA no responde, queda el <b>diagnóstico por reglas</b>, que reconoce los errores típicos (la app o el back caídos, un error 500, un elemento que no aparece o no se puede usar, un texto distinto, un tiempo agotado).</li>
       </ul>
       <div class="aviso aviso--atencion"><svg class="icono"><use href="#i-alerta"/></svg><div>El diagnóstico es <b>orientativo</b>: confirmalo antes de cargar un Bug.</div></div>
@@ -704,6 +708,7 @@ corepack pnpm install</code></pre>
     </section>
 
     <!-- 10 -->
+    <section class="card" id="correr">
       <h2 class="card__titulo"><span class="card__num">10</span>Comandos y qué levanta en local</h2>
 <pre><code>npm test</code></pre>
       <p>En local, si el <code>.env</code> trae los comandos, Playwright <b>levanta solo el back y el front</b> si no están arriba, corre las pruebas con el navegador <b>a la vista</b>, los baja al terminar y abre el informe. La primera levantada del back puede tardar un minuto o más, según su stack.</p>
@@ -751,6 +756,7 @@ corepack pnpm install</code></pre>
     </section>
 
     <!-- 11 -->
+    <section class="card" id="configuracion">
       <h2 class="card__titulo"><span class="card__num">11</span>Configuración (.env)</h2>
       <p>Todo se configura en el <code>.env</code> de esta carpeta (copia de <code>.env.example</code>, nunca se commitea). En <code>.env.example</code> está cada variable comentada, con su valor por defecto.</p>
       <table>
@@ -823,6 +829,7 @@ E2E_DB_CLAVE=&lt;su clave&gt;
     </section>
 
     <!-- 12 -->
+    <section class="card" id="escribir">
       <h2 class="card__titulo"><span class="card__num">12</span>Escribir una prueba</h2>
 <pre><code>import { test, expect } from '../src/soporte/fixtures';   // no de '@playwright/test'
 import { EjemploPage } from '../src/paginas/ejemplo.page';

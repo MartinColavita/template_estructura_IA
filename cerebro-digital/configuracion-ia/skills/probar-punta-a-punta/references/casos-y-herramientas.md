@@ -52,4 +52,4 @@ mano. Lo que cambia es la terminal:
 - El comentario, los pendientes y la revisión antes de cerrar: [[comentar-tarea]].
 - La tarjeta congelada: [[cambios-en-el-backlog]] §4. El tablero autorizado: [[tablero-autorizado]].
 - Las pruebas de desarrollo y las de un equipo de QA propio, los ambientes, qué se publica y el cierre: `DEC-011`. El adjunto en una
-  tarjeta congelada sigue en ⚠ en esa decisión: mientras tanto, sólo el comentario.
+  tarjeta congelada: decidido, no (sólo el comentario); sin un ambiente desplegado autorizado se prueba en local y lo decide el dev.
