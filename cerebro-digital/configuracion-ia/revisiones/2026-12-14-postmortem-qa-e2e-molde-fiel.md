@@ -116,9 +116,10 @@ Lo marcó la auditoría del cierre y está corregido (ver «Auditorías hechas»
 |---|---|---|---|
 | M-108 fases 2 a 4: el molde fiel, las 4 skills y sus piezas de `bin/`, y la integración, sobre `dffeced` | Otro agente (Sonnet 5.5, esfuerzo alto), contexto limpio, sólo lectura. La parte de las skills la había hecho un solo agente, sin auditoría independiente | HALLAZGO: 5 medios y 5 bajos (sin fuga de negocio ni del tablero de un proveedor; los verificadores en OK) | Los diez se corrigieron en `5ee78a0` (tabla de abajo) |
 | La corrección de esos diez hallazgos, sobre `HEAD` de las correcciones (`6f29cec`): segunda ronda | Otro agente nuevo (Sonnet 5.5, esfuerzo alto), contexto limpio, sólo lectura | HALLAZGO: ocho resueltos, el 4 y el 6 parciales, y en total 1 medio y 5 bajos pendientes; sin negocio agregado | Los seis se corrigieron en `8e6504b` (tabla de abajo) |
-| La corrección de esa última ronda | — | SIN DATOS: sin tercera auditoría; la verifican las pruebas de `bin/` y los verificadores, que dan OK | — |
+| La corrección de esa última ronda (`8e6504b`) | La cubrió la auditoría del cierre (fila de abajo), sobre `61343c6` | Incluida en el veredicto de esa auditoría | — |
 | Lo que se sumó al cierre (lo mejor de la fase 1 y `RES-001`), sobre `61343c6` | Otro agente, contexto limpio, sólo lectura | HALLAZGO: 1 medio y 4 bajos | Corregidos en `0b8cf37` (tabla de abajo) |
-| La corrección de esos cinco | — | SIN DATOS: re-verificación pendiente; la verifican `probar-guardia-punta-a-punta` (217 casos) y los verificadores | — |
+| La corrección de esos cinco (`0b8cf37`): re-verificación | Otro agente, contexto limpio, sólo lectura | HALLAZGO: los cinco en OK; el arreglo de la guardia abrió dos agujeros bajos que antes frenaba: `cd qa\e2e && echo "a \"b" && npx playwright test` pasaba (al releer como bash, la `\` de la ruta de Windows se comía y quedaba `qae2e`) y `cd qa/e2e && echo don't --list && npx playwright test` pasaba (en la reserva, `--list` se buscaba en todo el comando) | Corregidos en `af8717f`: antes de releer como bash, la barra que no escapa una comilla ni otra barra pasa a `/`; en la reserva, `--list` cuenta sólo en el tramo de la corrida. `probar-guardia-punta-a-punta` pasó de 217 a 226 casos; los nuevos fallan 6 contra `0b8cf37` |
+| La segunda corrección (`af8717f`) | — | SIN DATOS: re-verificación pendiente; la verifican `probar-guardia-punta-a-punta` (226 casos) y los verificadores | — |
 
 ### La auditoría del cierre: qué se hizo
 
