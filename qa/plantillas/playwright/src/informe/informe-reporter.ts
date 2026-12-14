@@ -34,7 +34,7 @@ interface OpcionesInforme {
   abrir?: boolean;
   /** Datos de contexto que se muestran en la cabecera (ambiente, URL, navegador…). */
   contexto?: Record<string, string>;
-  /** Nombre de la aplicación: se muestra arriba del informe (E2E_PROYECTO). */
+  /** Nombre de la aplicación: se muestra arriba del informe (E2E_NOMBRE_APP). */
   proyecto?: string;
   /** Una frase sobre la aplicación, para el contexto de la IA (E2E_DESCRIPCION_APP). */
   descripcionApp?: string;

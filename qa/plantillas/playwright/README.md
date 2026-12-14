@@ -399,7 +399,7 @@ correr; el molde no lo reemplaza.
 | `E2E_URL_DESA` | URL | La URL del front de `desa` |
 | `E2E_BASE_URL` | URL | Pisa la URL del front (en local, además, no levanta nada solo) |
 | `E2E_RUTA_INICIAL` | ruta (default `/`) | La pantalla que abre el humo |
-| `E2E_PROYECTO` · `E2E_DESCRIPCION_APP` | texto | El nombre que va arriba del informe y la frase de contexto para la IA |
+| `E2E_NOMBRE_APP` · `E2E_DESCRIPCION_APP` | texto | El nombre que va arriba del informe y la frase de contexto para la IA |
 | `E2E_ATRIBUTO_ID` | `data-testid` (default) u otro nombre de atributo | El atributo de identificación (lo fija `DEC-003` al armar la suite) |
 | `E2E_IDIOMA` · `E2E_ZONA_HORARIA` | `es-AR` · `America/Argentina/Buenos_Aires` | Idioma y zona horaria del navegador |
 | `E2E_RUTA_BACK` · `E2E_RUTA_FRONT` | rutas | Dónde están los repositorios del back y del front |

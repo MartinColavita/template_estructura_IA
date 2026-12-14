@@ -42,12 +42,12 @@ usa `node scripts/…` y no `npm run`: la salida queda limpia y anda en PowerShe
 | Qué | Cómo |
 |---|---|
 | Correr una Tarea | `node scripts/evidencia.mjs <número>` con el atajo `--rapido`, `--lento` o `--sin-pantalla`: corre las pruebas con `#<número>` en el título y deja su evidencia. Sale con 0 si todo pasó y con 1 si algo falló: **un 1 es un resultado, no un error de la skill** |
-| Leer la evidencia | `node scripts/evidencia-resumen.mjs <número> --desde <inicio ISO UTC> [--datos-de-prueba] [--sin-adjunto] [--sin-detalle]`, o `--archivo <nombre.json>`: devuelve un JSON con la evidencia, su `titulo`, la `propuestaDeCierre`, `adjuntarRecomendado`, el `comentarioHtml` ya escapado y los `candidatos` |
+| Leer la evidencia | `node scripts/evidencia-resumen.mjs <número> --desde <inicio ISO UTC> [--datos-de-prueba] [--sin-adjunto] [--sin-detalle]`, o `--archivo <nombre.json>`: devuelve un JSON con la evidencia, su `titulo`, la `propuestaDeCierre`, `adjuntarRecomendado`, el `comentarioHtml` y el `comentarioMarkdown` (el mismo comentario, ya escapado, en los dos formatos) y los `candidatos` |
 | Levantar back y front | `node scripts/entorno-local.mjs levantar`, `estado` o `bajar`: mira los puertos conectándose y baja **sólo lo que levantó él** |
 | Cobertura | `node scripts/cobertura.mjs --json --tareas <lista>`: pruebas y pendientes por Tarea, Tareas sin pruebas, selectores rotos y dudosos, y `estados`. Sin IA; sale siempre con 0 |
 | Pruebas sueltas | `node scripts/correr.mjs <atajos> --grep "<selector>"`: deja el informe general, **no la evidencia por Tarea** |
-| Ambientes | `AMBIENTE=local` o `desa` (el desplegado). La evidencia dice `ambienteClave`: `local`, `desa` o `externo` (una URL que no es la del ambiente elegido). Las URLs, en el `ambientes.ts` de la configuración de la suite |
-| Evidencias | Una carpeta por Tarea con un `.html` (el informe autocontenido) y un `.json` por corrida: `borrador/e2e/<número>/`, la que declara el `README.md` de la suite. **Se leen sólo por la terminal, con `evidencia-resumen.mjs`**; **nunca se versionan** |
+| Ambientes | `AMBIENTE=local` o `desa` (el desplegado). La evidencia dice `ambienteClave`: `local`, `desa` o `externo` (una URL que no es la del ambiente elegido). Las URLs: la de `desa` en `E2E_URL_DESA` del `.env`; la de local sale de los puertos (`E2E_PUERTO_FRONT`, `E2E_PUERTO_BACK`); la lógica, en `src/config/ambientes.ts` de la suite |
+| Evidencias | Una carpeta por Tarea con un `.html` (el informe autocontenido) y un `.json` por corrida: `evidencias/<número>/` dentro de la suite (`qa/e2e/evidencias/<número>/`; `E2E_CARPETA_EVIDENCIAS` la cambia), la que declara el `README.md` de la suite. **Se leen sólo por la terminal, con `evidencia-resumen.mjs`**; **nunca se versionan** |
 
 Antes de empezar se leen el `README.md`, el `.env.example` y el de evidencias de la suite. Si contradicen a esta
 skill **en lo técnico** (un comando, un campo, una ruta), **ganan ellos** y se avisa. Las barreras de esta skill

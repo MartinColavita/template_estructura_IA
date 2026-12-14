@@ -116,7 +116,7 @@ export default defineConfig({
         carpeta: 'resultados/informes',
         abrir: process.env.E2E_ABRIR_INFORME !== '0',
         // Si algo falla, la IA elegida analiza la causa probable (una sola llamada, respuesta corta).
-        proyecto: process.env.E2E_PROYECTO?.trim() || undefined,
+        proyecto: process.env.E2E_NOMBRE_APP?.trim() || undefined,
         descripcionApp: process.env.E2E_DESCRIPCION_APP?.trim() || undefined,
         ia: {
           motor: motorIa,

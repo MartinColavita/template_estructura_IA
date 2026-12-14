@@ -26,8 +26,8 @@ Paso 4 de [probar-punta-a-punta](../SKILL.md). Todos los comandos, con la suite 
     - bash: `E2E_BASE_URL=http://localhost:5173 E2E_API_URL=http://localhost:8080 node scripts/entorno-local.mjs levantar`
     - PowerShell: `$env:E2E_BASE_URL='http://localhost:5173'; $env:E2E_API_URL='http://localhost:8080'; node scripts/entorno-local.mjs levantar`
 
-    (Los puertos son los de ejemplo; valen los de `src/config/ambientes.ts` y del `README.md` de la suite.)
-    Espera hasta 5 minutos a que respondan y devuelve `ok`: la llamada necesita ese margen. **Si la terminal la
+    (Los puertos son los de ejemplo; valen `E2E_PUERTO_FRONT` y `E2E_PUERTO_BACK` del `.env` de la suite. `levantar` sólo lanza las piezas que tienen `E2E_COMANDO_BACK` o `E2E_COMANDO_FRONT` en ese `.env`: sin ninguno da SIN DATOS.)
+    Espera hasta 5 minutos (`E2E_ESPERA_BACK_S`) a que respondan y devuelve `ok`: la llamada necesita ese margen. **Si la terminal la
     corta antes, se vuelve a correr `levantar`**: el proceso ya quedó anotado y se reutiliza. Con `ok: false`, se
     lee el registro que indica, se baja con `bajar` y se avisa: no se corre ninguna Tarea.
 - `node scripts/evidencia.mjs <número>` por cada Tarea, con las variables y los atajos del paso 1, **en serie y

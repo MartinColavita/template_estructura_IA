@@ -78,7 +78,8 @@ Obsidian no las muestra (la carpeta de skills está oculta en el vault): se abre
 
 ## Los scripts
 
-- `bin/armar-e2e.py` — el esqueleto de las pruebas de una Historia desde su Gherkin: un test por Escenario, con el título textual, la traza `Historia #id · Escenario` y cada uno marcado sin automatizar; no pisa lo que existe.
+- `bin/armar-suite-e2e.py` — copia el molde de Playwright (`qa/plantillas/playwright/`, una copia fiel de la suite de un proyecto real, sin su negocio) a `qa/e2e/` sin pisar nada, fija el atributo de `DEC-003` y revisa que el molde no traiga datos de nadie. La suite trae el informe en castellano con diagnóstico (también con IA), la evidencia por Tarea en `qa/e2e/evidencias/<Tarea>/` (nunca se versiona), la cobertura de Tareas, el entorno local y un `MANUAL.html`.
+- `bin/armar-e2e.py` — el esqueleto de las pruebas de una Historia desde su Gherkin: un test por Escenario, con el título textual, la traza `Historia #id · Escenario` en un comentario (nunca en un título; el `#id` de la Tarea va en el `describe`, con `--tarea`) y cada uno marcado sin automatizar; no pisa lo que existe.
 - `bin/cobertura-e2e.py` — por Historia y Escenario, qué tiene prueba automatizada, qué es sólo esqueleto y qué no tiene nada; vale para cualquier motor porque lee la traza.
 
 - `bin/repo-e2e.py` — dónde está la suite (`E2E_PROYECTO`, `qa/e2e/`, `qa/<app>-e2e/`).

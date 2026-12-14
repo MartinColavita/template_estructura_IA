@@ -18,7 +18,7 @@ author: "equipo"
 > celda de cada fila de estas tablas (`CLI-001`, `PRO-001`, `CB-001`: dos a cuatro letras, guion, tres cifras).
 >
 > **Este archivo nace con filas de molde.** El proyecto lo completa con sus datos de prueba (los de la suite en
-> `qa/e2e/datos/` tienen que decir lo mismo: `python bin/verificar-datos-de-prueba.py`); lo que todavía no se
+> `qa/e2e/src/datos/` tienen que decir lo mismo: `python bin/verificar-datos-de-prueba.py`); lo que todavía no se
 > sabe queda `⚠ a definir`, con su `P-nnn` en [[pendientes]].
 
 ## Datos de prueba
@@ -39,6 +39,6 @@ author: "equipo"
 ## Cómo se completa
 
 1. Los valores salen del lugar donde el proyecto los crea (un adaptador de prueba del back, una semilla de la base,
-   una fábrica de `qa/e2e/datos/`): se anota en «Dónde vive» **cuál**.
+   una fábrica de `qa/e2e/src/datos/`): se anota en «Dónde vive» **cuál**.
 2. Una persona sin datos reales: documentos, nombres y teléfonos inventados, con marcador (`<documento>`).
 3. Un dato nuevo que una prueba necesita se **pregunta** y se agrega acá con su fila; nunca se inventa en la Tarea.

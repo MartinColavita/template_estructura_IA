@@ -33,8 +33,9 @@ De un `OK` se usa: `evidencia.titulo` (En verde · Con pendientes · Con fallas 
 `verificar`); `evidencia.errores`; `evidencia.advertencias`; `evidencia.archivoHtml` y `evidencia.bytes`;
 `propuestaDeCierre` (`permitida` y, si no, los `motivos`, **tal cual**); `adjuntarRecomendado`;
 `comentarioReducido` (si viene en falso y no es local ni el desplegado con datos de prueba pedidos, **no se
-escribe nada** y se avisa); y `comentarioHtml`, el comentario para la tarjeta, ya escapado, que se postea **tal
-cual**. Si no se va a adjuntar con el comentario completo, se vuelve a pedir el resumen **con los mismos
+escribe nada** y se avisa); y `comentarioHtml` y `comentarioMarkdown`, el mismo comentario para la tarjeta, ya escapado, uno en cada
+formato: se postea **tal cual** el que muestre el tablero de `DEC-006` (el formato que fija [[tablero-autorizado]]:
+HTML o Markdown). Si no se va a adjuntar con el comentario completo, se vuelve a pedir el resumen **con los mismos
 argumentos más `--sin-adjunto`**, para que el comentario no nombre un archivo que no está.
 
 ## 6. La propuesta de cierre (no cierra nada)
@@ -86,7 +87,7 @@ cambia esta skill.
 
    Con el comentario reducido, el diagnóstico de cada falla se le muestra a la persona en el chat, **marcado para
    revisar**, y no sale de ahí.
-4. Por cada tarjeta, el `comentarioHtml` **como se va a ver** y, si va, el archivo que se adjunta, con su tamaño.
+4. Por cada tarjeta, el comentario (`comentarioHtml` o `comentarioMarkdown`) **como se va a ver** y, si va, el archivo que se adjunta, con su tamaño.
    **Si el tablero no permite adjuntar** (su MCP no tiene la herramienta, o es el tablero local), no se adjunta:
    va sólo el comentario con las cifras y el informe queda en la máquina; se dice. Si la tarjeta está congelada
    se dice en criollo: *«Esta tarjeta ya está en el sprint y la tomó alguien: sólo se le puede dejar un
@@ -115,7 +116,7 @@ Por cada tarjeta:
    `evidencia.archivoHtml` (ya es absoluta) y **sin** texto de comentario: el comentario va por
    [[comentar-tarea]]. Nunca se reemplaza ni se borra un adjunto anterior: cada corrida es otro archivo, con su
    fecha.
-3. **Comentar** con [[comentar-tarea]] (el campo del comentario y ningún otro), con el `comentarioHtml` tal cual.
+3. **Comentar** con [[comentar-tarea]] (el campo del comentario y ningún otro), con el comentario del formato del tablero (`comentarioHtml` o `comentarioMarkdown`) tal cual.
 4. **Si el adjunto falla, no se postea el comentario** que dice que se adjuntó: se frena y se avisa. **Si el
    adjunto salió y el comentario falla**, se reintenta **sólo el comentario**.
 

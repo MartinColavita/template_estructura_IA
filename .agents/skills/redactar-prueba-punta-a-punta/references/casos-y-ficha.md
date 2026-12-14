@@ -23,7 +23,7 @@ respuesta, se propone el agregado a la ficha, con la confirmación de siempre. M
 la ficha»). Un identificador que no está en la ficha es HALLAZGO del script aunque haya `⚠`.
 
 **Antes de citar la ficha** se corre `python bin/verificar-datos-de-prueba.py`: compara la ficha con los datos de
-la suite (`qa/e2e/datos/`). Un `HALLAZGO` quiere decir que la ficha o la suite quedaron viejas: se avisa en la
+la suite (`qa/e2e/src/datos/`). Un `HALLAZGO` quiere decir que la ficha o la suite quedaron viejas: se avisa en la
 entrega y no se citan valores que no coinciden. Sin la suite, el chequeo es NO_AUDITABLE y se dice.
 
 ## Casos que no son el feliz

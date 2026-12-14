@@ -51,7 +51,9 @@ la persona**. Si un script de la tabla no está en la suite, es **SIN DATOS** y 
 
 **La traza.** El `describe` lleva `#<N>` de la Tarea (uno solo: la Historia no va en un título) y cada test, la
 regla que verifica al final del título (`[RN-<MOD>-<nnn>]`). Encima de cada test va la traza de
-`bin/cobertura-e2e.py`, en una línea: `// Historia #<id> · Escenario: <título textual del Escenario>`. Conviven.
+`bin/cobertura-e2e.py`, en una línea: `// Historia #<id> · Escenario: <título textual del Escenario>`. Conviven. En un
+`test.fixme`, la traza va **antes** del motivo y **separada por una línea en blanco**: el informe toma como motivo todo el
+`//` pegado arriba del test.
 
 ## Barreras
 

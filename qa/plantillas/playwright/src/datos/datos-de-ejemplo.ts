@@ -1,7 +1,10 @@
 /**
  * Datos de prueba de EJEMPLO. Son FICTICIOS: no son de ninguna persona real y no salen de ningún ambiente.
- * Se reemplazan por los de la aplicación (los de las Notas para QA de la Historia, o los que el back carga en el
- * ambiente de prueba). Si el back cambia esos datos, se actualizan acá.
+ * Coinciden, a propósito, con las filas de molde de la ficha de datos de prueba del Cerebro
+ * (`cerebro-digital/<modulo>/arquitectura/datos-de-prueba.md`: CLI-001, CLI-002, CLI-099, PRO-001, CB-001), para que
+ * `python bin/verificar-datos-de-prueba.py` dé OK en un proyecto recién armado. Se reemplazan por los de la aplicación
+ * (los de las Notas para QA de la Historia, o los que el back carga en el ambiente de prueba) y se actualizan junto con
+ * la ficha: la ficha manda, porque es la que cita una Tarea de punta a punta.
  *
  * Reglas de este archivo:
  * - Nunca datos reales de una persona (PHI): ni un nombre, ni un documento, ni un teléfono, ni una dirección.
@@ -11,10 +14,10 @@
  * - Una clave o un token no va acá: va en el .env (E2E_USUARIO, E2E_CLAVE).
  */
 
-export type Estado = 'activo' | 'cancelado';
+export type Estado = 'activo' | 'baja';
 
 export interface RegistroDePrueba {
-  /** Un identificador inventado, con formato válido y sin significado. */
+  /** El identificador del dato en la ficha de datos de prueba (CLI-001…). */
   identificador: string;
   nombre: string;
   estado: Estado;
@@ -23,27 +26,41 @@ export interface RegistroDePrueba {
 }
 
 export const REGISTROS_DE_PRUEBA = {
-  /** Un registro que el ambiente de prueba tiene cargado y activo. */
+  /** CLI-001: un cliente ficticio, activo. */
   activo: {
-    identificador: 'EJ-0001',
-    nombre: 'Persona de Prueba Uno',
+    identificador: 'CLI-001',
+    nombre: 'PRUEBA, CLIENTE UNO',
     estado: 'activo',
     nota: 'Registro ficticio de ejemplo'
   },
-  /** Un registro que el ambiente de prueba tiene cargado y cancelado. */
-  cancelado: {
-    identificador: 'EJ-0002',
-    nombre: 'Persona de Prueba Dos',
-    estado: 'cancelado',
+  /** CLI-002: un cliente ficticio, dado de baja. */
+  baja: {
+    identificador: 'CLI-002',
+    nombre: 'PRUEBA, CLIENTE DOS',
+    estado: 'baja',
     nota: 'Registro ficticio de ejemplo'
   }
 } as const satisfies Record<string, RegistroDePrueba>;
 
-/** Un identificador con formato válido que no existe en los datos de prueba. */
-export const IDENTIFICADOR_INEXISTENTE = 'EJ-9999';
+/** PRO-001: un profesional ficticio. */
+export const PROFESIONAL_DE_PRUEBA = {
+  identificador: 'PRO-001',
+  nombre: 'PRUEBA, PROFESIONAL UNO'
+} as const;
+
+/** CLI-099: un identificador con formato válido que no existe en los datos de prueba (no se carga en ningún ambiente). */
+export const IDENTIFICADOR_INEXISTENTE = 'CLI-099';
+
+/** CB-001: la carga base común, un turno libre el lunes a las 10:00 con PRO-001. */
+export const CARGA_BASE = {
+  identificador: 'CB-001',
+  profesional: PROFESIONAL_DE_PRUEBA.identificador,
+  dia: 'lunes',
+  hora: '10:00'
+} as const;
 
 /** Cómo nombra el ejemplo cada estado en pantalla (el texto exacto sale de la tarjeta, no del front). */
 export const NOMBRES_DE_LOS_ESTADOS: Readonly<Record<Estado, string>> = {
   activo: 'Activo',
-  cancelado: 'Cancelado'
+  baja: 'De baja'
 };

@@ -66,7 +66,7 @@ suyo. Se avisa en la pregunta 2, en criollo (*«tu configuración apunta a otra 
 saldría como externa y no serviría para proponer un cierre»*), y para esta corrida se pasan las URLs del ambiente
 elegido: en local, `E2E_BASE_URL` y `E2E_API_URL` locales (con `E2E_BASE_URL` definida el motor no levanta nada
 solo, así que **la skill levanta back y front** con `entorno-local.mjs`, paso 4; no se pasan vacías); en el
-desplegado, `E2E_BASE_URL` con la URL de `src/config/ambientes.ts`.
+desplegado, `AMBIENTE=desa` con la URL de `E2E_URL_DESA` (y, si hace falta pisarla, `E2E_BASE_URL` con esa misma).
 
 **Un ambiente que corre contra algo real** (cualquier URL que no sea de esta máquina) se toca **sólo si figura en
 el inventario autorizado** (GATE de SERVIDOR de [[AGENTS]]: `bin/activo-autorizado.py`), por su alias exacto. Si

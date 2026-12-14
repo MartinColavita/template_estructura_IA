@@ -47,9 +47,10 @@ la tabla de arriba) siguen los pasos de esta skill.
 
 ## Dónde viven
 
-`qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones), versionadas en este repositorio (M-045): `tests/` (un archivo por
-Historia), `objetos/` (un objeto por pantalla o por recurso, con los identificadores estables),
-`datos/` (fábricas, sin datos de personas). El plan de [[disenar-pruebas]] es un comentario en la Historia, no un archivo acá. Las
+`qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones), versionadas en este repositorio (M-045). En el molde de Playwright
+(`qa/plantillas/playwright/`): `tests/` (un archivo por Tarea o flujo), `src/paginas/` (un objeto de página por pantalla, con
+los identificadores estables), `src/datos/` (datos ficticios, sin datos de personas) y `src/soporte/` (`fixtures.ts` con `paso()`);
+los otros motores arman sus propias carpetas equivalentes. El plan de [[disenar-pruebas]] es un comentario en la Historia, no un archivo acá. Las
 dependencias se instalan **por proyecto, con la persona** (Playwright, Appium…), nunca se
 vendorizan; el ambiente y las credenciales van por variable de entorno.
 
@@ -73,7 +74,7 @@ vendorizan; el ambiente y las credenciales van por variable de entorno.
    dormir segundos fijos; un Escenario, una prueba, un resultado observable. Al terminar, sacar la marca
    de sin automatizar.
 3. **Datos y estado**: cada corrida arranca de un estado conocido (siembra propia de la suite); los
-   datos salen de `datos/` con marcadores; el usuario de prueba y la URL, del entorno.
+   datos salen de `src/datos/` (en el molde de Playwright) con marcadores; el usuario de prueba y la URL, del entorno.
 4. **Correr contra el ambiente** declarado y mirar el resultado real. Una prueba que «a veces falla»
    se arregla o se saca, no se marca y se sigue.
 5. **Cobertura**:
