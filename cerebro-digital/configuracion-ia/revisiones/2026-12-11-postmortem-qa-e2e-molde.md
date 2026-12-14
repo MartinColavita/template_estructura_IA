@@ -43,7 +43,7 @@ author: "equipo"
 
 | Pendiente | Mejora | Por qué no entró |
 |---|---|---|
-| Compilación TypeScript y `npm install` del molde en un proyecto real | M-108 | Lo instala la persona; la IA no instala nada en esta fase. Queda SIN DATOS |
+| Compilación TypeScript y `npm install` del molde en un proyecto real | M-108 | Lo instala la persona; la IA no instala nada en esta fase. Queda SIN DATOS. **Actualización 2026-12-14:** probado con el «sí» del dueño en una copia temporal: `npm install`, `tsc` y la prueba de humo en OK; con la app apagada, el diagnóstico «ambiente» sale bien |
 | Publicar la evidencia en la tarjeta (con su «sí», G4) | M-108 (fase 2) | Fase siguiente del plan aprobado |
 | Gate de inventario para URLs externas (`bin/activo-autorizado.py`) | M-108 (fase 2) | Fase siguiente del plan aprobado |
 | Diagnóstico con IA dentro del informe; pruebas de escritorio y móvil; skills de referencia | M-108 (fases 2 a 4) | Fuera de la fase 1 por decisión 5 y por alcance |
