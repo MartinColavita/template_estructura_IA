@@ -85,3 +85,13 @@ Una línea por auditoría independiente, con su veredicto (OK · HALLAZGO · SIN
 | 7 (bajo) | Criterios de la Historia con sólo etiquetas en línea daban 0 Escenarios | `detectar_formato` reconoce HTML con etiquetas en línea; caso nuevo |
 | 8 (bajo) | `#1` de la prosa HTML y el encabezado propio `# #2 título` contaban como ids | Ids cortos sólo en Markdown y el encabezado propio se descarta; dos casos nuevos |
 | 9 (bajo) | `probar-auditar-punta-a-punta` dejaba un `aud-md-*` en `%TEMP%` por corrida | Lo borra; se limpiaron los viejos |
+
+**Re-verificada por el mismo auditor independiente (sobre `1ab41b6`): 8 de 9 en OK, la guardia parcial y 4 bajos nuevos, corregidos en `433772e`.**
+
+| # | Hallazgo de la re-verificación | Corrección y prueba |
+|---|---|---|
+| G1 (guardia) | El entorno del tramo de afuera (`AMBIENTE=desa sh -c "npm test"`, `env … bash -c`, `npx dotenv -e … -- sh -c`, `cross-env … sh -c`) no llegaba a lo que se revisa dentro de `-c` | Se arrastran las asignaciones, `env`, `cross-env` y los archivos de `dotenv`/`env-cmd` a la recursión de `-c`, `-Command` y `/c`; 12 formas frenan y 6 que no son corrida o son locales pasan |
+| G2 (guardia) | Con varios `-e`, la guardia dejaba ganar el último; `dotenv-cli` sin `-o` deja ganar el primero y `-v` gana sobre los archivos | Primero gana, `-v` por encima, `-o` el último; de `env-cmd` no se confirma la semántica: se toma el ambiente de cualquiera de sus archivos que no sea local (frena de más, documentado) |
+| G3 (guardia, falso positivo) | Con dos inventarios, `revisar` llamaba a `activo-autorizado.py` sin `--modulo` y frenaba toda corrida al desplegado | La marca guarda el módulo y `revisar` lo pasa; casos con dos inventarios |
+| N4 (docs) | `bin/README.md` y el docstring de `auditar-tarea.py` seguían con «Ambiente (local y desplegado)» | Alineados con `DEC-011` |
+| Menor | Un Markdown con HTML en línea (`<a>`, `<code>`) junto con `###` es ambiguo y da SIN DATOS sin `--formato` | Documentado en `bin/README.md`, en el docstring y en la ayuda del script; caso de prueba. `probar-guardia-punta-a-punta` 388 casos (37 nuevos) |
