@@ -44,7 +44,7 @@ verdad (paso 6); y nunca se cambia un esperado porque la app muestra otra cosa (
 | Datos de prueba | `src/datos/`: los **ficticios** de la ficha [[arquitectura/datos-de-prueba]] (cada uno con su `CLI-nnn`); tienen que coincidir con ella: `python bin/verificar-datos-de-prueba.py`, antes de escribir |
 | Cobertura | `node scripts/cobertura.mjs --json --tareas <N>`: qué pruebas ya tiene la Tarea y los selectores que el front ya no tiene (`selectoresRotos`) |
 | Compilar | `npm run tipos` |
-| Correr | `node scripts/evidencia.mjs <N> --sin-pantalla` (o `--rapido`/`--lento` con pantalla) |
+| Correr | `node scripts/evidencia.mjs <N> --sin-pantalla` (o `--rapido`/`--lento` con pantalla), **dentro de la tanda de preguntas de [[probar-punta-a-punta]]**: la guardia (hook de `.claude/settings.json`) frena toda corrida de la suite sin la marca que esa skill escribe, y la marca no se escribe a mano para destrabar |
 
 Si falta instalarlo (`node_modules`), se remite a la «Instalación» del `README.md` de la suite: instalar es **con
 la persona**. Si un script de la tabla no está en la suite, es **SIN DATOS** y se dice: no se lo reemplaza a mano.

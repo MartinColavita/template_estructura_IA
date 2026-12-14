@@ -368,6 +368,16 @@ def _ordenar_campos(it):
     return salida
 
 
+def _lista_de_etiquetas(valor):
+    """Las etiquetas como lista de textos, venga como venga: una lista, o un texto separado por comas o punto y coma
+    (un items.json escrito a mano). Sin etiquetas: None. Un texto NUNCA se parte por caracteres."""
+    if valor is None:
+        return None
+    partes = re.split(r'[,;]', valor) if isinstance(valor, str) else list(valor) if isinstance(valor, (list, tuple)) else [valor]
+    lista = [str(e).strip() for e in partes if e is not None and str(e).strip()]
+    return lista or None
+
+
 def _cargar(carpeta):
     if not os.path.isdir(carpeta):
         raise Falla(SIN_DATOS, 'SIN DATOS -- no existe la carpeta del lote: ' + carpeta)
@@ -386,6 +396,8 @@ def _cargar(carpeta):
     for it in datos['items']:
         it.setdefault('tipo', None)
         it.setdefault('accion', None)
+        if 'etiquetas' in it:
+            it['etiquetas'] = _lista_de_etiquetas(it['etiquetas'])
     return datos
 
 
@@ -760,7 +772,7 @@ def _chequear_punta_a_punta(datos, it):
     existe = it.get('accion') == 'EXISTE'
     if not existe and tarea.titulo_punta_a_punta(tit) and not tarea.es_punta_a_punta(tit, act, eti):
         raise Falla(ARREGLAR, 'lote: ' + clave + ' tiene titulo de prueba de punta a punta y no '
-                    'tiene la etiqueta punta-a-punta (etiquetas: ' + (', '.join(eti) if eti else 'faltan --etiquetas') +
+                    'tiene la etiqueta punta-a-punta (etiquetas: ' + (', '.join(_lista_de_etiquetas(eti) or []) or 'faltan --etiquetas') +
                     '): el criterio unico son las dos cosas. Pasa --etiquetas punta-a-punta, o cambia '
                     'el titulo si no es de punta a punta.')
     if not existe and tarea.menciona_punta_a_punta(tit):
@@ -831,8 +843,7 @@ def _cmd_item(a):
     if actividad is not None:
         it['actividad'] = str(actividad).strip() or None
     if etiquetas is not None:
-        lista = re.split(r'[,;]', etiquetas) if isinstance(etiquetas, str) else list(etiquetas)
-        it['etiquetas'] = [str(e).strip() for e in lista if str(e).strip()] or None
+        it['etiquetas'] = _lista_de_etiquetas(etiquetas)
     if a.id is not None:
         it['id'] = _id(a.id)
     if a.flujo is not None:
@@ -1271,7 +1282,7 @@ def cmd_auditar(a):
             if it.get('titulo'):
                 args += ['--titulo', it.get('titulo')]
             if it.get('etiquetas'):
-                args += ['--etiquetas', ','.join(it.get('etiquetas'))]
+                args += ['--etiquetas', ','.join(_lista_de_etiquetas(it.get('etiquetas')) or [])]
             if it.get('actividad'):
                 args += ['--actividad', it.get('actividad')]
         elif it.get('tipo') == 'Historia':

@@ -31,8 +31,18 @@ Un tramo con `--list` no se frena (la opción d de la skill lista antes de pregu
 tramos del mismo comando, sí. Lo que va entre comillas después de `--command`, `-Command`, `-c` o
 `/c` (una terminal de Orca, `bash -c`, `powershell -Command`) se revisa como otro comando.
 
-Límite conocido: un comando que corre un script propio (un .ps1 o un .sh que adentro llama a
-Playwright) no se ve. La skill no hace eso, y la regla es entrar por la skill.
+Se siguen los `cd` (y `pushd`, `Set-Location`, `cd /d`) encadenados del propio comando para saber en qué carpeta cae
+cada tramo (`cd qa && cd e2e && npx playwright test`), y se reconocen `npm exec|x playwright test`, `npm -w|--workspace`,
+`npx -p <paquete> playwright test` y el binario `node_modules/.bin/playwright test`.
+
+Límites conocidos (lo que esta guardia NO ve; la regla sigue siendo entrar por la skill):
+  - un comando que corre un script propio (un .ps1 o un .sh que adentro llama a Playwright) o un script de package.json
+    con otro nombre que `test` o `evidencia` (`npm run e2e`, `make e2e`, `docker run …`);
+  - un `cd` a una carpeta que sale de una variable (`cd $SUITE`), de una sustitución (`cd $(…)`) o hecho dentro de un
+    subshell o una función, y un alias de la terminal;
+  - `pnpm --filter <nombre>`, `yarn workspace <nombre>` y `npm -w <nombre-del-paquete>`: el nombre de un paquete no es
+    una carpeta, así que no se sabe si es la suite (fuera de la suite, mientras el comando y la carpeta de trabajo no sean
+    la suite, no se frena).
 
 Códigos de `revisar`: 0 deja pasar; 2 frena (Claude Code muestra el motivo de stderr al modelo).
 Si el JSON del hook no se entiende, deja pasar: una guardia rota no puede frenar todos los
@@ -42,6 +52,7 @@ comandos. Si el motor falla de otra forma, el envoltorio .sh frena lo que parece
 import datetime as dt
 import json
 import os
+import posixpath
 import re
 import shlex
 import sys
@@ -90,18 +101,24 @@ def _sin_opciones(tokens):
 
 
 # Opciones de npm, pnpm y yarn que cambian la carpeta donde corre el comando (con su valor al lado o con "=").
-_CARPETA_OPCION = ("--prefix", "--dir", "--cwd")  # y -C (pnpm), que distingue mayusculas de -c
+_CARPETA_OPCION = ("--prefix", "--dir", "--cwd", "--workspace")  # y -C (pnpm) y -w (npm), que se miran aparte
+_CD = {"cd", "chdir", "pushd", "set-location", "sl"}
 
 
-def _separar_carpeta(resto):
+def _separar_carpeta(resto, programa=""):
     """(argumentos sin opciones, carpeta que pide el comando o None). `npm --prefix qa/e2e test` corre en qa/e2e aunque
-    el valor de la opcion sea lo primero que queda despues de sacar las opciones."""
+    el valor de la opcion sea lo primero que queda despues de sacar las opciones. `npm -w qa/e2e test` es un workspace de
+    npm (en pnpm, -w no lleva valor). `npx -p <paquete> playwright test`: el paquete no es un argumento."""
     carpeta, args, i = None, [], 0
     while i < len(resto):
         t = resto[i]
         bajo = t.lower()
-        if (bajo in _CARPETA_OPCION or t == "-C") and i + 1 < len(resto):
+        con_valor = bajo in _CARPETA_OPCION or t == "-C" or (t == "-w" and programa == "npm")
+        if con_valor and i + 1 < len(resto):
             carpeta, i = resto[i + 1], i + 2
+            continue
+        if bajo in ("-p", "--package") and programa in ("npx", "pnpx") and i + 1 < len(resto):
+            i += 2
             continue
         igual = next((o for o in _CARPETA_OPCION if bajo.startswith(o + "=")), None)
         if igual:
@@ -111,6 +128,26 @@ def _separar_carpeta(resto):
             args.append(t.lower())
         i += 1
     return args, carpeta
+
+
+def _cd_a(tramo):
+    """La carpeta a la que cambia un tramo `cd X` (o pushd, Set-Location, cd /d X), o None si no es un cd o no se sabe."""
+    if not tramo or tramo[0].lower() not in _CD:
+        return None
+    args = [t for t in tramo[1:] if not t.startswith("-") and t.lower() != "/d"]
+    return args[0] if args else None
+
+
+def _carpeta_tras_cd(actual, destino):
+    """La carpeta de trabajo despues de un `cd destino`, sin tocar el disco (rutas de Windows o de Linux)."""
+    destino = destino.replace("\\", "/")
+    base = (actual or "").replace("\\", "/")
+    if re.match(r"^([A-Za-z]:)?/", destino) or destino.startswith("~"):
+        junta = destino
+    else:
+        junta = (base.rstrip("/") + "/" + destino) if base else destino
+    unida = posixpath.normpath(junta) if junta else ""
+    return unida if unida != "." else base
 
 
 def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
@@ -126,12 +163,14 @@ def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
     programa, resto = _programa(tramo[0]), tramo[1:]
     if programa == "corepack" and resto:
         return _tramo_es_corrida(resto, contexto_e2e, contexto_cwd)
-    args, carpeta = _separar_carpeta(resto)  # en Windows, NPX PLAYWRIGHT TEST corre igual
+    args, carpeta = _separar_carpeta(resto, programa)  # en Windows, NPX PLAYWRIGHT TEST corre igual
     if carpeta is not None:
         solo_aqui = carpeta.replace("\\", "/").rstrip("/") in (".", "")
         contexto_e2e = contexto_cwd if solo_aqui else _es_contexto_e2e(carpeta)
     if not contexto_e2e:
         return False
+    if programa == "playwright" and args[:1] == ["test"]:  # node_modules/.bin/playwright test
+        return True
     if programa == "node" and args:
         destino = args[0].replace("\\", "/")
         if _SCRIPT_E2E.search(destino):
@@ -146,6 +185,8 @@ def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
             return True
         return bool(programa in ("pnpm", "yarn") and args[:1] == ["run"] and args[1:2] and re.match(r"^(test|evidencia)\b", args[1]))
     if programa == "npm" and args:
+        if args[0] in ("exec", "x") and args[1:2] and args[1].startswith("playwright") and args[2:3] == ["test"]:
+            return True
         if args[0] in ("test", "t", "tst"):
             return True
         return bool(args[0] in ("run", "run-script") and args[1:2] and re.match(r"^(test|evidencia)\b", args[1]))
@@ -169,8 +210,8 @@ def es_corrida(comando, carpeta="", _profundidad=0):
     """
     if not comando or _profundidad > 3:
         return False
-    contexto_cwd = _es_contexto_e2e(carpeta or "")
-    contexto_e2e = _es_contexto_e2e(comando) or contexto_cwd
+    actual = carpeta or ""  # la carpeta de trabajo, que un `cd` del propio comando va cambiando
+    en_comando = _es_contexto_e2e(comando)
     sin_heredocs = _HEREDOC.sub("", comando)
     try:
         tokens = _tokens(sin_heredocs)
@@ -183,8 +224,12 @@ def es_corrida(comando, carpeta="", _profundidad=0):
             if es_corrida(tokens[i + 1], carpeta, _profundidad + 1):
                 return True
         if t in _SEPARADORES or set(t) <= set("();<>|&"):
-            if _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd):
+            contexto_cwd = _es_contexto_e2e(actual)
+            if _tramo_es_corrida(tramo, en_comando or contexto_cwd, contexto_cwd):
                 return True
+            destino = _cd_a(tramo)
+            if destino is not None:
+                actual = _carpeta_tras_cd(actual, destino)
             tramo = []
         else:
             tramo.append(t)

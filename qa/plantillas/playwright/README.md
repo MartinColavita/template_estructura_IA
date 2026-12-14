@@ -80,6 +80,13 @@ Las versiones de `package.json` van **fijadas** (sin `^`) y `.npmrc` trae `save-
 npm test
 ```
 
+> **La guardia.** En un proyecto con Claude Code, el repositorio trae un hook (`bin/guardia-punta-a-punta.sh`) que frena toda
+> corrida de la suite —`npm test`, `npm run evidencia`, `node scripts/evidencia.mjs`, `scripts/correr.mjs`, `npx playwright
+> test`— cuando el comando o la carpeta de trabajo son los de la suite (`qa/e2e/`), mientras no haya una marca vigente. La
+> marca la escribe la skill `probar-punta-a-punta` cuando termina su tanda de cinco preguntas (qué corro, ambiente, pantalla,
+> IA, informe) y se borra al terminar. **Así se destraba: contestando esas preguntas**, no escribiendo la marca a mano. Listar
+> (`--list`), `npm run tipos` y los scripts que no corren Playwright no se frenan; fuera de Claude Code no hay guardia.
+
 Con `AMBIENTE=local` (el default), si el `.env` trae los comandos del back y del front, Playwright **los levanta solos**
 si no están arriba, corre las pruebas con el navegador a la vista, los baja al terminar y abre el informe.
 La primera levantada del back puede tardar un minuto o más, según su stack.

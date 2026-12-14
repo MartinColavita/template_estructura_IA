@@ -38,8 +38,8 @@ Relacionados: [[plantillas/tarea]] · [[checklists/checklist-tarea-punta-a-punta
 Una Tarea es de prueba de punta a punta **si y sólo si** cumple las dos:
 
 1. **Etiqueta** `punta-a-punta` (la señal que existe en todo tablero). Un tablero que tenga un campo de actividad y lo
-   declare en [[tablero-autorizado]] puede usar en su lugar `Actividad = Testing`; sin esa declaración, la actividad no
-   cuenta.
+   declare en [[tablero-autorizado]] puede usar en su lugar `Actividad = Testing` (`bin/auditar-tarea.py … --actividad Testing`). El script acepta esa forma
+   siempre que se la pasen: las skills sólo la pasan si el tablero la declara, y sin esa declaración usan la etiqueta.
 2. **Título** = `Prueba de punta a punta: <flujo>`. Se acepta con el prefijo de módulo de la plantilla general
    adelante (`Reservas - Prueba de punta a punta: <flujo>`).
 

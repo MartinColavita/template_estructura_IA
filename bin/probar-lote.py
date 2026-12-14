@@ -350,6 +350,29 @@ def probar(base):
                        '--actividad', 'Testing')
     chequeo('punta a punta: en un tablero con campo de actividad, Actividad Testing reemplaza a la etiqueta '
             '(pero entonces es la segunda para el padre y frena)', (c != 0, 'segunda' in out), (True, True))
+    # Un items.json escrito a mano con las etiquetas como texto: se normaliza al leer, nunca se parte por caracteres.
+    lm = cargar_lote()
+    chequeo('etiquetas: _lista_de_etiquetas acepta lista, texto con comas o punto y coma, y vacio',
+            (lm._lista_de_etiquetas('punta-a-punta, tema'), lm._lista_de_etiquetas(['a', ' b ', '']),
+             lm._lista_de_etiquetas('a;b'), lm._lista_de_etiquetas(''), lm._lista_de_etiquetas(None)),
+            (['punta-a-punta', 'tema'], ['a', 'b'], ['a', 'b'], None, None))
+    LH = os.path.join(raiz, 'lote-a-mano')
+    os.makedirs(LH)
+    with open(os.path.join(LH, 'items.json'), 'w', encoding='utf-8') as f:
+        json.dump({'lote': {}, 'items': [
+            {'clave': 'H-01', 'tipo': 'Historia', 'accion': 'ALTA', 'titulo': 'Reservar'},
+            {'clave': 'T-01', 'tipo': 'Tarea', 'accion': 'ALTA', 'titulo': TIT_PAP, 'padre': '[H-01]',
+             'etiquetas': 'reservas'}]}, f)
+    datos = lm._cargar(LH)
+    chequeo('etiquetas: un items.json a mano con un texto se lee como lista de una etiqueta',
+            datos['items'][1]['etiquetas'], ['reservas'])
+    try:
+        lm._chequear_punta_a_punta(datos, datos['items'][1])
+        mensaje = ''
+    except Exception as e:  # Falla del lote
+        mensaje = str(e)
+    chequeo('etiquetas: el frenado de un titulo de punta a punta sin la etiqueta muestra "reservas", no r, e, s...',
+            ('etiquetas: reservas)' in mensaje, 'r, e, s' in mensaje), (True, False))
     c, out, _ = correr('item', LP, '--clave', 'T-02', '--tipo', 'Tarea', '--accion', 'ALTA',
                        '--titulo', 'Prueba de punta a punta: reservar otra vez', '--padre', '[H-01]',
                        '--etiquetas', 'punta-a-punta')

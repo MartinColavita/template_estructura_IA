@@ -129,6 +129,44 @@ OTRO_PROYECTO = [
 for c in OTRO_PROYECTO:
     esperar(f"no es corrida (otro proyecto, sin carpeta): {c}", g.es_corrida(c), False)
     esperar(f"no es corrida (otro proyecto, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+# Re-auditoria: `cd` encadenados, `npm exec`, `-w`, `npx -p` y el binario de Playwright directo.
+OTRAS_FORMAS = [
+    "cd qa && cd e2e && npx playwright test",
+    "cd qa; cd e2e; npx playwright test tests/humo.spec.ts",
+    "cd qa/ && cd e2e && npm test",
+    'cd C:/x/proyecto && cd qa && cd mi-app-e2e && node scripts/correr.mjs --lento',
+    "pushd qa/e2e && npx playwright test",
+    "Set-Location qa; Set-Location e2e; npx playwright test",
+    "cd qa/e2e && cd ../e2e && npx playwright test",
+    "npm exec playwright test",
+    "npm exec -- playwright test --grep humo",
+    "npm x playwright test",
+    "npm -w qa/e2e test",
+    "npm --workspace qa/e2e run evidencia -- 12",
+    "npm --workspace=qa/e2e test",
+    "npx -p @playwright/test playwright test",
+    "npx --package @playwright/test playwright test",
+    "node_modules/.bin/playwright test",
+    "./node_modules/.bin/playwright test --grep humo",
+    "C:/x/proyecto/qa/e2e/node_modules/.bin/playwright.cmd test",
+]
+for c in OTRAS_FORMAS:
+    esperar(f"es corrida (cd encadenado, npm exec, -w, npx -p, binario) parado en la suite: {c}", g.es_corrida(c, E2E), True)
+    if "qa/e2e" in c or "cd e2e" in c or "mi-app-e2e" in c or "e2e" in c:
+        esperar(f"es corrida (la suite sale del comando) desde la raiz: {c}", g.es_corrida(c, "C:/x/proyecto"), True)
+SOLO_EN_LA_SUITE = [c for c in OTRAS_FORMAS if "e2e" not in c]
+for c in SOLO_EN_LA_SUITE:
+    esperar(f"no es corrida (mismo comando, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+# Un cd a otro proyecto saca el comando de la suite, aunque el cwd del hook sea la suite; y volver a la suite lo entra.
+esperar("parado en la suite, cd a otro proyecto y Playwright", g.es_corrida("cd ../../front/app && npx playwright test", E2E), False)
+esperar("parado en la suite, cd .. dos veces a otro proyecto", g.es_corrida("cd .. && cd .. && cd front && npx playwright test", E2E), False)
+esperar("parado en la suite, cd ../../front/app y de vuelta a la suite", g.es_corrida("cd ../../front/app && cd ../../qa/e2e && npx playwright test", E2E), True)
+esperar("cd a otro proyecto y npm --prefix a la suite", g.es_corrida("cd front/app && npm --prefix ../../qa/e2e test"), True)
+esperar("npm -w en otro proyecto", g.es_corrida("npm -w front/app test", E2E), False)
+esperar("pnpm -w (workspace root, sin valor) parado en la suite sigue siendo la suite", g.es_corrida("pnpm -w exec playwright test", E2E), True)
+esperar("npx -p no se confunde con la carpeta", g.es_corrida("npx -p @playwright/test playwright test", "C:/x/proyecto/front/app"), False)
+esperar("el binario de Playwright con --list no se frena", g.es_corrida("./node_modules/.bin/playwright test --list", E2E), False)
+esperar("playwright install no es una corrida", g.es_corrida("./node_modules/.bin/playwright install chromium", E2E), False)
 # Parado en la suite, el prefijo que apunta a otro lado no es la suite; y "--prefix ." es la carpeta de trabajo.
 esperar("parado en la suite, --prefix a otro proyecto", g.es_corrida("npm --prefix ../../front/app test", E2E), False)
 esperar("parado en la suite, --prefix .", g.es_corrida("npm --prefix . test", E2E), True)

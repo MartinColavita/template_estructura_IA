@@ -153,7 +153,7 @@ def menciona_punta_a_punta(titulo):
 
 def parece_punta_a_punta(doc):
     """True si el html tiene las secciones propias de la plantilla de punta a punta ("Ambiente" y
-    "Datos de prueba"): sirve para avisar cuando se audita sin --titulo ni --actividad."""
+    "Datos de prueba"): sirve para avisar cuando se audita sin --titulo ni --etiquetas."""
     h3 = [n(re.sub(r'<[^>]+>', '', x)).lower() for x in re.findall(r'<h3\b[^>]*>(.*?)</h3\s*>',
                                                                   doc or '', re.I | re.S)]
     return any(x.startswith('ambiente') for x in h3) and any(x.startswith('datos de prueba')
