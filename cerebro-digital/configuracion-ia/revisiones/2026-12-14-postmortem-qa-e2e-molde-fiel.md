@@ -1,0 +1,160 @@
+---
+id: 2026-12-14-postmortem-qa-e2e-molde-fiel
+tipo: revision
+estado: F-Draft
+modulo: general
+title: "Postmortem: molde de pruebas de punta a punta, copia fiel del origen y sin negocio (M-108, fases 2 a 4)"
+description: Cierre del lote M-108 (fases 2 a 4): el molde simplificado de la fase 1 se reemplaza por una copia fiel de la suite de Playwright de un proyecto real, sin su negocio (instalado y corrido de verdad), más las 4 skills de punta a punta y sus piezas de bin/ que hizo otro worker, integradas y con las costuras cerradas; dos rondas de auditoría independiente, y al cierre lo mejor del molde de la fase 1 portado a la copia fiel.
+tags: [revisiones, postmortem, M-108, qa, playwright]
+mejoras: [M-108]
+last_updated: 2026-12-14
+author: "equipo"
+---
+
+# Postmortem — molde de pruebas de punta a punta, copia fiel (fases 2 a 4)
+
+> Escrito al cerrar el lote, con lo que pasó. Premortem del mismo tema: `2026-12-14-premortem-qa-e2e-molde-fiel.md`.
+
+## Qué se planeó y qué pasó
+
+| Mejora | Qué se planeó | Qué pasó (con números) | Estado final en mejoras.md |
+|---|---|---|---|
+| M-108 | Reemplazar el molde de la fase 1 por una copia fiel de la suite de origen, sin negocio: misma estructura, mismos comandos, mismo informe, con IA, entorno local, cobertura, MANUAL y reglas de escribir pruebas; adaptar `armar-suite-e2e.py`, `armar-e2e.py` y sus pruebas | Molde de 42 archivos (la fase 1 tenía 23), con los 14 `npm run` del origen. Grep de los términos del negocio y del cliente sobre `qa/`: 0 coincidencias. Instalado de verdad en `borrador/prueba-molde/`: `npm install`, `npm run tipos` sin errores, `npm run listar` (2 pruebas del molde), `humo` en verde con el navegador visible y sin pantalla, informe en `resultados/informes/<fecha>/index.html` y `ultimo.html`, `npm run evidencia -- 12` (HTML + JSON), `npm run cobertura` (con un front de mentira: selectores, pantallas e identificadores), `entorno-local` (levantar, estado y bajar, sólo lo que levantó), webServer con el back y el front del `.env`, y una corrida con el diagnóstico y el resumen de Claude haiku (8 s). El CSS y el visor de capturas del informe son idénticos byte a byte a los de un informe del origen. `probar-armar-suite-e2e`: 29 casos (eran 25). `probar-armar-e2e`: 23 (eran 17). `probar-cobertura-e2e`: 8 (eran 6). `verificar-skills` en OK | aplicada 2026-12-14 (fases 2 a 4) · auditada (HALLAZGO, corregidos; ver «Auditorías hechas») |
+| M-108 (parte de las skills, otro worker) | Cuatro skills (`pruebas-punta-a-punta`, `redactar-`, `escribir-` y `probar-punta-a-punta`) sin el negocio ni el tablero de un proveedor, con su guardia, `repo-e2e.py`, el modo de punta a punta de `auditar-tarea.py`, `verificar-datos-de-prueba.py`, el renglón de `lote.py`, la plantilla, el checklist, la ficha de datos de prueba y `DEC-011` en ⚠ | 43 skills en total; `verificar-skills` OK (151 `SKILL.md`, 0 hallazgos), `puerta-skills --verificar` OK; `probar-guardia` 56 casos, `probar-auditar-punta-a-punta` 38, `probar-repo-e2e`, `probar-verificar-datos-de-prueba`, `probar-lote` 131 y las demás de `bin/` en OK; grep de negocio sobre lo agregado: 0 coincidencias. Sin ninguna corrida real de la suite (el molde todavía no existía en su rama) | misma fila (una sola) |
+
+## Qué se descartó y por qué
+
+- **Poner el `#<id>` de la Historia en el `describe`, como hacía el esqueleto de la fase 1.** Se descartó: la cobertura, la evidencia y el reporter del origen cuentan como Tarea cada `#<número>` de un título, así que la Historia 7 se habría contado como la Tarea 7. La Historia va en un comentario sobre cada test (lo que ya leía `bin/cobertura-e2e.py`) y la Tarea en el `describe`.
+- **Copiar `skills/`, `scripts/sincronizar-skills.mjs`, `scripts/pre-commit.mjs` y `.githooks/`.** Existían porque la suite del origen es un repositorio aparte: en el template la suite vive en `qa/e2e/`, las skills están en `cerebro-digital/configuracion-ia/skills/` y los hooks son los del repositorio.
+- **Mantener `levantar-back.mjs` con Maven y Quarkus.** Es de un stack y arma un `pom` aparte para esquivar un problema de ese back: quedó genérico (corre el comando del `.env`) y la receta de Maven va como ejemplo en el README.
+- **Copiar `.npmrc` con el registro interno, `renovate.json` y `package-lock.json`.** Son del cliente o los genera la instalación. Queda `.npmrc` con `save-exact=true`.
+- **Que un script del molde publique en el tablero.** `evidencia-resumen.mjs` arma el comentario en HTML y en Markdown (para el formato que muestre el tablero de `DEC-006`) y no escribe: publicar es de las skills, con su «sí».
+- **Mantener Edge como navegador por defecto, como en el origen.** Se descartó: no está en todas las máquinas ni en todos los sistemas. El default pasó a `chromium`, el que baja `npx playwright install chromium`; Edge y Chrome quedan por `E2E_CANAL`.
+
+## Qué salió mal y su causa
+
+| Qué salió mal | Causa (no una persona) | Cómo se evita la próxima |
+|---|---|---|
+| El renombre de dos identificadores internos del informe (el grep de términos del negocio los encontraba por su raíz) dejó una referencia sin cambiar y `npm run tipos` dio un error | Se cambió con una búsqueda de texto en cada archivo, sin compilar después | Se compiló en la instalación real y el error apareció antes del commit: `npm run tipos` es parte de la salida del lote |
+| Un `\f` de una ruta de Windows (`..\..\front`) dentro de un texto de Python quedó como un salto de página dentro del `MANUAL.html` | El texto del script no era crudo | Se buscó el carácter en el archivo generado y se corrigió; el control de caracteres de control del hook lo habría frenado igual |
+| Una variable del origen coincidía con el grep porque contiene, en medio de un nombre común, una subcadena corta del nombre del cliente | El término del cliente es una subcadena de palabras comunes | Se renombró a `conDatosPrueba`: el grep da 0 y no se tapó con una excepción |
+| `npm run cobertura` marcó un selector roto («…») que no existía | La expresión que busca `locator('#…')` leyó un comentario del Page Object de ejemplo | Se reescribió el comentario sin esa forma; los comentarios del ejemplo no llevan literales de selector |
+| La lista de exclusión de `armar-suite-e2e.py` incluía `evidencias`, y con la copia fiel esa carpeta trae un `README.md` que sí es del molde | La lista de la fase 1 asumía que `evidencias/` sólo tenía lo que deja una corrida | `de_corrida()`: de `evidencias/` sólo se copia su README, con casos propios; `.back-local` y los `.html` también entran en la lista y en la revisión |
+| El README y el MANUAL nombraban el valor alternativo del atributo de `DEC-003` con su nombre propio, que se leía como un atributo fijo del cliente | Se describió el valor alternativo con su nombre en vez de decir que lo fija `DEC-003` | En el molde se habla de «el atributo de identificación (`data-testid` por defecto)»; el nombre alternativo queda sólo en `bin/` y en `DEC-003` |
+
+## Lo que dejó la integración de las dos partes
+
+Se juntaron en una rama dos trabajos hechos en paralelo desde `eedb59e`, sin conflictos de texto; las costuras estaban en los supuestos de cada lado:
+
+| Costura | Qué pasaba | Cómo se cerró |
+|---|---|---|
+| Carpeta de la evidencia | Las skills decían `borrador/e2e/<Tarea>/` (el diseño de la fase 1); el molde fiel la deja en `evidencias/<Tarea>/` de la suite, ignorada por git | Las skills y los documentos dicen `qa/e2e/evidencias/<Tarea>/` (`E2E_CARPETA_EVIDENCIAS`) |
+| Estructura de la suite | `automatizar-e2e` seguía nombrando `objetos/` y `datos/` | Ahora `src/paginas/`, `src/datos/` y `src/soporte/` |
+| Formato del comentario | Las skills sólo conocían `comentarioHtml` | Usan `comentarioHtml` o `comentarioMarkdown`, el que muestre el tablero de `DEC-006` |
+| `E2E_PROYECTO` | Significaba la ruta de la suite para `repo-e2e.py` y la guardia, y también el nombre de la aplicación del informe en el molde | El del molde pasó a `E2E_NOMBRE_APP`; `E2E_PROYECTO` queda sólo como la ruta de un repositorio propio de QA |
+| Datos de ejemplo | Los del molde (`EJ-0001`…) no estaban en la ficha, y `verificar-datos-de-prueba.py` daba HALLAZGO en un proyecto recién armado | Los datos de ejemplo son los de la ficha del molde (`CLI-001`, `CLI-002`, `CLI-099`, `PRO-001` —al cierre, `RES-001`—, `CB-001`); da OK, con un caso en `probar-armar-suite-e2e.py` |
+| Traza y motivo del `test.fixme` | El informe toma como motivo todo el `//` pegado arriba del test: la traza de la Historia, pegada, se habría leído como parte del motivo | En un `test.fixme` la traza va antes y separada por una línea en blanco (ya estaba así en el ejemplo del molde; ahora lo dice `escribir-pruebas-punta-a-punta`) |
+
+**La guardia frenó la verificación del molde.** Ya integrado el hook de `probar-punta-a-punta`, `npx playwright test` y `npm run evidencia` en la carpeta de prueba (`borrador/prueba-molde/`) salieron con «FRENADO por la guardia de las pruebas de punta a punta»: toda corrida de una suite exige la marca que escribe la skill con las cinco respuestas de la persona, y la guardia dice que no se escribe para destrabar. Quien verificaba no la escribió ni buscó otra forma de lanzar Playwright: preguntó a quien coordina, que contestó con la autorización del dueño de la verificación (ambiente local, sin pantalla, IA apagada, sin abrir el informe, la Tarea 12, servidor local trivial, sólo esa carpeta, sin publicar nada). Con esa respuesta se corrió `bash bin/guardia-punta-a-punta.sh marcar`, se corrió el humo y la evidencia (ambas en verde) y se borró la marca con `limpiar` (`estado`: «sin marca vigente»). Ese freno era el de la guardia de entonces, que frenaba cualquier Playwright. Desde `5ee78a0` sólo frena una corrida de la suite (el comando o la carpeta son `qa/e2e`, `qa/<app>-e2e` o `E2E_PROYECTO`): una copia del molde fuera de `qa/` ya no se frena, y una corrida dentro de la suite sigue necesitando la marca, con respuestas de una persona, que se borra al terminar. `--list`, `npm run tipos` y los scripts que no corren Playwright no se frenan.
+
+Del lado de las skills, el proceso dejó tres cosas más: descripciones de tres skills pasaban de 1024 caracteres (se acortaron), la sonda de referencias marcó tres rutas (se reescribieron) y `probar-arrancar-proyecto` falla con archivos nuevos sin commitear (se corre después de commitear).
+
+## Qué se aprendió
+
+- Una copia fiel se hace copiando archivo por archivo y cambiando sólo lo que nombra al negocio; reescribir «con las mismas ideas» (la fase 1) dejó un informe de 134 líneas contra las 732 del origen. Comparar el HTML generado contra uno del origen (CSS y visor idénticos) es la prueba de que no se perdió función.
+- Dos trazas sólo conviven si una vive en los títulos y la otra en los comentarios; la prueba que cruza `armar-e2e.py`, `cobertura.mjs` y `cobertura-e2e.py` es la que lo garantiza.
+- Dos trabajos en paralelo sobre un mismo contrato (rutas, variables, formatos) se integran sin conflictos de texto y con costuras de significado: conviene listar el contrato que cada lado asume y confirmarlo contra el código del otro, no sólo juntar las ramas.
+- Un grep de términos del negocio que usa subcadenas cortas encuentra nombres comunes: conviene correrlo seguido durante la copia, no sólo al final.
+
+## Qué queda pendiente
+
+| Pendiente | Mejora | Por qué no entró |
+|---|---|---|
+| Que un script haga cumplir el inventario de ambientes antes de correr contra uno que no es de esta máquina. La fase 3 está hecha e integrada (`58a7ed5`, desde `m108-skills-e2e`): publicar la evidencia en el tablero con su «sí» (G4) es de `probar-punta-a-punta` (`evidencia-resumen.mjs` arma el comentario y no escribe; escribe la skill con los GATEs del tablero), y las skills de referencia existen. Pero el inventario (`bin/activo-autorizado.py`) es **sólo una regla de la skill** (pregunta 2 de `probar-punta-a-punta`, `references/preguntas-y-lista.md`): ningún script lo llama, ni la guardia ni el molde | M-108 | La guardia mira si se contestaron las preguntas, no contra qué ambiente se corre; sumarlo es una mejora aparte |
+| Las recetas de Maven y de .NET del README, la prueba con Chrome (`E2E_CANAL=chrome`) y `npm run informe` en Linux o Mac | M-108 | Sólo se probó Node y en Windows. Edge (`E2E_CANAL=msedge`) se probó en la fase 1 y, al cierre, en la copia fiel (humo y login, ver «Lo que se sumó al cierre»); Chrome, nunca. Las recetas van como ejemplos «sin probar acá» |
+| Medir el ruteo de la puerta con el modelo (`puerta-skills.py --probar-modelo`) y ampliar el corpus de frases de las 4 skills | M-108 | Gasta cuota; no se midió |
+| Ninguna corrida de las skills de punta a punta contra la suite real: la guardia se probó con comandos simulados y el hook, con un JSON a mano (y frenó de verdad la verificación del molde, ver arriba); los scripts del molde sí se corrieron, con una marca autorizada | M-108 | Requieren una sesión de la IA con un tablero; fuera de este lote |
+| Auditar una Tarea de punta a punta en un tablero que muestra Markdown: `auditar-tarea.py` lee HTML (`<h3>`) | M-108 | Fuera de alcance |
+| Confirmar `DEC-011` (pruebas de desarrollo y de un equipo de QA propio; adjunto en una tarjeta congelada) | M-108 | Es una decisión del equipo: queda en ⚠ |
+| Pruebas de escritorio y móvil | M-108 | Fuera del molde de Playwright |
+
+## Lo que se sumó al cierre: lo mejor del molde de la fase 1
+
+Antes de cerrar se comparó, función por función, el molde de la fase 1 (`29b22cb`) con la copia fiel. La base siguió
+siendo la copia fiel; de la fase 1 se portó sólo lo genérico que agregaba algo:
+
+| Función | Fase 1 | Copia fiel | Qué se hizo |
+|---|---|---|---|
+| `E2E_CANAL` | En minúsculas | Tal cual se escribía (`MSEdge` fallaba) | **Portado**: en minúsculas |
+| Corrida EXTERNA en el informe | Franja roja: «los datos pueden ser reales» | Con el mismo amarillo que LOCAL | **Portado**: estilo propio en rojo, con el aviso de que los datos pueden ser reales y que el informe no se comparte ni se adjunta |
+| `E2E_AUTH_MARCA` | Obligatoria | Opcional («alcanza con volver al origen de la app») | **Portado, comprobado antes**: con un servidor local en `127.0.0.1` que redirige al proveedor desde el navegador (como una aplicación de una sola página con una librería OIDC), sin la marca el setup dio verde en 0,6 s y guardó una sesión **sin ninguna cookie**, que se habría reutilizado 8 horas; con la marca esperó el regreso y guardó la cookie. Ahora el setup frena sin la marca |
+| Nombres del login (`manual`/`automatico`) | Genéricos | `oidc-manual`/`oidc-usuario`, con el mismo código | **No se renombró** (las skills, el MANUAL y `qa/README.md` usan `oidc-*`); el README, el `.env.example`, el MANUAL y `automatizar-e2e` aclaran que sirven para cualquier login web |
+| Servidores por variables (`E2E_SERVIDOR_*`) | Uno genérico | `E2E_COMANDO_*`, `E2E_RUTA_*`, salud, la URL del back para el front, variables por pieza y `entorno-local` | No se trajo: la copia fiel hace más, y dos formas de lo mismo confunden |
+| Evidencia | `borrador/e2e/<id>/`, por Historia | `qa/e2e/evidencias/<Tarea>/` | No se trajo: las skills y la guardia usan la de la copia fiel |
+| Velocidad, atajos, `opciones-corrida.mjs`, `armar-suite-e2e.py` | — | Iguales o más completos | Nada que traer |
+| `npm run test:sin-pantalla` | Existía | No | No se trajo: es `node scripts/correr.mjs --sin-pantalla`, que es lo que usan las skills |
+
+Además, el dato de ejemplo `PRO-001` y su carga base venían, palabra por palabra, de la plantilla de Tarea de punta a
+punta del proyecto del cliente, y los dos sustantivos que usaban son términos de su negocio (la suite e2e de origen no
+los nombra; su Cerebro, sí). Pasó a `RES-001` («responsable ficticio», una reserva libre el lunes a
+las 10:00) en el molde (`RESPONSABLE_DE_PRUEBA`), la ficha de datos de prueba, la plantilla, `tabla-de-completitud.md`
+y los textos de `bin/`.
+
+**Cómo se verificó** (en una copia en `%TEMP%` con `npm install` del registro público, contra un servidor trivial en
+`127.0.0.1`, sin pantalla, IA apagada, sin abrir el informe; el servidor se apagó al terminar): `tsc --noEmit` sin
+errores, `playwright test --list` (2 pruebas), el login sin marca frena con su mensaje y no deja sesión, con marca
+guarda la cookie, el humo con `E2E_CANAL=MSEdge` en verde (el informe dice «Microsoft Edge» y franja LOCAL), y con
+`E2E_API_URL` a otra dirección (que no se contacta) el informe sale con la franja EXTERNO en rojo y la IA apagada.
+La corrida contra esa copia no la frena la guardia (no es una suite: está fuera de `qa/`). Un comando largo con
+varias comillas la hizo frenar una vez: fue un **falso positivo** (con comillas que no cerraba, la guardia miraba el
+texto entero sin fijarse en la carpeta, `--list` ni las comillas) y se volvió a correr partido en comandos simples.
+Lo marcó la auditoría del cierre y está corregido (ver «Auditorías hechas»).
+
+## Auditorías hechas
+
+| Qué se auditó | Quién (motor, contexto limpio, sólo lectura) | Veredicto | Qué se hizo |
+|---|---|---|---|
+| M-108 fases 2 a 4: el molde fiel, las 4 skills y sus piezas de `bin/`, y la integración, sobre `dffeced` | Otro agente (Sonnet 5.5, esfuerzo alto), contexto limpio, sólo lectura. La parte de las skills la había hecho un solo agente, sin auditoría independiente | HALLAZGO: 5 medios y 5 bajos (sin fuga de negocio ni del tablero de un proveedor; los verificadores en OK) | Los diez se corrigieron en `5ee78a0` (tabla de abajo) |
+| La corrección de esos diez hallazgos, sobre `HEAD` de las correcciones (`6f29cec`): segunda ronda | Otro agente nuevo (Sonnet 5.5, esfuerzo alto), contexto limpio, sólo lectura | HALLAZGO: ocho resueltos, el 4 y el 6 parciales, y en total 1 medio y 5 bajos pendientes; sin negocio agregado | Los seis se corrigieron en `8e6504b` (tabla de abajo) |
+| La corrección de esa última ronda (`8e6504b`) | La cubrió la auditoría del cierre (fila de abajo), sobre `61343c6` | Incluida en el veredicto de esa auditoría | — |
+| Lo que se sumó al cierre (lo mejor de la fase 1 y `RES-001`), sobre `61343c6` | Otro agente, contexto limpio, sólo lectura | HALLAZGO: 1 medio y 4 bajos | Corregidos en `0b8cf37` (tabla de abajo) |
+| La corrección de esos cinco (`0b8cf37`): re-verificación | Otro agente, contexto limpio, sólo lectura | HALLAZGO: los cinco en OK; el arreglo de la guardia abrió dos agujeros bajos que antes frenaba: `cd qa\e2e && echo "a \"b" && npx playwright test` pasaba (al releer como bash, la `\` de la ruta de Windows se comía y quedaba `qae2e`) y `cd qa/e2e && echo don't --list && npx playwright test` pasaba (en la reserva, `--list` se buscaba en todo el comando) | Corregidos en `af8717f`: antes de releer como bash, la barra que no escapa una comilla ni otra barra pasa a `/`; en la reserva, `--list` cuenta sólo en el tramo de la corrida. `probar-guardia-punta-a-punta` pasó de 217 a 226 casos; los nuevos fallan 6 contra `0b8cf37` |
+| La segunda corrección (`af8717f`): segunda re-verificación | El mismo agente independiente, contexto limpio, sólo lectura | OK: los dos agujeros frenan de nuevo; sus 27 casos y 22 nuevos (rutas con `\` mezcladas con `\"`, `--list` detrás de una tubería, `;` y `&&`) sin fallas; `probar-guardia-punta-a-punta` 226, `verificar-revisiones` y `verificar-staged --todo` en OK | — |
+
+### La auditoría del cierre: qué se hizo
+
+| # | Hallazgo | Qué se hizo (archivo y prueba) |
+|---|---|---|
+| 1 (medio) | Con comillas que no cerraban (un `\"` de bash, un `don't`), la guardia miraba el texto entero con una expresión, sin carpeta, `--list` ni comillas: frenaba un `git commit -m` que nombraba una corrida, o un Playwright en una carpeta de `%TEMP%` | `bin/guardia-punta-a-punta.py`: reintenta la lectura con la barra invertida como en bash; si ni así cierran, mira el texto sólo si el comando o la carpeta son la suite y sin `--list` (límite nombrado en el encabezado y en `bin/README.md`). Fue el freno de esta verificación del cierre |
+| 2 (bajo) | Un `qa/e2e` en cualquier parte del comando volvía suite a todos sus tramos (`cd front && npm test && git commit -m "toca qa/e2e"`) | La suite se busca tramo por tramo, en el tramo o en la carpeta que dejaron los `cd`; el comando de `--command` hereda esa carpeta. `probar-guardia-punta-a-punta` pasó de 202 a 217 casos (los 15 nuevos fallan 10 con la guardia anterior) |
+| 3 (bajo) | Un comentario de `src/informe/resumen.ts` traía tal cual un ejemplo del origen con un término de su negocio | Ejemplo neutro («Buscar el registro»); se repasaron los comentarios del molde idénticos a los del origen y no quedó otro |
+| 4 (bajo) | La sonda de referencias del Doctor no resolvía dos rutas: `src/config/ambientes.ts` (`probar-punta-a-punta`) y `.claude/settings.json` (`escribir-pruebas-punta-a-punta`, la lee sin el punto) | Las dos skills las citan de forma que resuelven o no son rutas; la sonda pasó de 4 rutas sin resolver a 2, las dos de antes de M-108 (`consultar-backlog`, `portafolio`) |
+| 5 (bajo) | El postmortem decía que la guardia alcanzaba a las verificaciones del molde (viejo desde `5ee78a0`) y contaba el freno por comillas como normal; `oidc.setup.ts` nombraba `.auth/sesion.json` | El párrafo dice qué frena hoy; el freno, anotado como falso positivo corregido; el comentario dice `sesion-<ambiente>.json` |
+
+### Los hallazgos de la auditoría y qué se hizo
+
+| # | Hallazgo | Qué se hizo (archivo y prueba) |
+|---|---|---|
+| 1 (medio) | La guardia frenaba un `playwright test` o un `scripts/correr.mjs` de cualquier proyecto, y se esquivaba con `npm --prefix qa/e2e test` | `bin/guardia-punta-a-punta.py`: toda corrida exige que el comando o la carpeta de trabajo sean la suite, y `--prefix`, `--dir`, `-C` y `--cwd` mandan; también `pnpm`, `yarn` y `corepack`. `bin/probar-guardia-punta-a-punta.py` pasó de 56 a 157 casos (frena dentro de la suite y con prefijo; deja pasar Playwright de otro proyecto). `INSTALACION.md` y `bin/README.md` dicen lo mismo |
+| 2 (medio) | El `MANUAL.html`, copiado del origen, decía que adjuntar «se permite aunque la tarjeta esté congelada» y que fuera de local «vos decidís si va a la tarjeta» | Reescrito con la regla del template (fuera de local, reducido y sin adjunto; externo, nunca; congelada, sólo comentario); la misma regla en `evidencias/README.md` |
+| 3 (medio) | El filtro de variables que no llegan al CLI de IA no cubría `E2E_BACK_ENV_*` ni `E2E_FRONT_ENV_*`, que el `.env.example` sugiere usar para la URL de una base | `src/informe/diagnostico-ia.ts`: se suman esas dos y cualquier `E2E_…` con clave, contraseña, secreto o token (`E2E_AUTH` y sus ajustes pasan: no son secretos); el README dice exactamente qué se filtra |
+| 4 (medio) | El criterio único de la Tarea de punta a punta y su plantilla estaban atados a campos de un tablero de un proveedor (Actividad, Esfuerzo original, `Predecessor`, `Related`) | Criterio neutro: título «Prueba de punta a punta: ‹flujo›» y etiqueta `punta-a-punta` (`Actividad = Testing` sólo en un tablero que la declara); `bin/auditoria/tarea.py`, `bin/auditar-tarea.py` (`--etiquetas`), `bin/lote.py` (`--etiquetas`), la plantilla, el checklist, las skills y `tablero-autorizado.md` (filas nuevas por tablero: señal, «depende de», «relacionada con»). `probar-auditar-punta-a-punta` pasó de 38 a 40 casos y `probar-lote` de 131 a 132 |
+| 5 (medio) | `escribir-pruebas-punta-a-punta` manda actualizar «Tarjetas que cubre» y «Pendientes» del README de la suite, y el del molde no los tenía | El README del molde suma «Tarjetas que cubre» y «Pendientes» de la suite, y deja los del molde en «Sobre este molde» |
+| 6 (bajo) | Dos referencias mandaban correr la suite sin decir cómo se pasa la guardia | `auditoria-y-cierre.md` y `playwright.md` dicen que toda corrida entra por la tanda de preguntas de `probar-punta-a-punta`, que escribe la marca |
+| 7 (bajo) | Al `MANUAL.html` le faltaban «Pedidos frecuentes» y la viñeta de las pruebas de QA ajenas | Restauradas, sin ejemplos del negocio |
+| 8 (bajo) | `qa/e2e/.env.local` no estaba ignorado | `.gitignore`: `qa/**/.env.*` y `!qa/**/.env.example`; verificado con `git check-ignore` (`.env`, `.env.local` y `.env.desa` ignorados; `.env.example` y `evidencias/README.md` no) |
+| 9 (bajo) | El sondeo de salud por https aceptaba cualquier certificado | `scripts/entorno-local.mjs`: sólo en `localhost`, `127.0.0.1` y `::1` |
+| 10 (bajo) | Los cambios frente al origen no estaban en un solo lugar | «Cambios respecto del origen» en el README del molde |
+| Menores | Un comentario de `playwright.config.ts` fuera de lugar; `INFORME-ESQUELETO.html` cita un `.ps1` de la guardia que no existe | El comentario, movido. El informe lo arma `bin/generar-informe.py`, que lista por nombre toda pareja `.sh` y `.ps1` de `bin/` y la guardia sólo tiene `.sh`: viene de `develop`, no se tocó el generador |
+
+### La segunda ronda: qué quedaba y qué se hizo
+
+| # | Hallazgo | Qué se hizo (archivo y prueba) |
+|---|---|---|
+| 1 (medio) | El checklist de cierre de la carga seguía con el criterio viejo (`--actividad <Actividad>`) | `cargar-a-azure/references/checklist-de-cierre.md` y el docstring de `tarea.py` pasan a `--etiquetas punta-a-punta`; se buscó en todo el árbol (`git grep -- "--actividad"` y la Actividad `Testing`): sólo quedan los usos que aceptan la Actividad como alternativa y sus casos |
+| 2 (parcial del 6) | La tabla «Correr» de `escribir-pruebas-punta-a-punta` y el README del molde no decían que la corrida pasa por la guardia | Las dos lo dicen, con cómo se destraba (contestando la tanda de preguntas de `probar-punta-a-punta`, no escribiendo la marca a mano) |
+| 3 (bajo) | La guardia dejaba pasar `cd qa && cd e2e && npx playwright test`, `npm exec`, `npm -w`, `npx -p` y el binario `node_modules/.bin/playwright` | `bin/guardia-punta-a-punta.py` sigue los `cd` encadenados y reconoce esas formas; `probar-guardia-punta-a-punta` pasó de 157 a 202 casos. Lo que no cubre (scripts propios, `cd` con variable o subshell, `--filter` y nombres de paquete) está como «límites conocidos» en el encabezado del script y en `bin/README.md` |
+| 4 (bajo, parcial) | El código aceptaba `Actividad = Testing` siempre y la plantilla decía que sin la declaración del tablero no contaba | La plantilla dice lo que hace el código: el script acepta esa forma si se la pasan, y las skills sólo la pasan si el tablero la declara |
+| 5 (bajo) | `tablero-autorizado.md` sumó `Predecessor`, `Related` y `Actividad = Testing` en la columna del tablero de un proveedor | Las tres celdas quedan como «⚠ según el tablero»; no se tocó lo que la ficha ya traía |
+| 6 (bajo) | `lote.py` partía por caracteres unas etiquetas escritas como texto en un `items.json` a mano | `_lista_de_etiquetas` normaliza al leer y en los dos usos; `probar-lote` pasó de 132 a 135 casos |
+

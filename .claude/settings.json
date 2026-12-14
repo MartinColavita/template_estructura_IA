@@ -14,6 +14,18 @@
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
   },
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/bin/guardia-punta-a-punta.sh\" revisar",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [
@@ -71,12 +83,16 @@
     "disenar-pruebas": "name-only",
     "documentar-aplicacion": "name-only",
     "engram-memory-protocol": "name-only",
+    "escribir-pruebas-punta-a-punta": "name-only",
     "estimar-story-points": "name-only",
     "mejorar-ecosistema": "name-only",
     "modern-web-guidance": "name-only",
     "modernizar-slice": "name-only",
     "planificar-lote": "name-only",
     "portafolio": "name-only",
+    "probar-punta-a-punta": "name-only",
+    "pruebas-punta-a-punta": "name-only",
+    "redactar-prueba-punta-a-punta": "name-only",
     "redactar-tarea": "name-only",
     "sincronizar-backlog": "name-only",
     "tomar-tarea": "name-only"

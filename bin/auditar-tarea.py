@@ -2,6 +2,16 @@
 """Auditoria MECANICA de UNA Tarea: lo que se cuenta, lo cuenta este script.
 
     python bin/auditar-tarea.py <tarea.html> [--historia <criterios.html>] [--json] [--salida <archivo>]
+                                [--titulo "<titulo>" --etiquetas <a,b> [--actividad <Actividad>]]
+
+TAREA DE PRUEBA DE PUNTA A PUNTA. Con --titulo y --etiquetas (o --actividad, en un tablero que la declara), si la Tarea
+cumple el criterio unico (titulo "Prueba de punta a punta: <flujo>", con o sin el prefijo de modulo, y la etiqueta
+punta-a-punta; o Actividad = Testing en un tablero con campo de actividad) se audita contra tablero/plantillas/tarea-punta-a-punta.md, con los chequeos E2E-n: Ambiente (local y
+desplegado), Datos de prueba (enlaza la ficha y trae los valores), Carga base, cada test con dato
+concreto, accion, resultado literal y regla (salvo su marca de pendiente declarada en "Datos a
+confirmar": eso queda test.fixme), y la Definicion de terminado con la evidencia y sin MR. Lo usan
+redactar-prueba-punta-a-punta, la autoauditoria de la carga y escribir-pruebas-punta-a-punta (su tabla
+de completitud: HALLAZGO = FALTA).
 
 <tarea.html> es la Descripcion de la Tarea (System.Description, guardada desde el tablero, o el
 borrador del modo lote). <criterios.html> es el campo Criterios de aceptacion de la Historia
@@ -141,10 +151,10 @@ def flechas(s):
 # Chequeos
 # ---------------------------------------------------------------------------------------
 
-def ch_secciones(r, d, capa, esq, error_esq):
+def ch_secciones(r, d, capa, esq, error_esq, fuente=tarea.MAPA):
     c = '2b-1'
     if not esq:
-        r.no_auditable(c, 'no pude leer el esqueleto de la Tarea en %s' % tarea.MAPA,
+        r.no_auditable(c, 'no pude leer el esqueleto de la Tarea en %s' % fuente,
                        error_esq or '')
         return
     claves = tarea.claves_esqueleto(esq)
@@ -199,7 +209,7 @@ def ch_secciones(r, d, capa, esq, error_esq):
                 exentas_ausentes.append(titulo)
             else:
                 r.hallazgo(c, 'falta la seccion "%s"' % titulo,
-                           'se compara contra el esqueleto de %s' % tarea.MAPA)
+                           'se compara contra el esqueleto de %s' % fuente)
                 hallazgos += 1
         elif tarea.n(secs[asignado[i]]) != exactos[i]:
             r.hallazgo(c, 'la seccion "%s" tiene que llamarse "%s"' % (secs[asignado[i]], titulo),
@@ -355,8 +365,8 @@ def ch_escenarios(r, d, capa, criterios, error_historia, ruta_historia):
         if capa == 'ui':
             r.ok(c, 'N/A: Tarea de solo UI/config, sin tabla de Escenarios')
         else:
-            r.no_auditable(c, 'no hay seccion "Especificacion cerrada (SDD)": no hay tabla que '
-                              'contar')
+            seccion = '"Que prueba"' if capa == 'e2e' else '"Especificacion cerrada (SDD)"'
+            r.no_auditable(c, 'no hay seccion %s: no hay tabla de Escenarios que contar' % seccion)
         return
     if not d['hay_tabla_sdd']:
         r.hallazgo(c, 'la seccion SDD no tiene la tabla de Escenarios (encabezado con '
@@ -830,12 +840,344 @@ def ch_tamano(r, d):
 
 
 # ---------------------------------------------------------------------------------------
+# Tarea de prueba de punta a punta (plantillas/tarea-punta-a-punta.md)
+# ---------------------------------------------------------------------------------------
+
+PARA_EL_AUDITOR_E2E = [
+    'E2E-4: cada texto literal del Entonces sale de la fuente que decide (el Cerebro, la maqueta que '
+    'declara la Historia, la Historia), y su fuente esta citada; nunca de lo que muestra la app.',
+    'E2E-4: si el test verifica la base, nombra tabla, columna y valor; si pide back y front, '
+    'nombra el endpoint del contrato (sin dobles: la prueba espera la respuesta del back).',
+    'E2E-2: los valores de cada dato de prueba son los de la ficha (el script solo mira que el '
+    'dato este en la ficha y que la Tarea traiga algun valor).',
+    'E2E-3: la carga base alcanza para completar lo que la prueba no verifica (datos de otras '
+    'pantallas, tramos, fechas).',
+    'AT-5: contradicciones entre Historias (una dice que se muestra algo y otra que no): se '
+    'preguntan, nunca se elige una.',
+]
+
+# Resultados que no se pueden verificar: nunca van en el Entonces (sin acentos, minusculas).
+_VAGOS = ('correctamente', 'confirma el guardado', 'se ven sus datos', 'funciona bien',
+          'como corresponde', 'lo esperado', 'sin errores', 'se ve bien', 'adecuadamente',
+          'de forma adecuada', 'se guarda bien', 'segun corresponda')
+_PARTES = re.compile(r'^\W*(?:[^:]{0,40}:\s*)?dado\b(.*?)\bcuando\b(.*?)\bentonces\b(.*)$',
+                     re.I | re.S)
+# El literal se busca en el TEXTO (sin etiquetas): sobre el HTML crudo, un href="..." o un
+# style="..." contaba como valor. El <code> se mira aparte, sobre el HTML.
+_LIT_TEXTO = re.compile('[' + chr(0xab) + '][^' + chr(0xbb) + ']+[' + chr(0xbb) + ']|"[^"]+"|' +
+                        chr(0x201c) + '[^' + chr(0x201d) + ']+' + chr(0x201d))
+_CODE = re.compile(r'<code\b[^>]*>' + r'(?!' + r'\s*</code)', re.I)
+_P_NNN = re.compile(r'\bP-\d{3}\b')
+# Un literal que no dice nada verificable ("correcta", "bien"): no cuenta como resultado literal.
+# No estan "ok", "completa" ni "valida": pueden ser el texto real de un boton o de un estado.
+_LIT_VACIOS = ('correcta', 'correcto', 'bien', 'exitoso', 'exitosa', 'adecuado', 'adecuada',
+               'esperado', 'esperada', 'satisfactorio', 'satisfactoria', 'como corresponde')
+# Negaciones: se miran en la MISMA frase, hasta 5 palabras antes o despues de lo negado.
+_NEGADORES = ('no', 'ni', 'sin', 'nunca', 'ningun', 'ninguno', 'ninguna', 'tampoco')
+_VENTANA = 5
+# Una negacion no cruza una conjuncion ("en local y en el desplegado sin mocks"), y despues de
+# la palabra solo niegan los adverbios ("desplegado: no", "MR nunca"): "MR sin conflictos" no niega el MR.
+_CONJUNCIONES = ('y', 'e', 'o', 'u', 'sino', 'pero', 'aunque')
+_NIEGAN_DESPUES = ('no', 'nunca', 'tampoco')
+_MR = re.compile(r'^(?:mr|mrs|pr|prs)$')
+
+
+def _prep(plano):
+    """Normaliza un texto (ya sin tildes y en minusculas) para leer negaciones: "en lugar del",
+    "en vez de" y "reemplaza al" niegan como "sin"; "merge request"/"pull request" son "mr"; y
+    "X: no" queda pegado a su X."""
+    plano = re.sub(r'\ben (?:lugar|vez) de(?:l| un| una| el| la)?\b', ' sin ', plano)
+    plano = re.sub(r'\breemplazan? (?:al|el|a la|a)\b', ' sin ', plano)
+    plano = re.sub(r'\b(?:merge|pull) requests?\b', ' mr ', plano)
+    return re.sub(r'\b(\w+)\s*:\s*(no|nunca)\b', r'\1 \2', plano)
+
+
+def _menciones(plano, es_palabra):
+    """(palabras de la frase, posicion) de cada mencion; las frases se cortan en . ; : , ( )."""
+    for frase in re.split(r'[.;:,()\[\]!?]|\s[-' + chr(0x2013) + chr(0x2014) + r']\s', _prep(plano)):
+        ws = re.findall(r'\w+', frase)
+        for i, w in enumerate(ws):
+            if es_palabra(w):
+                yield ws, i
+
+
+def _negada(ws, i):
+    """True si la palabra ws[i] esta negada en su clausula: un negador hasta _VENTANA palabras
+    antes, o un adverbio de negacion hasta _VENTANA despues, sin cruzar una conjuncion."""
+    ini = i
+    while ini > 0 and i - ini < _VENTANA and ws[ini - 1] not in _CONJUNCIONES:
+        ini -= 1
+    fin = i + 1
+    while fin < len(ws) and fin - i <= _VENTANA and ws[fin] not in _CONJUNCIONES:
+        fin += 1
+    return (any(w in _NEGADORES for w in ws[ini:i]) or
+            any(w in _NIEGAN_DESPUES for w in ws[i + 1:fin]))
+
+
+def _literal(html):
+    """True si el fragmento trae un valor literal: texto entre comillas o un <code> no vacio."""
+    return bool(_CODE.search(html or '')) or bool(_LIT_TEXTO.search(texto.texto_plano(html or '')))
+
+
+def _literales_vacios(html):
+    """True si TODOS los literales entre comillas del fragmento son palabras que no verifican nada
+    ("correcta", "bien") y no hay <code>: un literal asi no es un resultado literal."""
+    if _CODE.search(html or ''):
+        return False
+    lits = [m.group(0)[1:-1] for m in _LIT_TEXTO.finditer(texto.texto_plano(html or ''))]
+    signos = ' .!?' + chr(0xa1) + chr(0xbf)
+    return bool(lits) and all(tarea.n(x).lower().strip(signos) in _LIT_VACIOS for x in lits)
+
+
+def _afirma(texto_n, palabra):
+    """True si la palabra aparece al menos una vez sin una negacion cerca en su frase ("no en el desplegado",
+    "sin desplegado", "en el desplegado todavia no", "desplegado: no")."""
+    return any(not _negada(ws, i) for ws, i in _menciones(texto_n, lambda w: w == palabra))
+
+
+def _pide_mr(dod):
+    """True si la Definicion de terminado pide un MR/PR en alguna frase sin negarlo ("sin MR", "no se
+    requiere un MR", "MR: no aplica", "la evidencia reemplaza al merge request" no cuentan)."""
+    return any(not _negada(ws, i) for ws, i in _menciones(tarea.n(dod).lower(), _MR.match))
+
+
+def _tramos_por_dato(html):
+    """[(id, tramo html)] de un renglon de "Datos de prueba": cada dato con lo que va desde su id
+    hasta el id siguiente; lo que hay antes del primero va con el primero."""
+    ms = [m for m in tarea.ID_DATO.finditer(html or '') if m.group(1) in tarea.ids_dato(m.group(1))]
+    tramos = {}                  # un id que se repite junta sus tramos
+    for k, m in enumerate(ms):
+        ini = 0 if k == 0 else m.start()
+        fin = ms[k + 1].start() if k + 1 < len(ms) else len(html)
+        tramos[m.group(1)] = tramos.get(m.group(1), '') + html[ini:fin]
+    return list(tramos.items())
+
+
+def _partes(t):
+    """(dado, cuando, entonces) del html de un test, o None si no tiene la forma."""
+    s = re.sub(r'<ul\b.*?</ul\s*>', ' ', t['html'], flags=re.I | re.S)
+    m = _PARTES.match(re.sub(r'\s+', ' ', s))
+    return m.groups() if m else None
+
+
+def _declarados(d):
+    """Numeros de test que nombra algun item de "Datos a confirmar"."""
+    res = set()
+    for item in d['datos_a_confirmar']:
+        if item != 'Ninguno.':
+            res.update(tarea.tests_mencionados(item))
+    return res
+
+
+def ch_e2e_tests(r, d, ids_definidos, ficha, ids_pendientes=()):
+    """E2E-4: Dado (dato concreto) . Cuando (accion) . Entonces (literal), con regla."""
+    c = 'E2E-4'
+    if not d['tests']:
+        r.hallazgo(c, 'no hay tests numerados en "Tests a escribir PRIMERO"')
+        return
+    declarados = _declarados(d)
+    malos, fixme, reportados = 0, [], []
+    for t in d['tests']:
+        # Un pendiente declarado perdona solo lo que puede estar pendiente (el literal, un dato a
+        # definir). La regla, un dato que no existe en la ficha y la forma del test son DURAS: no
+        # las perdona ningun aviso.
+        faltas, duras = [], []
+        p = _partes(t)
+        if not p:
+            duras.append('no tiene la forma "Dado ... Cuando ... Entonces ..."')
+            # Igual se mira el resto: la entrada (antes de la flecha) y el resultado (despues).
+            partes = re.split(FLECHA + '|->|&rarr;', t['html'], maxsplit=1)
+            p = (partes[0], '', partes[-1])
+        if p:
+            dado, _cuando, entonces = p
+            ids = tarea.ids_dato(texto.texto_plano(dado))
+            if not ids and not _literal(dado):
+                faltas.append('el Dado no trae un dato de prueba concreto (un dato de la ficha o '
+                              'un valor literal)')
+            for x in ids:
+                if ficha is not None and x not in ficha:
+                    duras.append('%s no esta en la ficha de datos de prueba' % x)
+                elif x in ids_pendientes:
+                    faltas.append('%s esta a definir en "Datos de prueba"' % x)
+                elif x not in ids_definidos:
+                    faltas.append('%s no esta con sus valores en "Datos de prueba"' % x)
+            if not _literal(entonces):
+                faltas.append('el Entonces no trae el resultado literal (entre comillas o en '
+                              '<code>)')
+            elif _literales_vacios(entonces):
+                faltas.append('el literal del Entonces no verifica nada (%s)'
+                              % ', '.join(m.group(0) for m in _LIT_TEXTO.finditer(
+                                  texto.texto_plano(entonces))))
+            vago = [v for v in _VAGOS if v in tarea.n(_sin_comillas_ni_codigo(entonces)).lower()]
+            if vago:
+                faltas.append('resultado vago: "%s"' % vago[0])
+        if not t['reglas']:
+            duras.append('no cita ninguna regla [RN-...] / [DEC-...]')
+        if not faltas and not duras:
+            continue
+        if not duras and t['tiene_warn'] and t['n'] in declarados:
+            fixme.append(t['n'])
+            r.aviso(c, 'test %d: %s; tiene su %s declarado en "Datos a confirmar": queda '
+                       'test.fixme' % (t['n'], '; '.join(faltas), WARN), corto(t['cabeza'], 100))
+            continue
+        malos += 1
+        reportados.append(t['n'])
+        if duras and t['tiene_warn'] and t['n'] in declarados:
+            motivo = 'el %s declarado no perdona esto' % WARN
+        elif t['tiene_warn']:
+            motivo = 'tiene %s pero ningun item de "Datos a confirmar" lo nombra' % WARN
+        else:
+            motivo = 'sin %s declarado' % WARN
+        r.hallazgo(c, 'test %d: %s (%s)' % (t['n'], '; '.join(duras + faltas), motivo),
+                   corto(t['cabeza'], 100))
+    sin_declarar = [t['n'] for t in d['tests'] if t['tiene_warn'] and t['n'] not in declarados
+                    and t['n'] not in reportados]
+    if sin_declarar:
+        r.hallazgo(c, 'tests con %s que ningun item de "Datos a confirmar" nombra: %s'
+                   % (WARN, rangos(sin_declarar)), 'el pendiente se declara con el test que bloquea')
+        malos += 1
+    bloqueados = sorted(set(fixme) | set(t['n'] for t in d['tests']
+                                         if t['tiene_warn'] and t['n'] in declarados
+                                         and t['n'] not in reportados))
+    if bloqueados:
+        r.aviso(c, 'tests %s: tienen su %s declarado; escribir-pruebas-punta-a-punta los deja '
+                   'test.fixme hasta que se cierre' % (rangos(bloqueados), WARN))
+    if not malos:
+        r.ok(c, '%d tests con dato concreto, accion, resultado literal y regla, o con su %s '
+                'declarado' % (len(d['tests']), WARN))
+
+
+def ch_e2e_bloques(r, secs, d):
+    """E2E-1 Ambiente, E2E-2 Datos de prueba, E2E-3 Carga base, E2E-5 Definicion de terminado.
+    Devuelve (definidos, pendientes): los ids que "Datos de prueba" trae con algun valor, y los
+    que trae a definir, con su marca declarada en "Datos a confirmar"."""
+    _, amb = tarea.buscar(secs, 'ambiente')
+    if amb is None:
+        r.hallazgo('E2E-1', 'falta la seccion "Ambiente"')
+    else:
+        a = tarea.n(texto.texto_plano(amb)).lower()
+        falta = [x for x in ('local', 'desplegado') if not _afirma(a, x)]
+        if falta:
+            r.hallazgo('E2E-1', '"Ambiente" no afirma que corre en %s' % ' ni en '.join(falta),
+                       'fijo: corre en local y en el ambiente desplegado; el cierre, solo con la corrida en el desplegado')
+        else:
+            r.ok('E2E-1', '"Ambiente" dice local y desplegado')
+    definidos, pendientes = [], []
+    dac = ' '.join(x for x in d['datos_a_confirmar'] if x != 'Ninguno.')
+    _, dat = tarea.buscar(secs, 'datos de prueba')
+    if dat is None:
+        r.hallazgo('E2E-2', 'falta la seccion "Datos de prueba"')
+    else:
+        malos = 0
+        if not re.search(r'href="[^"]*datos-de-prueba\.md', dat, re.I):
+            r.hallazgo('E2E-2', '"Datos de prueba" no enlaza la ficha de datos de prueba',
+                       tarea.FICHA_DATOS_DE_PRUEBA)
+            malos += 1
+        renglones = tarea.items(dat) or [dat]
+        for li in renglones:
+            # Dato por dato: el tramo de cada dato va desde su id hasta el id siguiente (lo que
+            # hay antes del primero es del primero). Los valores ganan: un dato con valores y una
+            # nota "(en el desplegado, aviso P-nnn)" esta definido; uno sin valores y con el aviso esta
+            # a definir.
+            for x, tramo in _tramos_por_dato(li):
+                plano_t = texto.texto_plano(tramo)
+                if _literal(tramo):
+                    definidos.append(x)
+                elif WARN in plano_t:
+                    # A definir: vale si el pendiente esta declarado (su P-nnn, o el dato mismo,
+                    # en "Datos a confirmar"). Las pruebas que lo usan llevan su marca (E2E-4).
+                    ps = _P_NNN.findall(plano_t)
+                    faltan = [q for q in ps if q not in dac] if ps else ([] if x in dac else [x])
+                    if faltan:
+                        r.hallazgo('E2E-2', '%s esta a definir y "Datos a confirmar" no declara %s'
+                                   % (x, ', '.join(faltan)), corto(plano_t, 100))
+                        malos += 1
+                    else:
+                        pendientes.append(x)
+                        r.aviso('E2E-2', '%s esta a definir (%s), declarado en "Datos a confirmar": '
+                                         'las pruebas que lo usan quedan test.fixme'
+                                % (x, ', '.join(ps) or WARN), corto(plano_t, 100))
+                else:
+                    r.hallazgo('E2E-2', '%s sin sus valores: va con los que usa la prueba '
+                                        '(documento, nombre, estado...), de la ficha' % x,
+                               corto(plano_t, 100))
+                    malos += 1
+        if not malos:
+            r.ok('E2E-2', '"Datos de prueba" enlaza la ficha y trae los valores de %s'
+                 % (', '.join(definidos) or 'ningun dato'))
+    _, cb = tarea.buscar(secs, 'carga base')
+    if cb is None:
+        r.hallazgo('E2E-3', 'falta la seccion "Carga base"')
+    elif len(texto.texto_plano(cb).split()) < 3:
+        r.hallazgo('E2E-3', '"Carga base" esta vacia', 'con que datos se completa lo que la '
+                                                         'prueba no verifica, o cual comun se usa')
+    else:
+        r.ok('E2E-3', '"Carga base" escrita')
+    if not d['hay_dod']:
+        r.hallazgo('E2E-5', 'falta la "Definicion de terminado"')
+    else:
+        dod = '. '.join(d['dod'])
+        malos = 0
+        if _pide_mr(dod):
+            r.hallazgo('E2E-5', 'la Definicion de terminado pide un MR',
+                       'en una Tarea de punta a punta la evidencia lo reemplaza')
+            malos += 1
+        if 'evidencia' not in tarea.n(dod).lower():
+            r.hallazgo('E2E-5', 'la Definicion de terminado no pide la evidencia adjunta y el '
+                                'comentario en la tarjeta')
+            malos += 1
+        if not malos:
+            r.ok('E2E-5', 'la Definicion de terminado pide la evidencia, no un MR')
+    return definidos, pendientes
+
+
+def auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia, indice,
+                          esqueleto, error_esqueleto, ficha, error_ficha):
+    d = tarea.parsear(doc, ruta, clave_sdd='que prueba')
+    secs = [(t, x) for t, x in texto.secciones(doc) if t]
+    r.ok('E2E-0', 'Tarea de prueba de punta a punta: etiqueta punta-a-punta (o Actividad Testing) y '
+                  'titulo "Prueba de punta a punta: ..."', 'se usa el esqueleto de ' + tarea.PLANTILLA_PUNTA_A_PUNTA)
+    ch_secciones(r, d, 'e2e', esqueleto, error_esqueleto, tarea.PLANTILLA_PUNTA_A_PUNTA)
+    ch_reglas(r, d, doc, indice)
+    ch_ids(r, d, doc)
+    ch_numeracion(r, d, 'e2e')
+    ch_escenarios(r, d, 'e2e', criterios, error_historia, ruta_historia)
+    ch_rutas(r, doc)
+    ch_markdown(r, doc)
+    ch_phi(r, doc)
+    definidos, pendientes = ch_e2e_bloques(r, secs, d)
+    if ficha is None:
+        r.no_auditable('E2E-2', 'no pude leer la ficha %s: no se mira que cada dato este en ella'
+                       % tarea.FICHA_DATOS_DE_PRUEBA, error_ficha or '')
+    ch_e2e_tests(r, d, definidos, ficha, pendientes)
+    ch_datos_a_confirmar(r, d)
+    ch_esquemas(r, d)
+    ch_tamano(r, d)
+    esc = historia.escenarios(criterios) if criterios else None
+    r.datos.update({
+        'tipo': 'punta-a-punta',
+        'tests': len(d['tests']),
+        'escenarios_padre': len(esc) if esc is not None else None,
+        'filas_sdd': len(d['sdd_filas']),
+        'no_cubre': len(d['no_cubre']),
+        'largo_caracteres': len(doc),
+    })
+    r.para_el_auditor = list(PARA_EL_AUDITOR_E2E) + [
+        x for x in PARA_EL_AUDITOR if x.startswith(('AT-13', '2b-10'))] + r.para_el_auditor
+    return r
+
+
+# ---------------------------------------------------------------------------------------
 # Armado
 # ---------------------------------------------------------------------------------------
 
 def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=None,
-            indice=None, esqueleto=None, error_esqueleto=None):
-    """Corre todos los chequeos sobre el html de la Tarea. Devuelve el Reporte."""
+            indice=None, esqueleto=None, error_esqueleto=None, titulo=None, actividad=None,
+            esqueleto_e2e=None, error_esqueleto_e2e=None, ficha=None, error_ficha=None, etiquetas=None):
+    """Corre todos los chequeos sobre el html de la Tarea. Devuelve el Reporte.
+
+    Con titulo y etiquetas (o actividad) de una Tarea de prueba de punta a punta (tarea.es_punta_a_punta),
+    se audita contra su plantilla y con los chequeos E2E-n."""
     r = rep.Reporte(HERRAMIENTA, ruta or '<tarea>')
     if doc is None or not doc.strip():
         r.falta_insumo('la Tarea vino vacia')
@@ -846,6 +1188,25 @@ def auditar(doc, ruta='', criterios=None, error_historia=None, ruta_historia=Non
         return r
     largo = len(doc)
     doc = tarea.celdas_separadas(doc)
+    if tarea.es_punta_a_punta(titulo, actividad, etiquetas):
+        return auditar_punta_a_punta(r, doc, ruta, criterios, error_historia, ruta_historia,
+                                     indice, esqueleto_e2e, error_esqueleto_e2e, ficha,
+                                     error_ficha)
+    if tarea.titulo_punta_a_punta(titulo):
+        r.no_auditable('E2E-0', 'el titulo es de prueba de punta a punta y falta la etiqueta punta-a-punta '
+                                '(o la Actividad Testing, en un tablero que la declara; o no se paso '
+                                '--etiquetas)',
+                       'el criterio es las dos cosas: se audita con la plantilla general')
+    elif tarea.menciona_punta_a_punta(titulo):
+        r.hallazgo('E2E-0', 'el titulo menciona "punta a punta" pero no tiene la forma del criterio '
+                            'unico ("Prueba de punta a punta: <flujo>")',
+                   'si es una Tarea de punta a punta, va con ese titulo y la etiqueta punta-a-punta; si no, '
+                   'que el titulo no lo diga: se audita con la plantilla general')
+    elif titulo is None and tarea.parece_punta_a_punta(doc):
+        r.no_auditable('E2E-0', 'la Tarea tiene la forma de una de punta a punta ("Ambiente" y '
+                                '"Datos de prueba") y no se paso --titulo%s'
+                       % ('' if (actividad or etiquetas) else ' ni --etiquetas'),
+                       'se audita con la plantilla general: pasa --titulo y --etiquetas')
     d = tarea.parsear(doc, ruta)
     capa = d['capa']
     ch_secciones(r, d, capa, esqueleto, error_esqueleto)
@@ -893,6 +1254,12 @@ def main(argv=None):
                     'auditables, 2 = SIN DATOS.')
     p.add_argument('tarea', help='html de la Descripcion de la Tarea')
     p.add_argument('--historia', help='html de los Criterios de aceptacion de la Historia padre')
+    p.add_argument('--titulo', help='titulo de la Tarea (con --etiquetas reconoce una Tarea de '
+                                    'prueba de punta a punta)')
+    p.add_argument('--etiquetas', help='etiquetas de la Tarea, separadas por comas (la de punta a punta es '
+                                       'punta-a-punta)')
+    p.add_argument('--actividad', help='Actividad de la Tarea (Development, Testing...), SOLO en un tablero '
+                                       'que tiene ese campo y lo declara en tablero-autorizado')
     p.add_argument('--json', action='store_true', help='salida en JSON')
     p.add_argument('--salida', help='ademas, guarda el reporte en este archivo')
     a = p.parse_args(argv)
@@ -920,7 +1287,18 @@ def main(argv=None):
             indice = cerebro.indice_reglas()
         except OSError:
             indice = {}
-        r = auditar(doc, a.tarea, criterios, error_historia, a.historia, indice, esq, error_esq)
+        esq_e2e, error_e2e, ficha, error_ficha = None, None, None, None
+        if tarea.es_punta_a_punta(a.titulo, a.actividad, a.etiquetas):
+            try:
+                esq_e2e = tarea.esqueleto_punta_a_punta()
+            except (OSError, UnicodeDecodeError, ValueError) as e:
+                error_e2e = '%s: %s' % (type(e).__name__, e)
+            try:
+                ficha = tarea.ids_ficha()
+            except (OSError, UnicodeDecodeError) as e:
+                error_ficha = '%s: %s' % (type(e).__name__, e)
+        r = auditar(doc, a.tarea, criterios, error_historia, a.historia, indice, esq, error_esq,
+                    a.titulo, a.actividad, esq_e2e, error_e2e, ficha, error_ficha, a.etiquetas)
         return rep.emitir(r, a.json, a.salida)
     except Exception as e:  # nunca 0 ni 1 por un error que no se esperaba
         sys.stderr.write('SIN DATOS -- error inesperado en auditar-tarea (%s: %s)\n'

@@ -106,7 +106,10 @@ ESQUEMA DE CADA ITEM (items.json -> items[]; tambien queda escrito en "_esquema"
   archivo          Descripcion en HTML (default <clave>.html)
   criterios        Historia: Criterios de aceptacion en HTML (default <clave>-criterios.html)
   puntos           Puntos de historia, o null
-  actividad        Tarea: Development, Testing, ...
+  actividad        Tarea: Development, Testing, ... (SOLO en un tablero que tiene ese campo y lo declara en
+                   tablero-autorizado)
+  etiquetas        Tarea: lista de etiquetas; la de punta a punta es "punta-a-punta" (criterio unico, junto con
+                   el titulo "Prueba de punta a punta: <flujo>")
   relaciones       lista de "#ID" / "[T-nn]" / "[H-nn]" (Related)
   id               #ID en Azure (obligatorio en PISA y EXISTE); null hasta que se escribe
   ficha, flujo     ficha fuente (default: la del lote) y su [F-nn]
@@ -131,7 +134,7 @@ import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
-from auditoria import cerebro, reporte, texto  # noqa: E402
+from auditoria import cerebro, reporte, tarea, texto  # noqa: E402
 
 RAIZ = cerebro.raiz_repo()
 MISIONES = os.path.join(RAIZ, 'cerebro-digital', 'configuracion-ia', 'skills', 'planificar-lote',
@@ -153,7 +156,7 @@ NOMBRES_FASES = ', '.join(f for f, _, _ in FASES)
 OBJETIVO = (30, 40)
 
 CAMPOS = ('clave', 'tipo', 'accion', 'titulo', 'padre', 'criterios_padre', 'archivo', 'criterios',
-          'puntos', 'actividad', 'relaciones', 'id', 'ficha', 'flujo', 'dedup', 'gates', 'cambia')
+          'puntos', 'actividad', 'etiquetas', 'relaciones', 'id', 'ficha', 'flujo', 'dedup', 'gates', 'cambia')
 
 ESQUEMA = {
     'clave': 'T-nn (Tarea) o H-nn (Historia); es la marca [T-nn]/[H-nn] en los textos',
@@ -165,7 +168,8 @@ ESQUEMA = {
     'archivo': 'Descripcion en HTML (default <clave>.html)',
     'criterios': 'Historia: Criterios de aceptacion en HTML (default <clave>-criterios.html)',
     'puntos': 'Puntos de historia, o null',
-    'actividad': 'Tarea: Development | Testing | Design | Documentation | Deployment | Requirements',
+    'actividad': 'Tarea: Development | Testing | Design | ... (solo en un tablero que tiene ese campo y lo declara)',
+    'etiquetas': 'Tarea: lista de etiquetas; la de punta a punta es punta-a-punta (criterio unico, con el titulo)',
     'relaciones': 'lista de #ID / [T-nn] / [H-nn] (Related)',
     'id': '#ID en Azure: obligatorio en PISA y EXISTE; null hasta que se escribe',
     'ficha': 'ficha fuente (default: la del lote)',
@@ -181,6 +185,11 @@ _SK = 'cerebro-digital/configuracion-ia/skills/'
 _AZ = 'tablero/'
 SKILLS = {
     'redactar-tarea': _SK + 'redactar-tarea/SKILL.md',
+    # Un renglon de prueba de punta a punta (tarea.es_punta_a_punta) lo redacta SOLO esta skill, con su plantilla.
+    'redactar-prueba-punta-a-punta': _SK + 'redactar-prueba-punta-a-punta/SKILL.md',
+    'redactar-prueba-punta-a-punta/casos': _SK + 'redactar-prueba-punta-a-punta/references/casos-y-ficha.md',
+    'plantillas/tarea-punta-a-punta': _AZ + 'plantillas/tarea-punta-a-punta.md',
+    'arquitectura/datos-de-prueba': tarea.FICHA_DATOS_DE_PRUEBA,
     # El detalle que las skills mudaron a references/ (para que SKILL.md entre entero al compactar): el worker
     # lo necesita para redactar o auditar, asi que la mision lo lista igual que la skill.
     'redactar-tarea/bloques-por-tipo': _SK + 'redactar-tarea/references/bloques-por-tipo.md',
@@ -205,6 +214,14 @@ SKILLS_DE = {
     ('redactar', 'Historia'): ('redactar-tarea', 'redactar-tarea/bloques-por-tipo', 'redactar-tarea/autochequeo',
                                'redaccion-de-tickets', 'plantillas/historia-de-usuario',
                                'checklists/mapa-campos-azure', 'estimar-story-points'),
+    # Un renglon de prueba de punta a punta (tarea.es_punta_a_punta: titulo "Prueba de punta a punta: ..." y etiqueta
+    # punta-a-punta, o Actividad Testing en un tablero que la declara) lo redacta SOLO redactar-prueba-punta-a-punta, con su plantilla: nunca la plantilla general.
+    ('redactar', 'TareaPuntaAPunta'): ('redactar-prueba-punta-a-punta', 'redactar-prueba-punta-a-punta/casos',
+                                       'redaccion-de-tickets', 'plantillas/tarea-punta-a-punta',
+                                       'arquitectura/datos-de-prueba', 'estimar-story-points'),
+    ('corregir', 'TareaPuntaAPunta'): ('redactar-prueba-punta-a-punta', 'redactar-prueba-punta-a-punta/casos',
+                                       'plantillas/tarea-punta-a-punta', 'arquitectura/datos-de-prueba'),
+    ('auditar', 'TareaPuntaAPunta'): ('auditar-tarea', 'auditar-tarea/chequeos'),
     ('auditar', 'Tarea'): ('auditar-tarea', 'auditar-tarea/chequeos'),
     ('auditar', 'Historia'): ('auditar-historia', 'auditar-historia/chequeos'),
     ('auditar', 'set'): ('analizar-tareas',),
@@ -351,6 +368,16 @@ def _ordenar_campos(it):
     return salida
 
 
+def _lista_de_etiquetas(valor):
+    """Las etiquetas como lista de textos, venga como venga: una lista, o un texto separado por comas o punto y coma
+    (un items.json escrito a mano). Sin etiquetas: None. Un texto NUNCA se parte por caracteres."""
+    if valor is None:
+        return None
+    partes = re.split(r'[,;]', valor) if isinstance(valor, str) else list(valor) if isinstance(valor, (list, tuple)) else [valor]
+    lista = [str(e).strip() for e in partes if e is not None and str(e).strip()]
+    return lista or None
+
+
 def _cargar(carpeta):
     if not os.path.isdir(carpeta):
         raise Falla(SIN_DATOS, 'SIN DATOS -- no existe la carpeta del lote: ' + carpeta)
@@ -369,6 +396,8 @@ def _cargar(carpeta):
     for it in datos['items']:
         it.setdefault('tipo', None)
         it.setdefault('accion', None)
+        if 'etiquetas' in it:
+            it['etiquetas'] = _lista_de_etiquetas(it['etiquetas'])
     return datos
 
 
@@ -719,6 +748,48 @@ def _desde_json(carpeta, clave):
     return d
 
 
+def _de_punta_a_punta(it):
+    """Para contar la de punta a punta de un padre: el criterio unico, o una ya cargada (EXISTE)
+    con un titulo viejo que lo parece ("Pruebas de punta a punta: ..."): esa tambien cubre la
+    Historia aunque no se le pueda cambiar el titulo."""
+    tit = it.get('titulo')
+    if tarea.es_punta_a_punta(tit, it.get('actividad'), it.get('etiquetas')):
+        return True
+    return it.get('accion') == 'EXISTE' and (tarea.titulo_punta_a_punta(tit) or
+                                             tarea.menciona_punta_a_punta(tit))
+
+
+def _chequear_punta_a_punta(datos, it):
+    """Un solo dueno para las Tareas de prueba de punta a punta, sin agujeros. Frena (ARREGLAR) si el renglon:
+      - tiene titulo de punta a punta y no tiene la etiqueta punta-a-punta (ni la Actividad Testing, en un tablero
+        que la declara): sin las dos cosas iria a redactar-tarea con la plantilla general, sin aviso;
+      - menciona "punta a punta" sin la forma del criterio unico;
+      - es la segunda de punta a punta para el mismo padre en el lote (nunca dos para la misma
+        Historia; una que ya esta cargada entra como EXISTE y cuenta)."""
+    clave, tit, act, eti = it['clave'], it.get('titulo'), it.get('actividad'), it.get('etiquetas')
+    # Una Tarea ya cargada (EXISTE) no se frena por su titulo: si esta congelada, no se le puede
+    # cambiar. Solo cuenta para no sumar una segunda de punta a punta al mismo padre.
+    existe = it.get('accion') == 'EXISTE'
+    if not existe and tarea.titulo_punta_a_punta(tit) and not tarea.es_punta_a_punta(tit, act, eti):
+        raise Falla(ARREGLAR, 'lote: ' + clave + ' tiene titulo de prueba de punta a punta y no '
+                    'tiene la etiqueta punta-a-punta (etiquetas: ' + (', '.join(_lista_de_etiquetas(eti) or []) or 'faltan --etiquetas') +
+                    '): el criterio unico son las dos cosas. Pasa --etiquetas punta-a-punta, o cambia '
+                    'el titulo si no es de punta a punta.')
+    if not existe and tarea.menciona_punta_a_punta(tit):
+        raise Falla(ARREGLAR, 'lote: ' + clave + ' menciona "punta a punta" en el titulo sin la '
+                    'forma del criterio unico ("Prueba de punta a punta: <flujo>"): si es una Tarea '
+                    'de punta a punta, va con ese titulo y --etiquetas punta-a-punta.')
+    if _de_punta_a_punta(it) and it.get('padre'):
+        otras = [i['clave'] for i in datos['items']
+                 if i.get('clave') != clave and i.get('tipo') == 'Tarea'
+                 and i.get('padre') == it['padre'] and i.get('accion') != 'RELACION'
+                 and _de_punta_a_punta(i)]
+        if otras:
+            raise Falla(ARREGLAR, 'lote: ' + clave + ' seria la segunda Tarea de prueba de punta a '
+                        'punta de ' + it['padre'] + ' (ya esta ' + ', '.join(otras) + '): nunca dos '
+                        'para la misma Historia. Si hay que cambiarla, se actualiza esa.')
+
+
 def cmd_item(a):
     if not os.path.isdir(a.carpeta):
         raise Falla(SIN_DATOS, 'SIN DATOS -- no existe la carpeta del lote: ' + a.carpeta)
@@ -736,6 +807,7 @@ def _cmd_item(a):
     titulo = a.titulo if a.titulo is not None else desde.get('titulo')
     puntos = a.puntos if a.puntos is not None else desde.get('puntos')
     actividad = a.actividad if a.actividad is not None else desde.get('actividad')
+    etiquetas = a.etiquetas if a.etiquetas is not None else desde.get('etiquetas')
     relaciones = a.relacion if a.relacion is not None else desde.get('relaciones')
 
     it = _buscar(datos, clave)
@@ -770,6 +842,8 @@ def _cmd_item(a):
         it['puntos'] = _numero(puntos)
     if actividad is not None:
         it['actividad'] = str(actividad).strip() or None
+    if etiquetas is not None:
+        it['etiquetas'] = _lista_de_etiquetas(etiquetas)
     if a.id is not None:
         it['id'] = _id(a.id)
     if a.flujo is not None:
@@ -813,6 +887,9 @@ def _cmd_item(a):
         if not it.get('id'):
             raise Falla(ARREGLAR, 'lote: ' + clave + ' es EXISTE: hace falta --id de la Tarea ya '
                         'cargada')
+
+    if it['tipo'] == 'Tarea' and it['accion'] != 'RELACION':
+        _chequear_punta_a_punta(datos, it)
 
     if nuevo:
         datos['items'].append(it)
@@ -988,7 +1065,9 @@ def _valores_mision(datos, carpeta, it, mision):
         'auditoria': script,
         'informe': informe,
         'leer': '\n'.join(leer),
-        'skills': _skills((mision, tipo)),
+        'skills': _skills((mision, 'TareaPuntaAPunta') if tipo == 'Tarea' and
+                          tarea.es_punta_a_punta(it.get('titulo'), it.get('actividad'), it.get('etiquetas'))
+                          else (mision, tipo)),
         'salida': '\n'.join(salida),
         'informe_max_palabras': str(PALABRAS[mision]),
         'huella': _firma(_huella(_insumos(c, it, lote))),
@@ -1198,6 +1277,14 @@ def cmd_auditar(a):
             args = [principal or '']
             if rutas.get('criterios_padre'):
                 args += ['--historia', rutas['criterios_padre']]
+            # Siempre el titulo y las etiquetas (y la Actividad, si el tablero la tiene) que haya: el script decide si
+            # es de punta a punta (criterio unico) y avisa si el titulo lo parece y la etiqueta no acompana.
+            if it.get('titulo'):
+                args += ['--titulo', it.get('titulo')]
+            if it.get('etiquetas'):
+                args += ['--etiquetas', ','.join(_lista_de_etiquetas(it.get('etiquetas')) or [])]
+            if it.get('actividad'):
+                args += ['--actividad', it.get('actividad')]
         elif it.get('tipo') == 'Historia':
             herramienta, script = 'auditar-historia', os.path.join(dir_bin, 'auditar-historia.py')
             principal = rutas.get('criterios')
@@ -2043,6 +2130,7 @@ def _parser():
     s.add_argument('--criterios')
     s.add_argument('--puntos')
     s.add_argument('--actividad')
+    s.add_argument('--etiquetas', help='etiquetas separadas por comas (la de punta a punta: punta-a-punta)')
     s.add_argument('--id')
     s.add_argument('--flujo')
     s.add_argument('--ficha')
@@ -2051,7 +2139,7 @@ def _parser():
     s.add_argument('--gates')
     s.add_argument('--cambia')
     s.add_argument('--desde-json', dest='desde_json', action='store_true',
-                   help='toma titulo, puntos, actividad y relaciones de <carpeta>/<clave>.json')
+                   help='toma titulo, puntos, actividad, etiquetas y relaciones de <carpeta>/<clave>.json')
     s.set_defaults(func=cmd_item)
 
     s = sub.add_parser('mision', help='imprime la mision de un sub-agente')

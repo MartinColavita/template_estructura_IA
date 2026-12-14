@@ -38,6 +38,9 @@ Las reglas dicen «comentario», «sprint», «estado inicial», «estado termin
 | Estado terminal (cerrar) | `Resolved` / `Closed` | cerrado | *Done* | `Closed` |
 | Eliminado | `Removed` (o la papelera) | — (borrar un issue, nunca la IA) | — (borrar, nunca la IA) | `Removed` |
 | Congelada | en un sprint y con estado distinto de `New` | en un sprint (milestone/iteration) y con estado distinto de New (`bin/gitlab-tablero.py --auditar`) | en un sprint y fuera del estado inicial | no aplica (modo solo) |
+| Señal de una Tarea de punta a punta (criterio único, [[plantillas/tarea-punta-a-punta]]; un tablero con campo de actividad puede declarar `Actividad = Testing` en su lugar) | ⚠ según el tablero | la etiqueta `punta-a-punta` | la etiqueta `punta-a-punta` | la etiqueta `punta-a-punta` en las etiquetas de la tarjeta |
+| Relación «depende de» (las Tareas de desarrollo que prueba la de punta a punta) | ⚠ según el tablero | «bloqueado por» (`is blocked by`) | «is blocked by» | la relación «depende de» de la tarjeta (⚠ según el tablero local de `arquitectura/`) |
+| Relación «relacionada con» | ⚠ según el tablero | «relacionado» (`relates to`) | «relates to» | la relación «relacionada con» de la tarjeta (⚠ idem) |
 | Formato de la descripción | HTML, nunca markdown crudo ([[checklists/mapa-campos-azure]]) | Markdown | el que pida su MCP (⚠ a confirmar al asignar) | Markdown |
 
 En Jira los nombres de estado son de ejemplo (⚠): se confirman contra el flujo del proyecto al asignarlo.

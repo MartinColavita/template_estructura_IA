@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manual de las pruebas de punta a punta — Playwright</title>
+<style>
+  :root {
+    --text-color: #4b5563;
+    --blue-soft: #ced2ed;
+    --surface-0: #ffffff;
+    --surface-100: #f3f4f6;
+    --blue-900: #1226aa;
+    --blue-800: #0e1e8a;
+    --neutral-500: #8390a2;
+    --neutral-200: #e5e7eb;
+    --neutral-300: #c0c7d0;
+    --red-600: #ef4444;
+    --green-brand: #35a339;
+    --yellow-600: #f0b726;
+    --red-100: #fee2e2;
+    --green-100: #dcfce7;
+    --yellow-100: #fef3c7;
+    --blue-100: #e0e7ff;
+    --blue-50: #f0f4ff;
+    --neutral-900: #0F1117;
+    --neutral-800: #1A1D26;
+    --neutral-400: #9498A6;
+    --neutral-50: #F5F6F8;
+    --font: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'SF Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+    --radius-sm: 4px;
+    --radius-lg: 8px;
+    --radius-pill: 999px;
+    --transicion: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 1rem; }
+  body { margin: 0; font: 0.875rem/1.6 var(--font); color: var(--text-color); background: var(--neutral-50); }
+  a { color: var(--blue-900); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--surface-100); border: 1px solid var(--neutral-200); border-radius: var(--radius-sm); padding: 0 0.25rem; color: var(--neutral-900); }
+  pre { font-family: var(--font-mono); font-size: 0.8125rem; background: var(--neutral-800); color: #e5e7eb; border-radius: var(--radius-lg); padding: 0.75rem 1rem; overflow-x: auto; margin: 0.5rem 0; line-height: 1.5; }
+  pre code { background: none; border: 0; padding: 0; color: inherit; }
+  .icono { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* Estructura: índice lateral + contenido */
+  .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); min-height: 100vh; }
+  .sidebar { background: var(--neutral-800); color: #fff; position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 1rem 0; }
+  .sidebar__marca { padding: 0 1rem 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 0.5rem; }
+  .sidebar__nombre { font-weight: 700; font-size: 0.9375rem; }
+  .sidebar__sub { font-size: 0.75rem; color: var(--neutral-400); }
+  .sidebar__item { display: flex; align-items: center; gap: 0.5rem; padding: 0.375rem 1rem; color: #d1d5db; font-size: 0.8125rem; transition: background var(--transicion), color var(--transicion); }
+  .sidebar__item:hover { background: rgba(255,255,255,0.06); color: #fff; text-decoration: none; }
+  .sidebar__num { width: 1.25rem; color: var(--neutral-400); font-variant-numeric: tabular-nums; }
+  .sidebar__rotulo { padding: 0.375rem 1rem; margin-top: 0.5rem; font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--neutral-400); }
+
+  .contenido { padding: 1.25rem 1.5rem 3rem; max-width: 1040px; }
+  .encabezado { background: var(--surface-0); border: 1px solid var(--neutral-200); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 0.75rem; }
+  .encabezado__titulo { font-size: 1.5rem; font-weight: 700; color: var(--neutral-900); margin: 0; }
+  .encabezado__bajada { margin: 0.25rem 0 0; }
+  .encabezado__meta { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+  .chip { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; font-weight: 500; padding: 0.125rem 0.625rem; border-radius: var(--radius-pill); border: 1px solid var(--neutral-200); background: var(--surface-100); }
+  .chip--azul { background: var(--blue-100); border-color: var(--blue-soft); color: var(--blue-900); }
+
+  .card { background: var(--surface-0); border: 1px solid var(--neutral-200); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 0.75rem; }
+  .card__titulo { display: flex; align-items: center; gap: 0.5rem; font-size: 1.125rem; font-weight: 700; color: var(--neutral-900); margin: 0 0 0.5rem; }
+  .card__num { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--blue-100); color: var(--blue-900); font-size: 0.75rem; font-weight: 700; flex: none; }
+  .card h3 { font-size: 0.875rem; font-weight: 600; color: var(--neutral-800); margin: 1rem 0 0.375rem; }
+  .card p { margin: 0.375rem 0; }
+  .card ul, .card ol { margin: 0.375rem 0; padding-left: 1.25rem; }
+  .card li { margin: 0.125rem 0; }
+
+  table { width: 100%; border-collapse: collapse; margin: 0.5rem 0; font-size: 0.8125rem; }
+  th { text-align: left; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--neutral-500); padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--neutral-300); }
+  td { padding: 0.375rem 0.5rem; border-bottom: 1px solid var(--neutral-200); vertical-align: top; }
+  tbody tr { transition: background var(--transicion); }
+  tbody tr:hover { background: var(--blue-50); }
+  td code { white-space: nowrap; }
+
+  .grilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.5rem; margin: 0.5rem 0; }
+  .bloque { border: 1px solid var(--neutral-200); border-radius: var(--radius-lg); padding: 0.75rem; background: var(--surface-0); }
+  .bloque__titulo { display: flex; align-items: center; gap: 0.375rem; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: var(--neutral-500); margin-bottom: 0.25rem; }
+  .bloque--si .bloque__titulo { color: var(--green-brand); }
+  .bloque--no .bloque__titulo { color: var(--red-600); }
+
+  .aviso { display: flex; gap: 0.5rem; border-radius: var(--radius-lg); padding: 0.625rem 0.75rem; margin: 0.5rem 0; border: 1px solid; }
+  .aviso .icono { margin-top: 0.15rem; }
+  .aviso--info { background: var(--blue-50); border-color: var(--blue-soft); }
+  .aviso--info .icono { color: var(--blue-900); }
+  .aviso--atencion { background: var(--yellow-100); border-color: #f5d77e; }
+  .aviso--atencion .icono { color: #a16207; }
+  .aviso--peligro { background: var(--red-100); border-color: #fca5a5; }
+  .aviso--peligro .icono { color: var(--red-600); }
+
+  .diagrama { display: block; width: 100%; height: auto; background: var(--neutral-50); border: 1px solid var(--neutral-200); border-radius: var(--radius-lg); margin: 0.5rem 0; }
+  /* Conversación de ejemplo (sección "Usarla con la IA") */
+  .chat { display: flex; flex-direction: column; gap: 0.5rem; background: var(--neutral-50); border: 1px solid var(--neutral-200); border-radius: var(--radius-lg); padding: 0.75rem; margin: 0.5rem 0; }
+  .msg { max-width: 82%; border-radius: var(--radius-lg); padding: 0.5rem 0.75rem; border: 1px solid var(--neutral-200); background: var(--surface-0); }
+  .msg--persona { align-self: flex-end; background: var(--blue-100); border-color: var(--blue-soft); }
+  .msg--ia { align-self: flex-start; }
+  .msg__quien { font-size: 0.6875rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--neutral-500); margin-bottom: 0.125rem; }
+  .msg--persona .msg__quien { color: var(--blue-900); }
+  .msg ol { margin: 0.25rem 0 0; padding-left: 1.25rem; }
+  .chat__tabla { margin: 0.375rem 0; background: var(--surface-0); }
+  .pie { font-size: 0.75rem; color: var(--neutral-500); margin-top: 1.5rem; }
+
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; }
+  }
+  @media print {
+    .layout { grid-template-columns: 1fr; }
+    .sidebar { display: none; }
+    body { background: #fff; }
+    .card, .encabezado { break-inside: avoid-page; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M4.5 12.75l6 6 9-13.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 18L18 6M6 6l12 12"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z"/></symbol>
+  <symbol id="i-alerta" viewBox="0 0 24 24"><path d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></symbol>
+</svg>
+
+<div class="layout">
+  <nav class="sidebar" aria-label="Índice">
+    <div class="sidebar__marca">
+      <div class="sidebar__nombre">e2e</div>
+      <div class="sidebar__sub">Manual de uso</div>
+    </div>
+    <a class="sidebar__item" href="#que-es"><span class="sidebar__num">1</span>Qué es y en qué estado está</a>
+    <a class="sidebar__item" href="#por-que"><span class="sidebar__num">2</span>Por qué Playwright</a>
+    <a class="sidebar__item" href="#mantener"><span class="sidebar__num">3</span>Cuando crece el front</a>
+    <a class="sidebar__item" href="#instalar"><span class="sidebar__num">4</span>Antes de empezar</a>
+    <a class="sidebar__item" href="#usar"><span class="sidebar__num">5</span>Usarla con la IA</a>
+    <a class="sidebar__item" href="#informe"><span class="sidebar__num">6</span>El informe</a>
+    <a class="sidebar__item" href="#evidencias"><span class="sidebar__num">7</span>Evidencias por Tarea</a>
+    <a class="sidebar__item" href="#ia"><span class="sidebar__num">8</span>Diagnóstico y resumen con IA</a>
+    <a class="sidebar__item" href="#problemas"><span class="sidebar__num">9</span>Si algo falla</a>
+    <div class="sidebar__rotulo">Referencia técnica</div>
+    <a class="sidebar__item" href="#correr"><span class="sidebar__num">10</span>Comandos y qué levanta</a>
+    <a class="sidebar__item" href="#configuracion"><span class="sidebar__num">11</span>Configuración (.env)</a>
+    <a class="sidebar__item" href="#escribir"><span class="sidebar__num">12</span>Escribir una prueba</a>
+  </nav>
+
+  <main class="contenido">
+    <header class="encabezado">
+      <h1 class="encabezado__titulo">Manual de las pruebas de punta a punta</h1>
+      <p class="encabezado__bajada">Pruebas de punta a punta de la aplicación con Playwright: un navegador real recorre la pantalla contra el back y el front levantados de verdad, sin dobles ni simulaciones.</p>
+      <div class="encabezado__meta">
+        <span class="chip chip--azul">Playwright 1.65 · TypeScript</span>
+      </div>
+    </header>
+
+    <!-- 1 -->
+      <h2 class="card__titulo"><span class="card__num">1</span>Qué es y qué trae</h2>
+      <div class="grilla">
+        <div class="bloque bloque--si">
+          <div class="bloque__titulo"><svg class="icono"><use href="#i-check"/></svg>Es</div>
+          <ul>
+            <li>El lugar de las pruebas de punta a punta y su configuración.</li>
+            <li>El lugar donde quedan, en tu máquina, las <b>evidencias</b> de cada Tarea. No se versionan: el archivo histórico es la tarjeta del tablero.</li>
+            <li>Algo que se corre en local (o contra un ambiente desplegado y autorizado). Se corre desde la IA; los comandos sirven para entenderlo o correrlo a mano.</li>
+          </ul>
+        </div>
+        <div class="bloque bloque--no">
+          <div class="bloque__titulo"><svg class="icono"><use href="#i-x"/></svg>No es</div>
+          <ul>
+            <li>Código de la aplicación: no se integra con el back ni con el front.</li>
+            <li>Parte del back ni del front: no los modifica, solo los levanta y los lee.</li>
+            <li>Un circuito de desarrollo: sin worktrees por Tarea.</li>
+          </ul>
+        </div>
+      </div>
+      <p>El resultado de cada corrida lo toma la IA (skill <code>automatizar-e2e</code>) y, con tu "sí", lo publica en las tarjetas del tablero de <code>DEC-006</code> (ver <a href="#usar">5</a>).</p>
+      <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div><b>Qué trae este molde</b>
+        <ul>
+          <li><b>Informe HTML propio</b> en castellano, paso a paso con capturas y video, con el ambiente en grande arriba; <b>diagnóstico de los fallos</b> por reglas y con IA (Claude Code o Gemini CLI), y resumen de la corrida.</li>
+          <li><b>Evidencia por Tarea</b>: un HTML autocontenido y un JSON que lee la IA para publicarlo.</li>
+          <li><b>Cobertura</b>: qué Tareas tienen pruebas y qué selectores se van a romper.</li>
+          <li><b>Entorno local</b>: levanta y baja el back y el front con los comandos del <code>.env</code>, sin tocar sus repositorios.</li>
+          <li><b>Login OIDC</b> opcional, con sesión guardada.</li>
+          <li>Todo se configura por variables del <code>.env</code>: el molde no trae direcciones ni datos de ninguna aplicación.</li>
+          <li>Un Page Object, unos datos y una prueba de <b>ejemplo</b>: se copian y se reemplazan por los de la aplicación.</li>
+        </ul>
+      </div></div>
+    </section>
+
+    <!-- 2 -->
+    <section class="card" id="por-que">
+      <h2 class="card__titulo"><span class="card__num">2</span>Por qué Playwright y cómo funciona por dentro</h2>
+      <p><b>Playwright</b> es una herramienta de código abierto de Microsoft (licencia Apache 2.0) para manejar un navegador real desde código: abre la página, hace clic, escribe, espera y verifica lo que se ve, igual que una persona pero siempre del mismo modo. Es el estándar actual para pruebas de punta a punta de aplicaciones web.</p>
+
+      <h3>Por qué lo elegimos</h3>
+      <table>
+        <thead><tr><th>Motivo</th><th>Qué significa para nosotros</th></tr></thead>
+        <tbody>
+          <tr><td><b>Siempre da lo mismo</b></td><td>La prueba es código: la misma prueba contra la misma app da siempre el mismo resultado. Sirve como evidencia para cerrar una Tarea y para detectar cuándo algo se rompió</td></tr>
+          <tr><td><b>Espera sola</b></td><td>Antes de cada acción espera a que el elemento esté visible y habilitado, y cada verificación reintenta hasta que se cumple o vence el tiempo. Sin esperas fijas ni pruebas que fallan "a veces"</td></tr>
+          <tr><td><b>Mismo lenguaje que el front</b></td><td>Las pruebas son TypeScript, como el front. Busca los elementos por el atributo de identificación que el front ya pone (<code>data-testid</code> por defecto, el de <code>DEC-003</code>), y por rol y nombre, como los tests de unidad del front</td></tr>
+          <tr><td><b>Usa el navegador que tengas</b></td><td>Maneja el Chromium de Playwright, o el Microsoft Edge o el Chrome ya instalados en la máquina (<code>E2E_CANAL</code>)</td></tr>
+          <tr><td><b>Deja todo registrado</b></td><td>Capturas, video y una traza con cada acción, el DOM, la red y la consola: con eso se arma el informe y la evidencia que se adjunta en el tablero</td></tr>
+          <tr><td><b>Se ve o no se ve</b></td><td>Corre con la pantalla a la vista (para seguirlo) o sin pantalla (para correrlo automático), con el mismo código</td></tr>
+          <tr><td><b>Lo pide el método del proyecto</b></td><td>El método de desarrollo del template define las pruebas de punta a punta con Playwright para una aplicación web (<code>DEC-003</code>)</td></tr>
+          <tr><td><b>Gratis y mantenido</b></td><td>Código abierto, sin licencias ni servicios pagos, con versiones frecuentes</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Por qué no las otras opciones</h3>
+      <table>
+        <thead><tr><th>Opción</th><th>Por qué no (para estas pruebas)</th></tr></thead>
+        <tbody>
+          <tr><td>Agentes de IA que manejan la pantalla</td><td>Un modelo decide cada paso mirando la pantalla: dos corridas pueden hacer cosas distintas, cuestan tokens y no sirven como evidencia repetible. La IA la usamos donde suma: para <b>escribir</b> las pruebas y <b>diagnosticar</b> los fallos, no para ejecutarlas</td></tr>
+          <tr><td>Selenium</td><td>Más antiguo: no espera solo, hay que manejar drivers por navegador y no trae traza, video ni informe incorporados</td></tr>
+          <tr><td>Cypress</td><td>Corre dentro del navegador, con más limitaciones para varias pestañas u orígenes, y parte de sus funciones (grabaciones, paralelo) están en su servicio pago</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Cómo funciona una corrida, de punta a punta</h3>
+      <svg class="diagrama" viewBox="0 0 980 470" role="img" aria-label="Diagrama de una corrida: la persona o la IA pide la corrida; Playwright levanta el back y el front, maneja el navegador contra la pantalla, arma el informe y la evidencia, y la IA la carga en el tablero">
+        <defs>
+          <marker id="flecha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#8390a2"/>
+          </marker>
+        </defs>
+        <style>
+          .d1-caja { fill: #ffffff; stroke: #c0c7d0; stroke-width: 1.2; }
+          .d1-caja--marca { fill: #e0e7ff; stroke: #1226aa; }
+          .d1-caja--app { fill: #f3f4f6; stroke: #c0c7d0; }
+          .d1-caja--salida { fill: #dcfce7; stroke: #35a339; }
+          .d1-tit { font: 600 13px Roboto, 'Segoe UI', sans-serif; fill: #0F1117; }
+          .d1-txt { font: 11.5px Roboto, 'Segoe UI', sans-serif; fill: #4b5563; }
+          .d1-num { font: 700 11px Roboto, 'Segoe UI', sans-serif; fill: #ffffff; }
+          .d1-linea { stroke: #8390a2; stroke-width: 1.4; fill: none; marker-end: url(#flecha); }
+          .d1-linea--punteada { stroke-dasharray: 4 3; }
+          .d1-zona { fill: none; stroke: #c0c7d0; stroke-dasharray: 5 4; }
+          .d1-zona-tit { font: 600 11px Roboto, 'Segoe UI', sans-serif; fill: #8390a2; letter-spacing: .04em; }
+        </style>
+
+        <!-- Zona: tu máquina -->
+        <rect class="d1-zona" x="10" y="10" width="960" height="330" rx="10"/>
+        <text class="d1-zona-tit" x="24" y="30">TU MÁQUINA (O LA DEL QUE CORRE LAS PRUEBAS)</text>
+
+        <!-- 1 Pedido -->
+        <rect class="d1-caja" x="30" y="50" width="190" height="78" rx="8"/>
+        <circle cx="48" cy="68" r="10" fill="#1226aa"/><text class="d1-num" x="44.5" y="72">1</text>
+        <text class="d1-tit" x="64" y="73">Pedido</text>
+        <text class="d1-txt" x="44" y="95">Le pedís a la IA "corré las</text>
+        <text class="d1-txt" x="44" y="111">pruebas de punta a punta"</text>
+
+        <!-- 2 Playwright runner -->
+        <rect class="d1-caja d1-caja--marca" x="270" y="50" width="220" height="78" rx="8"/>
+        <circle cx="288" cy="68" r="10" fill="#1226aa"/><text class="d1-num" x="284.5" y="72">2</text>
+        <text class="d1-tit" x="304" y="73">Playwright (el motor)</text>
+        <text class="d1-txt" x="284" y="95">npm run evidencia -- &lt;tarea&gt;</text>
+        <text class="d1-txt" x="284" y="111">lee la config y las pruebas</text>
+
+        <!-- 3 Levanta app -->
+        <rect class="d1-caja d1-caja--app" x="540" y="50" width="200" height="120" rx="8"/>
+        <circle cx="558" cy="68" r="10" fill="#1226aa"/><text class="d1-num" x="554.5" y="72">3</text>
+        <text class="d1-tit" x="574" y="73">Levanta la app</text>
+        <text class="d1-txt" x="554" y="95">Back :8080 (comando</text>
+        <text class="d1-txt" x="554" y="111">de E2E_COMANDO_BACK)</text>
+        <text class="d1-txt" x="554" y="132">Front :5173 (E2E_COMANDO_FRONT)</text>
+        <text class="d1-txt" x="554" y="152">o usa DESA, si se elige</text>
+
+        <!-- 4 Navegador -->
+        <rect class="d1-caja d1-caja--marca" x="270" y="190" width="220" height="120" rx="8"/>
+        <circle cx="288" cy="208" r="10" fill="#1226aa"/><text class="d1-num" x="284.5" y="212">4</text>
+        <text class="d1-tit" x="304" y="213">Maneja el navegador</text>
+        <text class="d1-txt" x="284" y="235">abre la pantalla, busca por</text>
+        <text class="d1-txt" x="284" y="251">identificador, escribe, hace</text>
+        <text class="d1-txt" x="284" y="267">clic, espera y verifica</text>
+        <text class="d1-txt" x="284" y="289">captura + video + traza</text>
+
+        <!-- 5 Informe -->
+        <rect class="d1-caja" x="30" y="190" width="190" height="120" rx="8"/>
+        <circle cx="48" cy="208" r="10" fill="#1226aa"/><text class="d1-num" x="44.5" y="212">5</text>
+        <text class="d1-tit" x="64" y="213">Informe propio</text>
+        <text class="d1-txt" x="44" y="235">paso a paso en castellano,</text>
+        <text class="d1-txt" x="44" y="251">ambiente en grande;</text>
+        <text class="d1-txt" x="44" y="267">si falla: diagnóstico</text>
+        <text class="d1-txt" x="44" y="283">(reglas + Claude o Gemini)</text>
+
+        <!-- 6 Evidencia -->
+        <rect class="d1-caja d1-caja--salida" x="790" y="190" width="160" height="120" rx="8"/>
+        <circle cx="808" cy="208" r="10" fill="#35a339"/><text class="d1-num" x="804.5" y="212">6</text>
+        <text class="d1-tit" x="824" y="213">Evidencia</text>
+        <text class="d1-txt" x="804" y="235">evidencias/&lt;tarea&gt;/</text>
+        <text class="d1-txt" x="804" y="251">.html autocontenido</text>
+        <text class="d1-txt" x="804" y="267">.json con el resultado</text>
+        <text class="d1-txt" x="804" y="289">(queda solo en local)</text>
+
+        <!-- Flechas -->
+        <path class="d1-linea" d="M220,89 L268,89"/>
+        <path class="d1-linea" d="M490,89 L538,89"/>
+        <path class="d1-linea" d="M380,128 L380,188"/>
+        <path class="d1-linea d1-linea--punteada" style="marker-start:url(#flecha)" d="M540,150 C510,170 505,200 492,220"/>
+        <text class="d1-txt" x="556" y="194">pide y responde</text>
+        <path class="d1-linea" d="M270,250 L222,250"/>
+        <path class="d1-linea" d="M125,310 C125,332 600,332 820,312"/>
+
+        <!-- Zona: tablero -->
+        <rect class="d1-caja d1-caja--salida" x="600" y="380" width="350" height="72" rx="8"/>
+        <circle cx="618" cy="398" r="10" fill="#35a339"/><text class="d1-num" x="614.5" y="402">7</text>
+        <text class="d1-tit" x="634" y="403">Tarjeta del tablero (con tu "sí")</text>
+        <text class="d1-txt" x="614" y="425">la IA adjunta el HTML y comenta el</text>
+        <text class="d1-txt" x="614" y="441">resultado; no cambia el estado de la tarjeta</text>
+        <path class="d1-linea" d="M900,310 L900,378"/>
+        <text class="d1-txt" x="908" y="350">la IA lee</text>
+        <text class="d1-txt" x="908" y="364">el .json</text>
+      </svg>
+
+      <h3>Qué hace exactamente en cada prueba</h3>
+      <ol>
+        <li><b>Abre el navegador</b> en una ventana limpia (sin tu sesión ni tus cookies) y entra a la pantalla de la app.</li>
+        <li><b>Busca cada elemento</b> por su identificador (por ejemplo <code>input-registro-nombre</code>), igual que lo encontraría una persona.</li>
+        <li><b>Actúa:</b> escribe un nombre, presiona Enter, hace clic. Antes de cada acción espera a que el elemento esté listo.</li>
+        <li><b>Verifica</b> lo que se ve: «aparece "Registro guardado"», «el estado es Activo», «el botón está habilitado». Si no se cumple en el tiempo máximo, la prueba falla con lo esperado y lo obtenido.</li>
+        <li><b>Registra</b> una captura al terminar cada paso, el video de la prueba y, si falla, la traza técnica.</li>
+        <li><b>Arma el informe</b> en castellano y, si algo falló, el diagnóstico de la causa probable.</li>
+      </ol>
+      <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div><b>Cómo maneja el navegador:</b> Playwright le habla al navegador por su protocolo de depuración (el mismo que usan las herramientas de desarrollador). No toca el mouse ni el teclado de tu máquina: podés seguir usando la computadora mientras corre.</div></div>
+    </section>
+
+    <!-- 3 -->
+    <section class="card" id="mantener">
+      <h2 class="card__titulo"><span class="card__num">3</span>Cuando crece el front</h2>
+      <p>Playwright no se toca: lo que crece son <b>las pruebas y las páginas</b> de este proyecto (un archivo de pruebas (<code>.spec.ts</code>) por Tarea en <code>tests/</code> y una clase por pantalla en <code>src/paginas/</code>). La fuente de <b>qué</b> probar son las Tareas de punta a punta del tablero (y los Escenarios de su Historia); la fuente de <b>cómo</b> encontrar cada elemento es el código del front. Ningún paso inventa qué verificar.</p>
+
+      <h3>El ciclo</h3>
+      <svg class="diagrama" viewBox="0 0 980 330" role="img" aria-label="Ciclo de actualización: el front suma algo, la Historia trae su Tarea de punta a punta, la cobertura detecta lo que falta, la IA escribe las pruebas, las corre y carga la evidencia en el tablero">
+        <defs>
+          <marker id="flecha2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" fill="#8390a2"/>
+          </marker>
+        </defs>
+        <style>
+          .c-caja { fill: #ffffff; stroke: #c0c7d0; stroke-width: 1.2; }
+          .c-caja--app { fill: #f3f4f6; }
+          .c-caja--tablero { fill: #fef3c7; stroke: #e0b84a; }
+          .c-caja--skill { fill: #e0e7ff; stroke: #1226aa; }
+          .c-caja--salida { fill: #dcfce7; stroke: #35a339; }
+          .c-tit { font: 600 13px Roboto, 'Segoe UI', sans-serif; fill: #0F1117; }
+          .c-txt { font: 11.5px Roboto, 'Segoe UI', sans-serif; fill: #4b5563; }
+          .c-num { font: 700 11px Roboto, 'Segoe UI', sans-serif; fill: #ffffff; }
+          .c-linea { stroke: #8390a2; stroke-width: 1.4; fill: none; marker-end: url(#flecha2); }
+          .c-linea--vuelta { stroke-dasharray: 5 4; }
+        </style>
+
+        <!-- vuelta por ARRIBA: cada corrida vuelve a chequear la cobertura (5 -> 3) -->
+        <path class="c-linea c-linea--vuelta" d="M888,60 L888,26 L497,26 L497,58"/>
+        <text class="c-txt" x="560" y="17">cada corrida vuelve a chequear la cobertura</text>
+
+        <!-- 1 Front -->
+        <rect class="c-caja c-caja--app" x="14" y="60" width="170" height="120" rx="8"/>
+        <circle cx="32" cy="78" r="10" fill="#4b5563"/><text class="c-num" x="28.5" y="82">1</text>
+        <text class="c-tit" x="48" y="83">El front crece</text>
+        <text class="c-txt" x="28" y="105">pantalla nueva, campo</text>
+        <text class="c-txt" x="28" y="121">o botón nuevo, con su</text>
+        <text class="c-txt" x="28" y="137">identificador</text>
+        <text class="c-txt" x="28" y="161">(lo hace el equipo de front)</text>
+
+        <!-- 2 Tablero -->
+        <rect class="c-caja c-caja--tablero" x="208" y="60" width="180" height="120" rx="8"/>
+        <circle cx="226" cy="78" r="10" fill="#a16207"/><text class="c-num" x="222.5" y="82">2</text>
+        <text class="c-tit" x="242" y="83">Tarea de punta a punta</text>
+        <text class="c-txt" x="222" y="105">cada Historia trae la suya</text>
+        <text class="c-txt" x="222" y="121">en el tablero, con la lista</text>
+        <text class="c-txt" x="222" y="137">"Tests a escribir PRIMERO"</text>
+        <text class="c-txt" x="222" y="161">= QUÉ hay que probar</text>
+
+        <!-- 3 Cobertura -->
+        <rect class="c-caja" x="412" y="60" width="170" height="120" rx="8"/>
+        <circle cx="430" cy="78" r="10" fill="#1226aa"/><text class="c-num" x="426.5" y="82">3</text>
+        <text class="c-tit" x="446" y="83">Cobertura</text>
+        <text class="c-txt" x="426" y="105">npm run cobertura</text>
+        <text class="c-txt" x="426" y="121">Tareas sin pruebas,</text>
+        <text class="c-txt" x="426" y="137">selectores rotos,</text>
+        <text class="c-txt" x="426" y="153">pantallas sin página</text>
+        <text class="c-txt" x="426" y="169">(sin IA, en segundos)</text>
+
+        <!-- 4 Escribir -->
+        <rect class="c-caja c-caja--skill" x="606" y="60" width="180" height="120" rx="8"/>
+        <circle cx="624" cy="78" r="10" fill="#1226aa"/><text class="c-num" x="620.5" y="82">4</text>
+        <text class="c-tit" x="640" y="83">Escribe las pruebas</text>
+        <text class="c-txt" x="620" y="105">skill automatizar-e2e:</text>
+        <text class="c-txt" x="620" y="121">lee la Tarea y los</text>
+        <text class="c-txt" x="620" y="137">identificadores del front</text>
+        <text class="c-txt" x="620" y="161">(frena si la tarjeta no alcanza)</text>
+
+        <!-- 5 Probar -->
+        <rect class="c-caja c-caja--salida" x="810" y="60" width="156" height="120" rx="8"/>
+        <circle cx="828" cy="78" r="10" fill="#35a339"/><text class="c-num" x="824.5" y="82">5</text>
+        <text class="c-tit" x="844" y="83">Corre y carga</text>
+        <text class="c-txt" x="824" y="105">la IA corre las</text>
+        <text class="c-txt" x="824" y="121">pruebas: evidencia</text>
+        <text class="c-txt" x="824" y="137">y comentario en la</text>
+        <text class="c-txt" x="824" y="153">tarjeta (con tu "sí")</text>
+
+        <!-- flechas de avance -->
+        <path class="c-linea" d="M184,120 L206,120"/>
+        <path class="c-linea" d="M388,120 L410,120"/>
+        <path class="c-linea" d="M582,120 L604,120"/>
+        <path class="c-linea" d="M786,120 L808,120"/>
+
+        <!-- vuelta por ABAJO: falta el identificador (4 -> 1) -->
+        <path class="c-linea c-linea--vuelta" d="M696,180 L696,214 L99,214 L99,182"/>
+        <rect x="200" y="232" width="420" height="46" rx="6" fill="#ffffff" stroke="#e5e7eb"/>
+        <text class="c-txt" x="212" y="251">Si a un elemento le falta el identificador, la prueba queda</text>
+        <text class="c-txt" x="212" y="267">como pendiente (test.fixme) y se le pide al front que lo agregue</text>
+        <path d="M410,232 L410,216" stroke="#e5e7eb" stroke-width="1.2"/>
+      </svg>
+
+      <h3>Qué pasa según lo que cambie en el front</h3>
+      <table>
+        <thead><tr><th>Cambio en el front</th><th>Cómo se entera este proyecto</th><th>Qué se hace</th></tr></thead>
+        <tbody>
+          <tr><td><b>Pantalla o flujo nuevo</b></td><td>Su Historia trae una Tarea de punta a punta en el tablero; la cobertura la marca como «Tarea sin pruebas» y la pantalla como «sin página»</td><td>La skill de escritura crea la clase de la pantalla en <code>src/paginas/</code> y el archivo de pruebas (<code>.spec.ts</code>) de la Tarea</td></tr>
+          <tr><td><b>Campo o botón nuevo</b> en una pantalla que ya existe</td><td>La cobertura lo lista como identificador sin prueba (informativo)</td><td>Si una Tarea lo pide, la skill <b>completa</b> la página y el archivo de pruebas (<code>.spec.ts</code>) existentes, sin duplicarlos</td></tr>
+          <tr><td><b>Un identificador cambió o se borró</b></td><td>La cobertura lo marca como <b>selector roto</b> (HALLAZGO) antes de correr</td><td>Se actualiza la página con el id nuevo, o se le pide al front que lo reponga. Nunca se esquiva con un selector frágil</td></tr>
+          <tr><td><b>Cambió un texto o un comportamiento</b></td><td>La prueba falla al correr; el diagnóstico dice si parece del test o de la app</td><td>Si fue a propósito (lo dice la Tarea o el Cerebro), se actualiza la prueba; si no, es un Bug del front</td></tr>
+          <tr><td><b>Falta un identificador</b> que la prueba necesita</td><td>La skill de escritura no lo encuentra en el código del front</td><td>La prueba queda como <code>test.fixme</code> con el motivo, y se le pide el id al front</td></tr>
+        </tbody>
+      </table>
+
+      <h3>La cobertura: qué hay, qué falta y qué se va a romper</h3>
+<pre><code>npm run cobertura -- --tareas 12,15,18</code></pre>
+      <p>Sin IA, en segundos, siempre da lo mismo. La IA la corre antes de escribir o de correr pruebas: antes de escribir, para completar lo que existe en vez de duplicarlo; antes de correr, para avisar de selectores rotos.</p>
+      <table>
+        <thead><tr><th>Sección</th><th>Qué dice</th></tr></thead>
+        <tbody>
+          <tr><td>1. Tareas con pruebas</td><td>Cada <code>#número</code> de los títulos, con sus pruebas y las pendientes (<code>test.fixme</code>)</td></tr>
+          <tr><td>2. Tareas sin pruebas</td><td>De la lista <code>--tareas</code> (la arma la IA desde el tablero), las que no tienen ninguna prueba</td></tr>
+          <tr><td>3. Selectores rotos</td><td>Identificador que usan las pruebas y el front ya no tiene: esa prueba <b>va a fallar</b> (HALLAZGO). Los que el front arma con un id que le pasa otro componente salen como AVISO, para verificar</td></tr>
+          <tr><td>4. Pantallas sin página</td><td>Rutas del front (el archivo <code>routes.ts</code>, o el de <code>E2E_ARCHIVO_RUTAS</code>) sin clase en <code>src/paginas/</code></td></tr>
+          <tr><td>5. Identificadores sin prueba</td><td>Lo del front que ninguna prueba usa (informativo)</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Con <code>--json</code> da lo mismo en JSON, con un <code>estados</code> <b>solo para tres secciones</b>: <code>tareasSinPruebas</code> (<code>OK</code> · <code>FALTA</code> · <code>SIN DATOS</code>), <code>selectores</code> (<code>OK</code> · <code>HALLAZGO</code> · <code>AVISO</code> · <code>SIN DATOS</code>) y <code>pantallas</code> (<code>OK</code> · <code>FALTA</code> · <code>SIN DATOS</code>).</li>
+        <li><code>SIN DATOS</code> quiere decir que no pudo mirar: no encontró el front o no se pasó <code>--tareas</code>.</li>
+        <li>Para leer el JSON limpio: <code>node scripts/cobertura.mjs --json</code>.</li>
+        <li>Lee el front de la <b>copia local</b> (<code>E2E_RUTA_FRONT</code>): conviene actualizarla antes.</li>
+        <li>Cuenta <b>Tareas</b>. Los <b>Escenarios</b> del Gherkin de cada Historia los cuenta <code>bin/cobertura-e2e.py</code>, con la traza <code>// Historia #&lt;id&gt; · Escenario: &lt;título&gt;</code> (ver <a href="#escribir">12</a>).</li>
+      </ul>
+      <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div><b>¿Y la versión de Playwright?</b> Se actualiza como cualquier dependencia (<code>npm install -D -E @playwright/test@&lt;versión&gt;</code>) cuando haga falta. No depende de los cambios del front.</div></div>
+    </section>
+
+    <!-- 4 -->
+      <h2 class="card__titulo"><span class="card__num">4</span>Antes de empezar (una sola vez)</h2>
+      <table>
+        <thead><tr><th>Qué</th><th>Para qué</th></tr></thead>
+        <tbody>
+          <tr><td>Node 20 o superior</td><td>Correr Playwright</td></tr>
+          <tr><td>Acceso al registro de paquetes de npm</td><td>Instalar las dependencias (si el proyecto usa un registro propio, va en su <code>.npmrc</code>)</td></tr>
+          <tr><td>Un navegador: el Chromium de Playwright (default), o el Edge o el Chrome ya instalados</td><td>Las pruebas. Con Edge o Chrome: <code>E2E_CANAL=msedge</code> (o <code>chrome</code>)</td></tr>
+          <tr><td>Lo que necesiten el back y el front para levantar (Java y Maven, .NET, Node…)</td><td>Levantarlos en local</td></tr>
+          <tr><td>Los repositorios del back y del front clonados</td><td>Sus carpetas van en <code>E2E_RUTA_BACK</code> y <code>E2E_RUTA_FRONT</code> (en este template, <code>back/&lt;repositorio&gt;</code> y <code>front/&lt;aplicación&gt;</code>)</td></tr>
+          <tr><td>Claude Code o Gemini CLI con sesión iniciada</td><td>Para usar la herramienta con la IA</td></tr>
+          <tr><td>El tablero de <code>DEC-006</code> configurado (MCP o tablero local)</td><td>Para leer tus Tareas y dejar la evidencia en la tarjeta</td></tr>
+        </tbody>
+      </table>
+      <h3>Instalación</h3>
+<pre><code># 0. Desde la raíz del proyecto: copiar el molde a qa/e2e/ (sin pisar nada)
+python bin/armar-suite-e2e.py
+cd qa/e2e
+
+# 1. Esta carpeta
+npm install                           # genera package-lock.json: se versiona en el proyecto
+npx playwright install chromium       # el navegador de Playwright, con el ffmpeg que graba el video
+copy .env.example .env                # (en Linux o Mac: cp)
+
+# 2. Completar el .env: URL, comandos del back y del front, rutas de cada repositorio
+
+# 3. Las dependencias del front y del back, con lo que use cada uno
+cd ..\..\front\&lt;aplicacion&gt;
+corepack pnpm install</code></pre>
+    </section>
+
+    <!-- 5 -->
+      <h2 class="card__titulo"><span class="card__num">5</span>Usarla con la IA</h2>
+      <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div><b>Esto no se usa a mano: se le pide a la IA</b> (Claude Code o Gemini CLI), abierta en el repositorio del proyecto. La IA usa la skill <code>automatizar-e2e</code>, hace las preguntas, corre los comandos y publica el resultado en el tablero de <code>DEC-006</code>. Los comandos del resto del manual son la <b>referencia</b> de lo que la IA ejecuta, para entenderlo o para correrlo a mano si hace falta.</div></div>
+
+      <h3>Qué hace la IA</h3>
+      <table>
+        <thead><tr><th>Pedido</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td>«Escribí las pruebas de punta a punta de la #12»</td><td>Lee la Tarea (y los Escenarios de su Historia) y arma, antes de escribir, una tabla por prueba con la acción, el dato y el resultado esperado, cada uno citado de la tarjeta: <b>si falta algo, frena y te lista qué completar</b>. El esperado sale sólo de la tarjeta, nunca del front. Corre la cobertura primero para no duplicar, escribe las pruebas, las hace auditar por otro agente y las corre</td></tr>
+          <tr><td>«Corré las pruebas de punta a punta»</td><td>Hace las preguntas de abajo, corre, te muestra el resultado y, con tu "sí", publica la evidencia en la tarjeta</td></tr>
+          <tr><td>«Armá el esqueleto de las pruebas de la Historia #7»</td><td>Corre <code>bin/armar-e2e.py</code>: un test por Escenario del Gherkin, con la traza y marcado como sin automatizar</td></tr>
+          <tr><td>«¿Qué Escenarios no tienen prueba?»</td><td>Corre <code>bin/cobertura-e2e.py</code> (Escenarios) y <code>npm run cobertura</code> (Tareas y selectores rotos)</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Así se ve una corrida</h3>
+      <p>Le hablás como a una persona. La IA hace todas las preguntas juntas, corre, te muestra el resultado y <b>no escribe nada en el tablero sin tu "sí"</b>. Una corrida típica (los textos pueden variar un poco):</p>
+
+      <div class="chat">
+        <div class="msg msg--persona"><div class="msg__quien">Vos</div>Corré mis pruebas de punta a punta.</div>
+
+        <div class="msg msg--ia"><div class="msg__quien">IA</div>
+          Antes de arrancar, cinco preguntas (con mi recomendación):
+          <ol>
+            <li><b>¿Qué corro?</b> a) Las Tareas de punta a punta asignadas a vos (#12, #15) <i>(recomendado)</i> · b) Todas las pruebas del proyecto · c) Tareas puntuales (decime los números).</li>
+            <li><b>¿En qué ambiente?</b> Tu <code>.env</code> dice <b>local</b>. ¿Local <i>(recomendado)</i> o DESA? Si querés otro, lo cambio solo para esta corrida: el <code>.env</code> no se toca. Un ambiente que no es de esta máquina lo corro sólo si está en el inventario autorizado.</li>
+            <li><b>¿Querés ver la corrida en pantalla?</b> Sí, rápida · Sí, lenta (para seguirla con la vista) · No.</li>
+            <li><b>Si algo falla, ¿diagnóstico con IA?</b> Claude <i>(recomendado)</i> · Gemini · Sin IA. <i>(Fuera de local queda apagado y te pregunto aparte si lo prendo igual: no recomendado.)</i></li>
+            <li><b>¿Abro el informe al terminar?</b> Sí · No.</li>
+          </ol>
+        </div>
+
+        <div class="msg msg--persona"><div class="msg__quien">Vos</div>a, local, sí lenta, Claude, sí.</div>
+
+        <div class="msg msg--ia"><div class="msg__quien">IA</div>
+          De las 2, solo la <b>#12</b> tiene pruebas escritas (4). La #15 todavía no tiene (se escriben con <code>automatizar-e2e</code>).<br>
+          Chequeo previo: dependencias OK, puertos libres, cobertura sin selectores rotos. Corro la #12 (levanta el back y el front sola y los baja al terminar)…
+        </div>
+
+        <div class="msg msg--ia"><div class="msg__quien">IA</div>
+          Terminó la #12: <b>3 aprobadas · 0 fallidas · 1 pendiente</b>, probado en <b>LOCAL</b>.
+          <table class="chat__tabla">
+            <thead><tr><th>Tarea</th><th>Asignada a</th><th>Resultado</th><th>Aprob. / Fall. / Pend.</th><th>Evidencia</th></tr></thead>
+            <tbody><tr><td>#12</td><td>vos</td><td>Con pendientes</td><td>3 / 0 / 1</td><td><code>12_…_local.html</code></td></tr></tbody>
+          </table>
+          Esto es lo que dejaría en la tarjeta: el HTML adjunto y este comentario <i>(te lo muestro entero)</i>.<br>
+          <b>Cierre:</b> no lo propongo: queda el test 4 pendiente y la Tarea pide la corrida en DESA.<br>
+          ¿Lo cargo en la #12?
+        </div>
+
+        <div class="msg msg--persona"><div class="msg__quien">Vos</div>Sí.</div>
+
+        <div class="msg msg--ia"><div class="msg__quien">IA</div>Listo: adjunté la evidencia y dejé el comentario en la #12. No cambié el estado de la tarjeta.</div>
+      </div>
+
+      <h3>Qué contestar a cada pregunta</h3>
+      <p>Podés contestar corto («a, local, sí lenta, Claude, sí»), todo junto. Lo que ya dijiste en la conversación no te lo vuelve a preguntar.</p>
+      <table>
+        <thead><tr><th>Pregunta</th><th>Opciones</th><th>Cuándo elegir cada una</th></tr></thead>
+        <tbody>
+          <tr><td>1. ¿Qué corro?</td><td>a) Mis Tareas · b) Todas · c) Puntuales</td><td><b>a</b> para el día a día. <b>b</b> para una revisión general (incluye Tareas de otras personas y las pruebas generales). <b>c</b> cuando querés una sola Tarea: «la #12»</td></tr>
+          <tr><td>2. ¿Ambiente?</td><td>Local · DESA</td><td><b>Local</b> para verificar el comportamiento (datos de prueba, no ensucia nada). <b>DESA</b> para la prueba formal que pide la Tarea; antes de correr, la IA verifica que figure en el inventario autorizado y que responda</td></tr>
+          <tr><td>3. ¿Ver la corrida?</td><td>Sí, rápida · Sí, lenta · No</td><td><b>Lenta</b> para mostrarla o seguirla paso a paso. <b>Rápida</b> para ver de pasada. <b>No</b> si querés seguir trabajando sin ventanas</td></tr>
+          <tr><td>4. ¿Diagnóstico con IA?</td><td>Claude · Gemini · Sin IA</td><td><b>Claude</b>, más rápido · <b>Gemini</b>, más lento (tiempos en <a href="#ia">Diagnóstico y resumen con IA</a>) · <b>Sin IA</b>, solo reglas. En DESA, o si la corrida apunta a otra máquina (externa), queda apagado: te lo pregunto aparte y te recomiendo no prenderlo</td></tr>
+          <tr><td>5. ¿Abrir el informe?</td><td>Sí · No</td><td>Sí, para ver el paso a paso con capturas y video apenas termina. Se abre el informe general de la corrida; la evidencia que se adjunta queda en <code>evidencias/</code></td></tr>
+        </tbody>
+      </table>
+
+      <h3>Pedidos frecuentes</h3>
+      <table>
+        <thead><tr><th>Decile a la IA…</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td>«Corré mis pruebas de punta a punta»</td><td>La corrida completa del ejemplo: preguntas, corrida, cierre y, con tu "sí", la carga en el tablero</td></tr>
+          <tr><td>«Probá la #12 de punta a punta»</td><td>Lo mismo, solo para esa Tarea (ya contesta la pregunta 1)</td></tr>
+          <tr><td>«Corré todas las pruebas de punta a punta, en lento»</td><td>Todas las Tareas y las generales, con la velocidad lenta (ya contesta las preguntas 1 y 3)</td></tr>
+          <tr><td>«Corré mis pruebas en DESA, sin pantalla»</td><td>Contra DESA, sin abrir el navegador. Antes verifica que figure en el inventario autorizado y que responda</td></tr>
+          <tr><td>«Corrélas pero no cargues nada en el tablero»</td><td>Corre y te muestra el cierre; al final le decís que no y no escribe nada. La evidencia queda en tu máquina</td></tr>
+          <tr><td>«¿Qué Tareas no tienen pruebas de punta a punta?»</td><td>Corre la cobertura y te lista lo que falta y si hay selectores rotos</td></tr>
+          <tr><td>«Cargá la evidencia de la #12 en la tarjeta»</td><td>No corre nada: te lista las evidencias de esa Tarea (fecha, ambiente, resultado), elegís una y sigue con el cierre y la carga. Una evidencia anterior al formato actual se puede cargar, pero no habilita proponer un cierre</td></tr>
+          <tr><td>«Escribí las pruebas de punta a punta de la #15»</td><td>Usa <code>escribir-pruebas-punta-a-punta</code>: te muestra la tabla de lo que dice la tarjeta para cada prueba y, si a alguna le falta el dato o el resultado esperado, frena y te dice qué completar. Si está completa, las escribe, las hace auditar por otro agente, las corre y te muestra el cierre; con tu "sí" las sube</td></tr>
+          <tr><td>«Explicame por qué falló la #12»</td><td>Te resume el diagnóstico de la última evidencia: dónde está el problema, la causa y cómo solucionarlo</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Qué deja en el tablero y qué no hace nunca</h3>
+      <div class="grilla">
+        <div class="bloque bloque--si">
+          <div class="bloque__titulo"><svg class="icono"><use href="#i-check"/></svg>Qué deja (con tu "sí")</div>
+          <ul>
+            <li><b>En local</b> (datos de prueba): el <b>comentario completo</b> con el resultado, el ambiente, una línea por prueba y el diagnóstico de cada falla, y el <b>informe HTML adjunto</b> si el tablero permite adjuntar (si no, el informe queda en tu máquina). Cada corrida se adjunta como un archivo nuevo: un adjunto anterior no se reemplaza ni se borra. El comentario termina con «a la espera de la prueba en el ambiente desplegado (DESA)» y <b>no se propone ningún cierre</b>.</li>
+            <li><b>En DESA</b> (usa los datos de la base del ambiente): sólo un <b>comentario reducido</b>, <b>sin adjunto</b>, porque las capturas, los videos y los textos pueden traer datos reales. El completo, con el informe, sólo si pediste la corrida con datos de prueba y lo dijiste al pedirla. Propone el cierre solo si todas las pruebas pasaron y ninguna quedó pendiente (y la evidencia es del formato actual); el cierre lo hace una persona.</li>
+            <li><b>En una corrida externa</b> (contra una URL de otra máquina) o de un ambiente desconocido: siempre el comentario reducido, sin adjunto, <b>ni con un «sí»</b>, y sin propuesta de cierre.</li>
+            <li><b>Una tarjeta congelada</b> (en un sprint y con un estado distinto del inicial): sólo se <b>comenta</b>, sin adjunto y sin tocar ningún otro campo (GATE de TARJETA CONGELADA de <code>AGENTS.md</code>).</li>
+          </ul>
+        </div>
+        <div class="bloque bloque--no">
+          <div class="bloque__titulo"><svg class="icono"><use href="#i-x"/></svg>Nunca</div>
+          <ul>
+            <li>Escribir en el tablero sin tu "sí" sobre lo que te mostró.</li>
+            <li>Cambiar el estado de una tarjeta.</li>
+            <li>Escribir en tarjetas de otra persona sin un "sí" puntual para esa persona.</li>
+            <li>Prender el diagnóstico con IA fuera de local sin que lo pidas.</li>
+            <li>Correr, escribir o cargar las <b>pruebas automatizadas de un equipo de QA propio</b> (con otra herramienta u otro repositorio): estas skills son sólo para las pruebas de desarrollo de la suite del proyecto, y sólo cuando un dev las pide. Ante un «corré las pruebas» ambiguo, pregunta cuáles (<code>DEC-011</code>, a confirmar).</li>
+            <li>Adjuntar el informe de una corrida fuera de local sin los datos de prueba, ni en una tarjeta congelada.</li>
+            <li>Correr una prueba activa contra producción, ni contra un ambiente que no figure en el inventario autorizado.</li>
+          </ul>
+        </div>
+      </div>
+      <p>Vos decidís qué se corre, dónde y si se carga, y nunca le pasás credenciales por el chat: van solo en tu <code>.env</code>.</p>
+    </section>
+
+    <!-- 6 -->
+    <section class="card" id="informe">
+      <h2 class="card__titulo"><span class="card__num">6</span>El informe</h2>
+      <p>Cada corrida deja un informe HTML en castellano en <code>resultados/informes/&lt;fecha-hora&gt;/index.html</code> (no se versiona). <code>resultados/informes/ultimo.html</code> lleva siempre al último.</p>
+      <table>
+        <thead><tr><th>Sección</th><th>Qué tiene</th></tr></thead>
+        <tbody>
+          <tr><td>Probado en</td><td>Arriba de todo, en grande: <b>LOCAL</b> o el ambiente (DESA), con su URL</td></tr>
+          <tr><td>Veredicto y cifras</td><td>Aprobadas, fallidas, pendientes y duración</td></tr>
+          <tr><td>Resumen de la corrida</td><td>En unas oraciones: qué se probó, cómo salió, qué quedó pendiente y por qué, y qué conviene hacer ahora. Lo escribe la IA; sin IA, se arma por reglas</td></tr>
+          <tr><td>Diagnóstico de los fallos</td><td>Solo si algo falló: una línea por fallo, con dónde está el problema y la confianza</td></tr>
+          <tr><td>Errores de la corrida</td><td>Solo si la corrida no pudo arrancar (por ejemplo, el back no compila)</td></tr>
+          <tr><td>Datos de la corrida</td><td>Ambiente, URL, navegador, motor de IA, versión de Playwright, equipo</td></tr>
+          <tr><td>Resumen de las pruebas</td><td>Una fila por prueba: qué verifica, cómo salió (en qué paso falló o por qué no se ejecutó), sus pasos y el resultado, con link a su detalle</td></tr>
+          <tr><td>Detalle de cada prueba</td><td>Cada <b>paso</b> con sus acciones y su <b>captura</b>; si falló: diagnóstico, qué falló (esperado y obtenido), la línea exacta, red y consola; el <b>video</b>; la traza técnica</td></tr>
+          <tr><td>Log del back</td><td>Las líneas de error del back local (<code>.back-local/back.log</code>), solo si hubo fallos</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>Las fallidas aparecen abiertas; las aprobadas, cerradas.</li>
+        <li><b>Las capturas se amplían:</b> un clic en una miniatura la abre en grande, otro clic la muestra en tamaño real, las flechas pasan a la anterior o la siguiente y Esc cierra. También en la evidencia que se adjunta.</li>
+        <li><b>Por qué quedó pendiente una prueba:</b> el informe lo toma del comentario <code>//</code> pegado justo arriba del <code>test.fixme</code> en el archivo. Si no hay, dice que no tiene el motivo escrito. Por eso conviene dejarlo ahí.</li>
+        <li>Por defecto no hay reintentos: un test inestable tiene que verse. Solo si se corre con <code>--retries=N</code>, cada prueba aparece una vez y, si pasó después de fallar, figura como <b>inestable</b>.</li>
+        <li>En el modo interactivo, o si se corta con Ctrl+C, no se abre solo ni se llama a la IA (el informe igual se genera).</li>
+        <li>Los informes no se borran solos y llevan videos: conviene limpiar <code>resultados/informes/</code> cada tanto.</li>
+      </ul>
+    </section>
+
+    <!-- 7 -->
+    <section class="card" id="evidencias">
+      <h2 class="card__titulo"><span class="card__num">7</span>Evidencias por Tarea</h2>
+<pre><code>npm run evidencia -- 12</code></pre>
+      <p>Corre las pruebas con <code>#12</code> en algún título (lo prolijo: en el <code>describe</code>) y deja, con número de Tarea, fecha y ambiente en el nombre (atajos: <code>--rapido</code>, <code>--lento</code>, <code>--sin-pantalla</code>):</p>
+<pre><code>evidencias/
+  12/
+    12_2026-11-05_12-57-16_local.html   informe autocontenido (capturas y videos adentro)
+    12_2026-11-05_12-57-16_local.json   resumen que lee la IA</code></pre>
+      <table>
+        <thead><tr><th>Archivo</th><th>Para qué</th></tr></thead>
+        <tbody>
+          <tr><td><code>.html</code></td><td>Se abre solo, sin carpetas al lado: es el que se adjunta a la tarjeta del tablero. Con 4 pruebas pesa unos 3 MB; si pasa de 40 MB, la evidencia avisa</td></tr>
+          <tr><td><code>.json</code></td><td>El resumen que lee la IA: <code>resultado</code>, <code>ambiente</code> y <code>ambienteClave</code>, cifras, una línea por prueba (con su diagnóstico si falló) y el nombre del HTML. Todos los campos: <code>evidencias/README.md</code></td></tr>
+        </tbody>
+      </table>
+      <h3>El resultado de la Tarea</h3>
+      <table>
+        <thead><tr><th><code>resultado</code></th><th>Cuándo</th><th>En la tarjeta</th></tr></thead>
+        <tbody>
+          <tr><td><code>aprobada</code></td><td>Todas las pruebas ejecutadas pasaron y ninguna quedó pendiente</td><td>En verde</td></tr>
+          <tr><td><code>con-pendientes</code></td><td>Ninguna falló, pero alguna quedó sin ejecutar (<code>test.fixme</code> o <code>test.skip</code>)</td><td>Con pendientes</td></tr>
+          <tr><td><code>fallida</code></td><td>Alguna falló, o la corrida no arrancó, se cortó o terminó con errores</td><td>Con fallas (o «No arrancó» si no corrió ninguna prueba)</td></tr>
+          <tr><td><code>sin-ejecutar</code></td><td>No se ejecutó ninguna prueba de la Tarea (por ejemplo, si todas son <code>test.fixme</code>)</td><td>Sin ejecutar</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><b>El ambiente se ve sin abrir nada:</b> va al final del nombre (<code>_local</code>, <code>_desa</code> o <code>_externo</code>), en <code>ambienteClave</code> del JSON (<code>local</code>, <code>desa</code>, <code>externo</code>) y en grande arriba del informe («Probado en LOCAL»). <code>externo</code> es una corrida desde tu máquina contra una URL de otro lado (<code>E2E_BASE_URL</code>, o el front local contra un back remoto por <code>E2E_API_URL</code>): su franja va en <b>rojo</b>, porque los datos pueden ser reales, y ese informe no se comparte ni se adjunta. Una corrida en local no vale como prueba en un ambiente.</li>
+        <li>Las evidencias del formato viejo, sin ambiente en el nombre, no sirven para proponer un cierre.</li>
+        <li><b>Quedan solo en local: no se versionan.</b> El archivo histórico es la tarjeta del tablero de <code>DEC-006</code>, donde la IA adjunta el HTML con tu «sí».</li>
+      </ul>
+    </section>
+
+    <!-- 8 -->
+    <section class="card" id="ia">
+      <h2 class="card__titulo"><span class="card__num">8</span>Diagnóstico y resumen con IA</h2>
+      <p>Si alguna prueba falla, al final la IA analiza la causa probable, en una sola llamada para todos los fallos. Además escribe el <b>resumen de la corrida</b> (la tarjeta de arriba del informe), aunque todo pase: va en paralelo con el diagnóstico y tarda unos 10 s con Claude. Para el resumen recibe solo los títulos, los pasos, los motivos de las pendientes y la primera línea de cada error. <code>E2E_IA_RESUMEN=0</code> lo deja sin IA.</p>
+      <table>
+        <thead><tr><th><code>E2E_IA</code></th><th>Motor</th><th>Modelo por defecto</th><th>Tarda (aprox., con 2 fallos)</th></tr></thead>
+        <tbody>
+          <tr><td><code>claude</code> (o vacío)</td><td>Claude Code</td><td>Haiku</td><td>unos 15 s</td></tr>
+          <tr><td><code>gemini</code></td><td>Gemini CLI</td><td>El de Gemini, sin <code>-m</code></td><td>unos 60 s</td></tr>
+          <tr><td><code>no</code></td><td>Solo diagnóstico por reglas</td><td>—</td><td>al instante</td></tr>
+        </tbody>
+      </table>
+      <h3>La tarjeta del diagnóstico</h3>
+      <p>Resumen en una frase · dónde está el problema (el test, el front, el back, los datos o el ambiente) · confianza · causa probable · cómo solucionarlo (de 1 a 4 pasos) · qué mirar para confirmarlo.</p>
+      <h3>Seguridad</h3>
+      <ul>
+        <li><b>Corre aislado:</b> el pedido va por la entrada estándar, desde una carpeta temporal, sin servidores MCP ni extensiones y sin herramientas que puedan actuar. Lo que viene de la pantalla no puede disparar nada.</li>
+        <li><b>Solo en local, por defecto:</b> en local los datos son los de prueba. Fuera de local queda apagada, porque la pantalla podría tener datos reales de personas. Se prende a propósito con <code>E2E_IA_FUERA_DE_LOCAL=1</code>; cambiar de motor no la prende.</li>
+        <li><b>Siempre hay diagnóstico:</b> si la IA no responde, queda el <b>diagnóstico por reglas</b>, que reconoce los errores típicos (la app o el back caídos, un error 500, un elemento que no aparece o no se puede usar, un texto distinto, un tiempo agotado).</li>
+      </ul>
+      <div class="aviso aviso--atencion"><svg class="icono"><use href="#i-alerta"/></svg><div>El diagnóstico es <b>orientativo</b>: confirmalo antes de cargar un Bug.</div></div>
+    </section>
+
+    <!-- 9 -->
+    <section class="card" id="problemas">
+      <h2 class="card__titulo"><span class="card__num">9</span>Si algo falla</h2>
+      <ol>
+        <li><b>Leé el diagnóstico</b> en el cierre o en el informe: dice dónde está el problema (el test, el front, el back, los datos o el ambiente) y cómo solucionarlo.</li>
+        <li><b>Si es del ambiente</b> (el back no levantó, DESA no responde), en el cierre dice «No arrancó» y no propone ningún cierre: conviene arreglarlo y correr de nuevo antes de cargar.</li>
+        <li><b>Si es de la app</b>, podés cargar igual la evidencia en la tarjeta (queda como «Con fallas») y, después de confirmarlo con lo que dice «Para confirmarlo», cargar el Bug.</li>
+        <li><b>Si es del test</b> (espera un texto que cambió a propósito), se corrige la prueba y se vuelve a correr.</li>
+      </ol>
+      <h3>Problemas frecuentes</h3>
+      <table>
+        <thead><tr><th>Síntoma</th><th>Causa probable</th><th>Qué hacer</th></tr></thead>
+        <tbody>
+          <tr><td>«La corrida no pudo arrancar»</td><td>El back o el front no levantaron</td><td>Mirar el panel «Errores de la corrida»; revisar <code>E2E_COMANDO_BACK</code> / <code>E2E_COMANDO_FRONT</code> y las rutas</td></tr>
+          <tr><td><code>ERR_CONNECTION_TIMED_OUT</code> en DESA</td><td>DESA caído o no se llega desde tu red</td><td>Correr en local; confirmar con quien administra el ambiente</td></tr>
+          <tr><td>El puerto del back o del front (<code>E2E_PUERTO_BACK</code>, <code>E2E_PUERTO_FRONT</code>) está ocupado</td><td>Quedó un back o un front levantado</td><td>Reutilizarlo, o cerrarlo antes de correr</td></tr>
+          <tr><td>El back tarda muchísimo en responder</td><td>Su comando de arranque compila o prepara algo largo, o el tiempo de espera es corto</td><td>Levantarlo antes con <code>npm run local:back</code> (Playwright lo reutiliza) o subir <code>E2E_ESPERA_BACK_S</code>; el registro está en <code>.back-local/back.log</code></td></tr>
+          <tr><td>«No hay comando para levantar el back» (o el front)</td><td>Falta <code>E2E_COMANDO_BACK</code> o <code>E2E_COMANDO_FRONT</code> en el <code>.env</code></td><td>Completarlos (recetas en el README) o levantar la pieza a mano y correr con <code>E2E_BASE_URL</code></td></tr>
+          <tr><td>«No encuentro el back en …»</td><td><code>E2E_RUTA_BACK</code> mal puesta</td><td>Corregirla en el <code>.env</code> (relativa a esta carpeta, o absoluta)</td></tr>
+          <tr><td>«Faltan las dependencias del front» o «pnpm no se reconoce»</td><td>No se instaló el front, o pnpm no está en el PATH</td><td>Instalar las dependencias en la carpeta del front (<code>npm install</code>, o <code>corepack pnpm install</code>; ver <a href="#instalar">4</a>)</td></tr>
+          <tr><td>«Video rendering requires ffmpeg»</td><td>Falta ffmpeg de Playwright</td><td><code>npx playwright install chromium</code> (lo trae) o, con Edge o Chrome, <code>npx playwright install ffmpeg</code></td></tr>
+          <tr><td>«Claude/Gemini no pudo analizar»</td><td>Motor no instalado, sin sesión o sin respuesta a tiempo</td><td>Queda el diagnóstico por reglas; revisar que <code>claude</code> / <code>gemini</code> funcionen en la terminal</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 10 -->
+      <h2 class="card__titulo"><span class="card__num">10</span>Comandos y qué levanta en local</h2>
+<pre><code>npm test</code></pre>
+      <p>En local, si el <code>.env</code> trae los comandos, Playwright <b>levanta solo el back y el front</b> si no están arriba, corre las pruebas con el navegador <b>a la vista</b>, los baja al terminar y abre el informe. La primera levantada del back puede tardar un minuto o más, según su stack.</p>
+      <div class="aviso aviso--info"><svg class="icono"><use href="#i-info"/></svg><div>Para no esperar ese tiempo en cada corrida, dejalos levantados en dos terminales aparte (<code>npm run local:back</code> y <code>npm run local:front</code>): Playwright los reutiliza.</div></div>
+      <table>
+        <thead><tr><th>Comando</th><th>Qué hace</th></tr></thead>
+        <tbody>
+          <tr><td><code>npm test</code></td><td>Corre todo: navegador visible e informe HTML</td></tr>
+          <tr><td><code>npm run test:lento</code></td><td>Igual, en velocidad lenta, para seguirlo con la vista</td></tr>
+          <tr><td><code>npm run evidencia -- 12</code></td><td>Corre solo las pruebas de esa Tarea y guarda su evidencia (ver <a href="#evidencias">7</a>). Atajos: <code>--rapido</code>, <code>--lento</code>, <code>--sin-pantalla</code></td></tr>
+          <tr><td><code>npm run cobertura</code></td><td>Qué Tareas tienen pruebas, cuáles faltan y qué selectores se van a romper (ver <a href="#mantener">3</a>)</td></tr>
+          <tr><td><code>node scripts/evidencia-resumen.mjs 12 --desde &lt;ISO&gt;</code></td><td>El resumen de la evidencia de esa corrida, listo para la IA: título, si se puede proponer cierre y el comentario (HTML y Markdown) para la tarjeta</td></tr>
+          <tr><td><code>node scripts/entorno-local.mjs levantar</code> · <code>estado</code> · <code>bajar</code></td><td>Levanta el back y el front una vez para varias Tareas seguidas y al final baja solo lo que levantó, después de verificar que el proceso siga siendo el mismo (mira los puertos conectándose, no con <code>netstat</code>)</td></tr>
+          <tr><td><code>npx playwright test -g "#12"</code></td><td>Corre por nombre, sin guardar evidencia</td></tr>
+          <tr><td><code>npm run test:ui</code></td><td>Modo interactivo: elegís qué correr y ves cada paso</td></tr>
+          <tr><td><code>npm run test:debug</code></td><td>Paso a paso, con el inspector</td></tr>
+          <tr><td><code>npm run informe</code></td><td>Abre el último informe</td></tr>
+          <tr><td><code>npm run reporte-tecnico</code></td><td>Abre el reporte técnico de Playwright (en inglés)</td></tr>
+          <tr><td><code>npm run grabar</code></td><td>Graba lo que hacés en la pantalla y lo escribe como prueba (con back y front levantados)</td></tr>
+          <tr><td><code>npm run listar</code></td><td>Lista las pruebas sin correrlas</td></tr>
+          <tr><td><code>npm run tipos</code></td><td>Chequea los tipos de TypeScript</td></tr>
+          <tr><td><code>npm run auth:login</code></td><td>Fuerza un login nuevo (ver <a href="#login-futuro">Login</a>)</td></tr>
+        </tbody>
+      </table>
+      <p>Primero conviene correr el <b>humo</b> (<code>npx playwright test tests/humo.spec.ts</code>): si falla, el problema es el ambiente, no la prueba.</p>
+
+      <h3>Qué levanta en local</h3>
+      <table>
+        <thead><tr><th>Pieza</th><th>Cómo</th><th>Detalle</th></tr></thead>
+        <tbody>
+          <tr><td>Back</td><td><code>scripts/levantar-back.mjs</code>: corre <code>E2E_COMANDO_BACK</code> en <code>E2E_RUTA_BACK</code></td><td>Playwright sabe que el back terminó de arrancar por <code>E2E_SALUD_BACK</code> (o por su puerto, <code>E2E_PUERTO_BACK</code>). Lo que escribe queda en <code>.back-local/back.log</code>. Las variables de entorno para su comando van como <code>E2E_BACK_ENV_&lt;NOMBRE&gt;</code></td></tr>
+          <tr><td>Front</td><td><code>scripts/levantar-front.mjs</code>: corre <code>E2E_COMANDO_FRONT</code> en <code>E2E_RUTA_FRONT</code></td><td>Apunta al back local por variable de entorno (<code>E2E_API_URL</code>, en la variable <code>API_URL</code> o la que diga <code>E2E_FRONT_VARIABLE_API</code>), sin tocar archivos del front</td></tr>
+        </tbody>
+      </table>
+      <div class="aviso aviso--atencion"><svg class="icono"><use href="#i-alerta"/></svg><div>Un back que se levanta para las pruebas tiene que arrancar con la <b>base vacía</b> (una base en memoria) y aceptar pedidos del front local (CORS). Las recetas por stack (Maven, Node, .NET) están en el <code>README.md</code>, § «Qué levanta en local».</div></div>
+
+      <h3>Qué base de datos se usa</h3>
+      <table>
+        <thead><tr><th>Ambiente</th><th>Base</th><th>Qué implica</th></tr></thead>
+        <tbody>
+          <tr><td>Local</td><td>La que levanta el back (lo ideal: una base en memoria con las mismas migraciones que la real)</td><td>Arranca vacía en cada levantada y se borra al bajar el back: las pruebas no ensucian nada. Sirve para verificar el comportamiento; no reemplaza la prueba en un ambiente</td></tr>
+          <tr><td>DESA</td><td>La <b>base real del ambiente</b>, la que usa el back desplegado</td><td>Las pruebas no se conectan a la base: entran por la pantalla, y el back de DESA usa su propia base. Lo que guardan queda en DESA. Solo las pruebas que <b>verifican lo guardado</b> necesitan <a href="#credenciales-db">credenciales de solo lectura</a>, en tu <code>.env</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- 11 -->
+      <h2 class="card__titulo"><span class="card__num">11</span>Configuración (.env)</h2>
+      <p>Todo se configura en el <code>.env</code> de esta carpeta (copia de <code>.env.example</code>, nunca se commitea). En <code>.env.example</code> está cada variable comentada, con su valor por defecto.</p>
+      <table>
+        <thead><tr><th>Variable</th><th>Valores</th><th>Para qué</th></tr></thead>
+        <tbody>
+          <tr><td><code>AMBIENTE</code></td><td><code>local</code> (default) · <code>desa</code></td><td>Contra qué se corre. Si es <code>local</code> pero <code>E2E_BASE_URL</code> o <code>E2E_API_URL</code> apuntan a otra máquina, la corrida se presenta como <b>externo</b> y la IA queda apagada, salvo <code>E2E_IA_FUERA_DE_LOCAL=1</code></td></tr>
+          <tr><td><code>E2E_URL_DESA</code></td><td>una URL</td><td>La URL del front de <code>desa</code> (el molde no trae ninguna)</td></tr>
+          <tr><td><code>E2E_BASE_URL</code></td><td>una URL</td><td>Pisa la URL del front (y en local no levanta nada solo)</td></tr>
+          <tr><td><code>E2E_RUTA_INICIAL</code></td><td>una ruta (default <code>/</code>)</td><td>La pantalla que abre el humo</td></tr>
+          <tr><td><code>E2E_NOMBRE_APP</code> · <code>E2E_DESCRIPCION_APP</code></td><td>texto</td><td>El nombre que va arriba del informe y una frase de contexto para la IA</td></tr>
+          <tr><td><code>E2E_ATRIBUTO_ID</code></td><td><code>data-testid</code> (default) u otro nombre de atributo</td><td>El atributo de identificación (<code>DEC-003</code>)</td></tr>
+          <tr><td><code>E2E_RUTA_BACK</code> · <code>E2E_RUTA_FRONT</code></td><td>rutas</td><td>Dónde están los repositorios del back y del front</td></tr>
+          <tr><td><code>E2E_COMANDO_BACK</code> · <code>E2E_COMANDO_FRONT</code></td><td>comandos</td><td>Cómo se levanta cada pieza en local; sin comando, no se levanta</td></tr>
+          <tr><td><code>E2E_PUERTO_BACK</code> · <code>E2E_PUERTO_FRONT</code> · <code>E2E_SALUD_BACK</code></td><td>puertos (8080 · 5173) · una URL</td><td>Dónde atiende cada pieza y con qué se sabe que el back arrancó</td></tr>
+          <tr><td><code>E2E_API_URL</code> · <code>E2E_FRONT_VARIABLE_API</code></td><td>una URL · un nombre (<code>API_URL</code>)</td><td>A qué back apunta el front local y en qué variable se lo pasa</td></tr>
+          <tr><td><code>E2E_BACK_ENV_&lt;NOMBRE&gt;</code> · <code>E2E_FRONT_ENV_&lt;NOMBRE&gt;</code></td><td>valores</td><td>Variables de entorno para el comando de cada pieza</td></tr>
+          <tr><td><code>E2E_CANAL</code></td><td><code>chromium</code> (default; antes: <code>npx playwright install chromium</code>) · <code>msedge</code> · <code>chrome</code></td><td>Navegador</td></tr>
+          <tr><td><code>E2E_VELOCIDAD</code></td><td><code>rapida</code> (default) · <code>lenta</code></td><td>Rápida: 0,4 s entre acciones. Lenta: 1 s entre acciones y 1,5 s quieta al terminar cada paso, para seguirlo con la vista</td></tr>
+          <tr><td><code>E2E_LENTITUD</code> · <code>E2E_PAUSA_PASO</code></td><td>milisegundos</td><td>Afinan la velocidad: entre acciones y al terminar cada paso. Pisan la de <code>E2E_VELOCIDAD</code>, no la de los atajos <code>--lento</code> y <code>--rapido</code></td></tr>
+          <tr><td><code>E2E_SIN_PANTALLA</code></td><td><code>1</code></td><td>Corre sin mostrar el navegador y sin las pausas de la velocidad</td></tr>
+          <tr><td><code>E2E_ABRIR_INFORME</code></td><td><code>0</code></td><td>No abre el informe al terminar</td></tr>
+          <tr><td><code>E2E_IA</code></td><td><code>claude</code> (default) · <code>gemini</code> · <code>no</code></td><td>Motor del diagnóstico de fallos</td></tr>
+          <tr><td><code>E2E_IA_MODELO</code></td><td>nombre de modelo</td><td>Cambia el modelo (vacío: haiku en Claude, el de Gemini por defecto)</td></tr>
+          <tr><td><code>E2E_IA_TIMEOUT</code></td><td>segundos (90 Claude · 150 Gemini)</td><td>Espera máxima de la IA</td></tr>
+          <tr><td><code>E2E_IA_FUERA_DE_LOCAL</code></td><td><code>1</code></td><td>Prende la IA fuera de local (ver <a href="#ia">8</a>)</td></tr>
+          <tr><td><code>E2E_IA_RESUMEN</code></td><td><code>0</code></td><td>El resumen de la corrida sin IA (por reglas); el diagnóstico sigue con IA</td></tr>
+          <tr><td><code>E2E_IGNORAR_HTTPS</code></td><td><code>1</code></td><td>Acepta el certificado interno de un ambiente</td></tr>
+          <tr><td><code>E2E_AUTH</code> (+ <code>E2E_AUTH_HORAS</code>, <code>E2E_AUTH_RUTA</code>, <code>E2E_AUTH_MARCA</code> —obligatoria con login—, <code>E2E_USUARIO</code>, <code>E2E_CLAVE</code>)</td><td><code>ninguno</code> (default) · <code>oidc-manual</code> · <code>oidc-usuario</code> (cualquier login web, no sólo OIDC)</td><td>Login (ver <a href="#login-futuro">abajo</a>)</td></tr>
+          <tr><td><code>E2E_DB_*</code></td><td><a href="#credenciales-db">ver abajo</a></td><td>Base del ambiente en solo lectura, para las pruebas que verifican lo guardado</td></tr>
+        </tbody>
+      </table>
+
+      <h3 id="credenciales-db">Credenciales de la base del ambiente (solo lectura)</h3>
+      <p>Solo hacen falta para las pruebas que <b>verifican lo guardado leyendo la base</b> (por ejemplo: «la base tiene el registro nuevo»). Las pruebas comunes no las necesitan: entran por la pantalla y el back usa su propia base. En local no se usan. Hoy ninguna prueba del molde las usa.</p>
+      <div class="aviso aviso--peligro"><svg class="icono"><use href="#i-alerta"/></svg><div><b>Las credenciales van solo en tu <code>.env</code>.</b> Nunca en el chat con la IA (queda en el historial de la sesión), ni en el código, ni en una tarjeta, ni en git. El <code>.env</code> está en el <code>.gitignore</code>: no se sube. <b>La IA no las necesita ni las lee:</b> cuando corrés desde la IA, solo mira el ambiente del <code>.env</code>. Si alguna vez te las pide, no se las pases.</div></div>
+      <h3>Cómo se configuran</h3>
+      <ol>
+        <li><b>Pedí un usuario de solo lectura</b> (el rol de lectura de la base) sobre la base del ambiente, a quien la administra. Nunca un usuario con permiso de escritura: las pruebas solo miran.</li>
+        <li><b>Abrí tu <code>.env</code></b> y buscá el bloque «Base de datos del ambiente, SOLO LECTURA». Ya está preparado, comentado.</li>
+        <li><b>Sacale el <code>#</code> a cada línea y completá tus datos:</b>
+<pre><code># Servidor (host) de la base
+E2E_DB_SERVIDOR=&lt;servidor de la base&gt;
+# Puerto de la base (SQL Server: habitualmente 1433)
+E2E_DB_PUERTO=1433
+# Nombre de la base
+E2E_DB_BASE=&lt;nombre de la base&gt;
+# Tu usuario de solo lectura
+E2E_DB_USUARIO=&lt;tu usuario de solo lectura&gt;
+# Su clave
+E2E_DB_CLAVE=&lt;su clave&gt;
+# Solo si la conexión rechaza el certificado interno
+# E2E_DB_CONFIAR_CERTIFICADO=1</code></pre>
+        </li>
+        <li><b>Verificá que el <code>.env</code> no se sube:</b> <code>git check-ignore .env</code> tiene que contestar <code>.env</code>.</li>
+        <li><b>Corré en el ambiente</b> (<code>AMBIENTE=desa</code>, o elegilo cuando la IA te pregunte). Cuando exista una prueba que lea la base, va a tomar esos datos sola.</li>
+      </ol>
+      <ul>
+        <li><b>Si una clave se filtra</b> (por ejemplo, la pegaste en un chat), pedí que la cambien.</li>
+        <li>Cuando se escriba la primera prueba que lea la base, se suma la conexión con una regla: <b>solo consultas de lectura</b>.</li>
+      </ul>
+
+      <h3 id="login-futuro">Login (opcional)</h3>
+      <p>Por defecto la app no pide login (<code>E2E_AUTH=ninguno</code>). Queda listo para cuando lo pida, con la estrategia habitual: iniciar sesión una vez y reutilizarla. La sesión queda guardada en <code>.auth/sesion-&lt;ambiente&gt;.json</code> y todas las pruebas arrancan logueadas.</p>
+      <ol>
+        <li>En el <code>.env</code>: <code>E2E_AUTH=oidc-manual</code>, <code>E2E_AUTH_RUTA</code> con la ruta que exige login y <code>E2E_AUTH_MARCA</code> con el identificador de un elemento que sólo aparece con la sesión iniciada. La marca es <b>obligatoria</b>: sin ella, una app que redirige al proveedor desde el navegador guardaría una sesión vacía. Los modos <code>oidc-*</code> sirven para cualquier login web (un formulario propio, un SSO u OIDC).</li>
+        <li><code>npm test</code>: se abre el navegador, iniciás sesión y la sesión queda guardada por 8 horas (<code>E2E_AUTH_HORAS</code>).</li>
+        <li>Para forzar un login nuevo: <code>npm run auth:login</code> (borra las sesiones guardadas de todos los ambientes; solo anda con <code>E2E_AUTH</code> prendido).</li>
+      </ol>
+      <div class="aviso aviso--atencion"><svg class="icono"><use href="#i-alerta"/></svg><div>A revisar con el login real: si el front guarda el token en memoria, el archivo de sesión no lo guarda (depende de la cookie del proveedor de identidad), y tampoco guarda <code>sessionStorage</code>. Está anotado en <code>src/auth/oidc.config.ts</code>.</div></div>
+    </section>
+
+    <!-- 12 -->
+      <h2 class="card__titulo"><span class="card__num">12</span>Escribir una prueba</h2>
+<pre><code>import { test, expect } from '../src/soporte/fixtures';   // no de '@playwright/test'
+import { EjemploPage } from '../src/paginas/ejemplo.page';
+import { REGISTROS_DE_PRUEBA } from '../src/datos/datos-de-ejemplo';
+
+test.describe('#12 Guardar un registro', () =&gt; {
+  // Historia #7 · Escenario: Guardar un registro nuevo
+  test('1. el registro guardado llega al back [RN-REG-001]', async ({ page, paso }) =&gt; {
+    const ejemplo = new EjemploPage(page);
+    await paso('Abrir la pantalla de alta', () =&gt; ejemplo.abrir());
+    await paso('Completar el registro', () =&gt; ejemplo.completar(REGISTROS_DE_PRUEBA.activo));
+    const respuesta = await paso('Guardar y esperar la respuesta del back', () =&gt; ejemplo.guardarYEsperarAlBack());
+    await paso('Verificar que el back lo creó', async () =&gt; expect(respuesta.status()).toBe(201));
+  });
+});</code></pre>
+      <table>
+        <thead><tr><th>Regla</th><th>Detalle</th></tr></thead>
+        <tbody>
+          <tr><td>Número de Tarea</td><td>Uno solo, en el <code>describe</code> (<code>#12</code>): así se arma la evidencia y la cobertura. Una prueba cuenta para cada <code>#número</code> de sus títulos, así que la Historia no va en un título</td></tr>
+          <tr><td>Regla de negocio</td><td>Al final del título del test (<code>[RN-REG-001]</code>), si el Escenario verifica una regla del Cerebro</td></tr>
+          <tr><td>Traza de la Historia</td><td>En un <b>comentario</b> sobre el test: <code>// Historia #7 · Escenario: &lt;título textual&gt;</code>. Es lo que lee <code>bin/cobertura-e2e.py</code>; <code>bin/armar-e2e.py</code> la escribe al armar el esqueleto</td></tr>
+          <tr><td>Pasos</td><td>Cada acción con sentido va en <code>paso('...')</code>: sale en el informe con su captura</td></tr>
+          <tr><td>Selectores</td><td>Por el atributo de identificación (<code>getByTestId</code>) o por el <code>id</code> con la misma convención; si no hay, por rol y nombre. Nunca por clase CSS ni posición. Si falta, se le pide al front</td></tr>
+          <tr><td>Sin dobles</td><td>Si la tarjeta pide back y front juntos, la prueba espera la respuesta del back (<code>page.waitForResponse</code>); si el front todavía lee de una copia en memoria, queda <code>test.fixme</code> con el motivo</td></tr>
+        </tbody>
+      </table>
+      <p>Las reglas completas están en <code>AGENTS.md</code>; la IA las aplica al escribir. En <code>tests/ejemplo.spec.ts</code> hay un ejemplo pendiente (<code>test.fixme</code>) para copiar.</p>
+    </section>
+
+    <p class="pie">Manual de las pruebas de punta a punta · el detalle técnico completo está en <code>README.md</code>, las reglas para escribir pruebas en <code>AGENTS.md</code> y las de evidencias en <code>evidencias/README.md</code>.</p>
+  </main>
+</div>
+</body>
+</html>

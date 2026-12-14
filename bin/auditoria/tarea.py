@@ -35,6 +35,18 @@ COMILLAS = '"\'`' + chr(0x201c) + chr(0x201d) + chr(0xab) + chr(0xbb) + chr(0x20
 _VS16 = chr(0xfe0f)                # selector de variante que a veces acompana al WARN
 
 MAPA = 'tablero/checklists/mapa-campos-azure.md'   # relativo a la raiz
+# La Tarea de prueba de punta a punta tiene su propia plantilla (y su propio esqueleto) y una
+# ficha con los datos de prueba que citan sus tests.
+PLANTILLA_PUNTA_A_PUNTA = 'tablero/plantillas/tarea-punta-a-punta.md'
+FICHA_DATOS_DE_PRUEBA = 'cerebro-digital/modulo-ejemplo/arquitectura/datos-de-prueba.md'
+
+# CRITERIO UNICO para reconocer una Tarea de prueba de punta a punta (el mismo en las skills), NEUTRO respecto del tablero:
+# titulo "Prueba de punta a punta: <flujo>", con o sin el prefijo de modulo de la plantilla general ("Reservas - Prueba de
+# punta a punta: ..."), Y la etiqueta `punta-a-punta`. Un tablero que tenga un campo de actividad y lo declare en
+# tablero-autorizado puede identificarla con Actividad = Testing en lugar de la etiqueta; los nombres de cada campo
+# van en tablero-autorizado, no aca. Nada a ojo.
+ETIQUETA_PUNTA_A_PUNTA = 'punta-a-punta'
+_TITULO_PUNTA_A_PUNTA = re.compile(r'^(?:[^:]{1,80}? - )?prueba de punta a punta:\s*\S')
 
 FAMILIAS = ('estado', 'concurrencia', 'autorizacion', 'dependencia caida', 'limites',
             'idempotencia')
@@ -103,6 +115,100 @@ def esqueleto(raiz=None):
     if not titulos:
         raise ValueError('el bloque del esqueleto de la Tarea no tiene <h3> en ' + MAPA)
     return titulos
+
+
+def titulo_punta_a_punta(titulo):
+    """True si el titulo tiene la forma de una Tarea de prueba de punta a punta."""
+    return bool(_TITULO_PUNTA_A_PUNTA.match(n(titulo or '').lower()))
+
+
+def tiene_etiqueta_punta_a_punta(etiquetas):
+    """True si la etiqueta `punta-a-punta` esta entre las etiquetas (una lista o un texto separado por comas)."""
+    if isinstance(etiquetas, str):
+        etiquetas = re.split(r'[,;]', etiquetas)
+    return any(n(e or '').lower().replace(' ', '-') == ETIQUETA_PUNTA_A_PUNTA for e in (etiquetas or []))
+
+
+def es_punta_a_punta(titulo, actividad=None, etiquetas=None):
+    """El criterio unico: el titulo "Prueba de punta a punta: <flujo>" Y la etiqueta `punta-a-punta`; o, en un tablero que
+    declara un campo de actividad, Actividad = Testing en lugar de la etiqueta. Sin una de las dos senales no lo es."""
+    senal = tiene_etiqueta_punta_a_punta(etiquetas) or n(actividad or '').lower() == 'testing'
+    return bool(senal) and titulo_punta_a_punta(titulo)
+
+
+_PARECE_PUNTA_A_PUNTA = re.compile(
+    r'^(?:[^:]{1,80}?(?:\s[-' + GUION_N + GUION_M + r']\s|:\s*))?pruebas?\s+(?:de\s+)?'
+    r'(?:punta\s*a\s*punta|punta-a-punta|e2e|end\s*to\s*end|extremo\s*a\s*extremo)\b')
+
+
+def menciona_punta_a_punta(titulo):
+    """True si el titulo EMPIEZA como el de una Tarea de prueba de punta a punta ("Pruebas de punta
+    a punta: x", "Prueba de punta a punta - x", "Prueba E2E: x", con o sin prefijo de modulo) pero
+    NO tiene la forma del criterio unico: no se audita en silencio con la plantilla general. Una
+    Tarea de desarrollo que solo nombra las pruebas ("Front: identificadores para las pruebas de
+    punta a punta") no cuenta."""
+    t = n(titulo or '').lower()
+    return bool(_PARECE_PUNTA_A_PUNTA.match(t)) and not titulo_punta_a_punta(titulo)
+
+
+def parece_punta_a_punta(doc):
+    """True si el html tiene las secciones propias de la plantilla de punta a punta ("Ambiente" y
+    "Datos de prueba"): sirve para avisar cuando se audita sin --titulo ni --etiquetas."""
+    h3 = [n(re.sub(r'<[^>]+>', '', x)).lower() for x in re.findall(r'<h3\b[^>]*>(.*?)</h3\s*>',
+                                                                  doc or '', re.I | re.S)]
+    return any(x.startswith('ambiente') for x in h3) and any(x.startswith('datos de prueba')
+                                                              for x in h3)
+
+
+def esqueleto_punta_a_punta(raiz=None):
+    """Lista ordenada de los <h3> del esqueleto de la Tarea de punta a punta, leida del bloque
+    html de su plantilla (la fuente unica). OSError / ValueError como esqueleto()."""
+    raiz = raiz or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    ruta = os.path.join(raiz, *PLANTILLA_PUNTA_A_PUNTA.split('/'))
+    s = texto.leer(ruta).replace('\r\n', '\n')
+    m = re.search(r'^\*\*Tarea de punta a punta\*\*', s, re.M)
+    if not m:
+        raise ValueError('no encuentro el renglon "**Tarea de punta a punta**" en ' +
+                         PLANTILLA_PUNTA_A_PUNTA)
+    i = s.find('```html', m.end())
+    j = s.find('```', i + 7) if i >= 0 else -1
+    if i < 0 or j < 0:
+        raise ValueError('no encuentro el bloque ```html del esqueleto en ' +
+                         PLANTILLA_PUNTA_A_PUNTA)
+    titulos = [t for t, _ in texto.secciones(s[i + 7:j]) if t]
+    if not titulos:
+        raise ValueError('el esqueleto de ' + PLANTILLA_PUNTA_A_PUNTA + ' no tiene <h3>')
+    return titulos
+
+
+# Un dato de prueba de la ficha: CLI-001, RES-001, CB-001 (2 a 4 letras, guion, 3 cifras). Las
+# reglas y decisiones (RN-RES-035, DEC-011, P-046) no cuentan.
+ID_DATO = re.compile(r'(?<![\w#\-])([A-Z]{2,4}-\d{3})(?![\w\-])')
+_NO_SON_DATOS = ('DEC', 'RN')
+
+
+def ids_dato(s):
+    """Los identificadores de datos de prueba que aparecen en s, sin repetir y en orden."""
+    res = []
+    for x in ID_DATO.findall(s or ''):
+        if x.split('-')[0] not in _NO_SON_DATOS and x not in res:
+            res.append(x)
+    return res
+
+
+def ids_ficha(raiz=None):
+    """Los identificadores que DEFINE la ficha de datos de prueba: los de la primera celda de cada
+    fila de sus tablas. OSError si no se puede leer."""
+    raiz = raiz or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    s = texto.leer(os.path.join(raiz, *FICHA_DATOS_DE_PRUEBA.split('/')))
+    res = []
+    for linea in s.replace('\r\n', '\n').split('\n'):
+        if linea.startswith('|'):
+            celdas = linea.split('|')
+            for x in ids_dato(celdas[1] if len(celdas) > 1 else ''):
+                if x not in res:
+                    res.append(x)
+    return res
 
 
 def claves_esqueleto(titulos):
@@ -476,7 +582,7 @@ def buscar(secs, clave):
     return None, None
 
 
-def parsear(doc, nombre_archivo=None, titulo=None):
+def parsear(doc, nombre_archivo=None, titulo=None, clave_sdd='especificacion'):
     """La Tarea como dict. Ver el encabezado del modulo para el formato que entiende.
 
     titulo: el System.Title, si quien llama lo tiene (su prefijo "Front:"/"Back:" decide la
@@ -484,6 +590,8 @@ def parsear(doc, nombre_archivo=None, titulo=None):
     'capa' es 'back' | 'front' | 'ui' | 'desconocida'; 'ui' es la Tarea chica de solo UI/config:
     es de front y no tiene ni SDD ni tests (el bloque del medio se borro entero). Con la capa
     desconocida no hay exencion.
+    clave_sdd: la seccion que trae la tabla de Escenarios ('especificacion' en la plantilla
+    general, 'que prueba' en la de punta a punta).
     """
     largo = len(doc or '')
     doc = celdas_separadas(doc)
@@ -536,7 +644,7 @@ def parsear(doc, nombre_archivo=None, titulo=None):
     res['hay_casos_error'] = ce is not None
 
     # SDD
-    _, sdd = buscar(secs, 'especificacion')
+    _, sdd = buscar(secs, clave_sdd)
     res['hay_sdd'] = sdd is not None
     sdd = sdd or ''
     tabla = _tabla_sdd(sdd)
