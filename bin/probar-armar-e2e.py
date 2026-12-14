@@ -76,6 +76,12 @@ def main():
     caso('un test por Escenario con el titulo textual y la traza', t.count("test('Escenario: ") == 3 and ('Historia #7 %s Escenario: Cancelar una reserva activa' % MEDIO) in t)
     caso('los pasos del Gherkin viajan como comentarios y cada test nace fixme', '// Dado una reserva activa de la sala 1 de 10 a 12' in t and t.count('test.fixme') == 3)
     caso('la URL base queda como valor por defecto', "'http://127.0.0.1:5173'" in t)
+    cob = subprocess.run([sys.executable, '-I', os.path.join(AQUI, 'cobertura-e2e.py'), salida, '--historias', h],
+                         capture_output=True, text=True, encoding='utf-8', errors='replace')
+    caso('M-108: cobertura-e2e lee la traza del esqueleto: 3 Escenarios solo esqueleto, ninguno automatizado (1)',
+         cob.returncode == 1 and '0 automatizado(s), 3 solo esqueleto' in cob.stdout, (cob.stdout + cob.stderr)[:300])
+    caso('M-108: el esqueleto importa test y expect de ../soporte/fixtures (no de @playwright/test)', "from '../soporte/fixtures'" in t and "from '@playwright/test'" not in t)
+    caso('M-108: cada Escenario recibe paso() y los pasos van con su nombre (la traza no cambia)', t.count("async ({ page, paso })") == 3 and t.count("await paso('") == 6 and t.count('page.goto(BASE + RUTA)') == 3)
     caso('las Notas para QA entran: la ruta va al goto y las lineas con valor como comentarios', "const RUTA = '/salas/1/reservas'" in t and 'page.goto(BASE + RUTA)' in t and '// Rol / usuario de prueba: operador' in t and 'Datos iniciales: una reserva activa' in t)
     caso('lo que falta en las Notas para QA (completar / a definir) se avisa como pregunta a la Historia', 'AVISO la Historia no trae' in out and 'identificadores estables' in out and 'ambiente' in out and 'rol' not in out.split('no trae en sus Notas para QA:')[1].split('.')[0])
     rc, out = correr(h, '--motor', 'playwright', '--salida', salida)

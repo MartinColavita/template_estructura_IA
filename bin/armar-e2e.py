@@ -22,6 +22,9 @@ Para escritorio nativo (WinAppDriver), Tauri por WebDriver o movil (Appium, Maes
 
 LA TRAZA, en todos los motores, es una linea por Escenario:   Historia #<id> · Escenario: <titulo textual>
 
+EL MOLDE (M-108). Con Playwright, el esqueleto importa `test` y `expect` de ../soporte/fixtures (la carpeta qa/e2e/soporte
+que copia bin/armar-suite-e2e.py) y cada paso va con paso(), para que el informe muestre nombre y captura. La traza no cambia.
+
 QUE NO HACE. No escribe pasos ejecutables, no instala nada, no corre nada, no pisa un archivo que ya existe (lo compara
 y dice que Escenarios le faltan). Solo biblioteca estandar. ASCII en el codigo.
 """
@@ -135,21 +138,26 @@ def comentarios_qa(notas, pref):
 
 def playwright(hid, titulo, escenarios, url, notas=None):
     notas = notas or {}
-    L = ["import { test, expect } from '@playwright/test';", '',
+    L = ["import { test, expect } from '../soporte/fixtures';", '',
          '// Historia #%s %s %s' % (hid, MEDIO, titulo),
          '// Esqueleto de bin/armar-e2e.py: cada Escenario nace marcado como sin automatizar hasta que se escriba; los pasos del Gherkin',
          '// son la fuente (no se inventan otros). Identificadores: los que fija DEC-003 (data-testid o automation-id).',
+         "// test y expect vienen de soporte/fixtures (molde de M-108): paso() pone nombre, captura y registro a cada paso.",
          "const BASE = process.env.E2E_BASE_URL ?? '%s';" % (url or 'http://127.0.0.1:3000'),
          "const RUTA = '%s';   // de las Notas para QA de la Historia" % ruta_de(notas)] + comentarios_qa(notas, '//') + ['',
          "test.describe('Historia #%s %s %s', () => {" % (hid, MEDIO, titulo.replace("'", "\\'"))]
     for esc, pasos in escenarios:
         L.append('  // %s' % traza(hid, esc))
-        L.append("  test('Escenario: %s', async ({ page }) => {" % esc.replace("'", "\\'"))
+        L.append("  test('Escenario: %s', async ({ page, paso }) => {" % esc.replace("'", "\\'"))
         for p in pasos:
             L.append('    // %s' % p)
         L.append("    test.fixme(true, 'sin automatizar todavia: escribir los pasos de arriba');")
-        L.append('    await page.goto(BASE + RUTA);')
-        L.append('    await expect(page).toHaveTitle(/.+/);')
+        L.append("    await paso('Abrir la pantalla de la Historia', async () => {")
+        L.append('      await page.goto(BASE + RUTA);')
+        L.append('    });')
+        L.append("    await paso('La pantalla carga con un titulo', async () => {")
+        L.append('      await expect(page).toHaveTitle(/.+/);')
+        L.append('    });')
         L.append('  });')
         L.append('')
     L.append('});')

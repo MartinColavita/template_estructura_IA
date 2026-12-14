@@ -1,0 +1,24 @@
+{
+  "name": "qa-e2e-aplicacion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Pruebas de punta a punta (Playwright) de la aplicación. Molde de qa/plantillas/playwright/ (M-108): lo copia bin/armar-suite-e2e.py.",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "playwright test",
+    "test:lento": "node scripts/correr.mjs --lento",
+    "test:sin-pantalla": "node scripts/correr.mjs --sin-pantalla",
+    "evidencia": "node scripts/evidencia.mjs",
+    "listar": "playwright test --list --reporter=list",
+    "ui": "playwright test --ui",
+    "grabar": "playwright codegen",
+    "auth:login": "node -e \"require('fs').rmSync('.auth',{recursive:true,force:true})\" && playwright test --project=sesion",
+    "tipos": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "26.6.6",
+    "dotenv": "18.0.10",
+    "typescript": "7.0.2"
+  }
+}

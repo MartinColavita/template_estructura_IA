@@ -106,6 +106,10 @@ qa/**/playwright-report/
 qa/**/blob-report/
 qa/**/playwright/.auth/
 qa/**/.env
+# Molde de pruebas de punta a punta (M-108): lo que generan al correr y el login guardado, nunca se versionan.
+qa/**/resultados/
+qa/**/evidencias/
+qa/**/.auth/
 
 # Config local de Gemini CLI: por maquina, puede llevar credenciales
 .gemini/*
