@@ -6,7 +6,7 @@ modulo: tablero
 title: "Tablero autorizado — guard de escritura y nombres de cada tablero"
 author: equipo
 tags: [tablero, guard, seguridad, restriccion, azure-devops, gitlab, jira]
-last_updated: 2026-12-02
+last_updated: 2026-12-14
 ---
 
 # Tablero autorizado — guard de escritura
@@ -38,10 +38,14 @@ Las reglas dicen «comentario», «sprint», «estado inicial», «estado termin
 | Estado terminal (cerrar) | `Resolved` / `Closed` | cerrado | *Done* | `Closed` |
 | Eliminado | `Removed` (o la papelera) | — (borrar un issue, nunca la IA) | — (borrar, nunca la IA) | `Removed` |
 | Congelada | en un sprint y con estado distinto de `New` | en un sprint (milestone/iteration) y con estado distinto de New (`bin/gitlab-tablero.py --auditar`) | en un sprint y fuera del estado inicial | no aplica (modo solo) |
+| Señal de una Tarea de punta a punta (criterio único, [[plantillas/tarea-punta-a-punta]]; un tablero con campo de actividad puede declarar `Actividad = Testing` en su lugar) | ⚠ según el tablero | la etiqueta `punta-a-punta` | la etiqueta `punta-a-punta` | la etiqueta `punta-a-punta` en las etiquetas de la tarjeta |
+| Relación «depende de» (las Tareas de desarrollo que prueba la de punta a punta) | `manage_work_item_link` con `System.LinkTypes.Dependency-Reverse` (predecesor); ⚠ según el proceso del proyecto | «bloqueado por» (`is blocked by`, `create_issue_link`) | «is blocked by» (⚠ `createIssueLink`) | `vincular <id> <otro> --relacion Depends` (guarda `depende_de` en la tarjeta; `ver <id> --json` la da en `campos.depende_de`) |
+| Relación «relacionada con» | `manage_work_item_link` con `System.LinkTypes.Related` | «relacionado» (`relates to`) | «relates to» | `vincular <id> <otro> --relacion Related` (simétrica) |
+| Adjuntar un archivo (el informe de la evidencia) | `create_work_item_attachment` | subir el archivo con `upload_markdown` y poner el enlace en la nota (⚠ verificar los tipos que acepta la instancia) | ⚠ sin herramienta de adjuntos verificada: el informe se cita en el comentario con su ruta local | **no se adjunta un `.html`** (`adjuntar` sólo toma png, jpg, gif, webp y pdf): comentario con la ruta local del informe |
 | Formato de la descripción | HTML, nunca markdown crudo ([[checklists/mapa-campos-azure]]) | Markdown | el que pida su MCP (⚠ a confirmar al asignar) | Markdown |
 
 En Jira los nombres de estado son de ejemplo (⚠): se confirman contra el flujo del proyecto al asignarlo.
-Las herramientas por función (leer, buscar, crear, actualizar, vincular, comentar, quién soy) de cada tablero:
+Las herramientas por función (leer, buscar, crear, actualizar, vincular, adjuntar, «depende de», comentar, quién soy) de cada tablero:
 `integracion-azure-mcp/00-index.md` §«Las herramientas por función».
 
 ## Tablero local (modo solo, `DEC-006`)

@@ -21,6 +21,16 @@ usa una persona, haga lo que la Historia pidió ([pruebas-de-aceptacion.md](../.
 Esta skill decide **qué** se prueba y **con qué datos**; [[automatizar-e2e]] decide **cómo** se
 ejecuta en cada tipo de aplicación.
 
+## Aplicación web: el circuito de la Tarea de punta a punta
+
+Para una **aplicación web** (Playwright; también Electron), lo que esta skill decide —qué Escenarios se prueban
+de punta a punta, con qué datos, en qué ambiente— se **escribe en la Tarea de prueba de punta a punta de la
+Historia**, y la redacta [[redactar-prueba-punta-a-punta]] con su plantilla (ambiente fijo, datos de prueba con
+sus valores, carga base, cada test «Dado · Cuando · Entonces»), no un comentario aparte. Ahí también se
+decide qué Escenarios quedan afuera («No cubre») y se piden los identificadores que el front tiene que exponer.
+De ahí siguen [[escribir-pruebas-punta-a-punta]] y [[probar-punta-a-punta]] (la puerta: [[pruebas-punta-a-punta]]).
+Esta skill queda para los demás tipos de aplicación y para la lista exploratoria.
+
 ## Lo que NO hace
 
 - **No inventa Escenarios ni pasos.** El Gherkin de la Historia es la fuente. Si para probar hace

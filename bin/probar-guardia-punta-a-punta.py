@@ -1,0 +1,550 @@
+#!/usr/bin/env python3
+"""Prueba de bin/guardia-punta-a-punta.py, sin red y sin tocar la marca real.
+
+    python bin/probar-guardia-punta-a-punta.py
+
+Sale 0 si todos los casos dan lo esperado, 1 si alguno no.
+
+Los comandos copian los de la skill probar-punta-a-punta (paso 4 y la tabla de la suite) y el que se
+cuela cuando una corrida se lanza a mano sin la skill (`node scripts/correr.mjs --lento …`).
+"""
+
+import datetime as dt
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+spec = importlib.util.spec_from_file_location("guardia", os.path.join(AQUI, "guardia-punta-a-punta.py"))
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
+
+E2E = "C:/x/proyecto/qa/e2e"
+CORRIDAS = [
+    f'cd "{E2E}" && node scripts/evidencia.mjs 1234 --lento',
+    f"Set-Location '{E2E}'; $env:AMBIENTE='local'; node scripts/evidencia.mjs 1235 --rapido",
+    "node scripts/correr.mjs --lento tests/reservas/cancelar.spec.ts",
+    f'cd "{E2E}" && node scripts\\correr.mjs --sin-pantalla --grep-invert "#[0-9]"',
+    "node node_modules/@playwright/test/cli.js test --grep reservas",
+    "npx playwright test tests/humo.spec.ts",
+    f'cd "{E2E}" && npm run test:lento',
+    f'cd "{E2E}" && npm test',
+    f'cd "{E2E}" && npm run evidencia -- 1236',
+    'orca terminal create --command "node scripts/correr.mjs --lento"',
+    "powershell -Command \"Set-Location x; node scripts/evidencia.mjs 1234\"",
+    "AMBIENTE=local E2E_IA=claude node scripts/evidencia.mjs 1234 --lento",
+    "node --env-file=.env scripts/correr.mjs",
+    'node "C:/Mis Documentos/proyecto/qa/e2e/scripts/correr.mjs" --lento',
+    "npx --yes playwright test",
+    f'cd "C:/x/proyecto/qa/mi-app-e2e" && npm run test:lento',
+    "npx playwright@1.64.1 test",
+    "pnpm exec playwright test",
+    "node scripts/evidencia.mjs 1 && node node_modules/@playwright/test/cli.js test --list",
+    "git status; node scripts/correr.mjs",
+    "NPX PLAYWRIGHT TEST",
+    "NODE scripts/Correr.mjs",
+]
+# Parado en la suite, estas dos si son corridas (el resto de NO_CORRIDAS no lo es nunca).
+LAS_QUE_SI_PARADO_EN_LA_SUITE = {"corepack pnpm test", "npm test"}
+NO_CORRIDAS = [
+    "",
+    "git status",
+    "node node_modules/@playwright/test/cli.js test --list --reporter=json --grep \"#1234\"",
+    "grep -n correr.mjs scripts/*.mjs",
+    "cat scripts/evidencia.mjs",
+    "node scripts/entorno-local.mjs levantar",
+    "node scripts/evidencia-resumen.mjs 1234 --desde 2026-12-14T12:00:00Z",
+    "corepack pnpm test",
+    "npm test",
+    "python bin/guardia-punta-a-punta.py marcar",
+    'git commit -m "docs: la skill corre node scripts/correr.mjs --lento"',
+    "grep -rn 'node scripts/evidencia.mjs' cerebro-digital",
+    'gemini -p "corré node scripts/evidencia.mjs 1234 y decime qué pasa"',
+    "git commit -F - <<'EOF'\nfix: guardia\n\nnode scripts/correr.mjs ya no se cuela\nEOF",
+    "npx playwright install ffmpeg",
+    "npm ci",
+    "node scripts/cobertura.mjs --json --tareas 1234",
+    'cd "C:/x/proyecto/qa/plantillas/playwright" && npm test',
+    'cd "C:/x/proyecto/back" && npm test',
+]
+
+fallas = []
+casos = [0]
+
+
+def esperar(nombre, obtenido, esperado):
+    casos[0] += 1
+    if obtenido != esperado:
+        fallas.append(f"{nombre}: dio {obtenido!r}, se esperaba {esperado!r}")
+
+
+def hook(comando, ruta, ahora=None, herramienta="Bash"):
+    entrada = json.dumps({"tool_name": herramienta, "tool_input": {"command": comando}})
+    return g.revisar(entrada, ruta, ahora)
+
+
+# Las corridas sin la suite en el comando se frenan con la carpeta de trabajo en la suite (el hook manda su cwd); con la
+# carpeta de otro proyecto, o sin carpeta, es un Playwright ajeno y no se frena. Las que ya nombran la suite, siempre.
+for c in CORRIDAS:
+    esperar(f"es corrida (parado en la suite): {c}", g.es_corrida(c, E2E), True)
+    if g._es_contexto_e2e(c):
+        esperar(f"es corrida (comando con la suite, sin carpeta): {c}", g.es_corrida(c), True)
+        esperar(f"es corrida (comando con la suite, desde otra carpeta): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), True)
+    else:
+        esperar(f"no es corrida (otro proyecto, sin carpeta): {c}", g.es_corrida(c), False)
+        esperar(f"no es corrida (otro proyecto, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+for c in NO_CORRIDAS:
+    esperar(f"no es corrida: {c}", g.es_corrida(c), False)
+    if not c.startswith("cd "):  # un cd propio cambia la carpeta de trabajo y la guardia no la sigue (del lado seguro)
+        esperar(f"no es corrida (parado en la suite): {c}", g.es_corrida(c, E2E), c in LAS_QUE_SI_PARADO_EN_LA_SUITE)
+
+# El hallazgo de la auditoria: Playwright de otro proyecto no se frena, y --prefix / --dir no esquivan la guardia.
+PREFIJO = [
+    "npm --prefix qa/e2e test",
+    "npm run --prefix qa/e2e evidencia -- 12",
+    "npm --prefix=qa/e2e run test:lento",
+    "pnpm --dir qa/e2e test",
+    "pnpm -C qa/mi-app-e2e exec playwright test",
+    "yarn --cwd qa/e2e test",
+    "npx --prefix qa/e2e playwright test",
+    "corepack pnpm --dir qa/e2e test",
+    "cd qa/e2e && npx playwright test",
+    "cd qa/e2e && node scripts/correr.mjs --lento",
+]
+for c in PREFIJO:
+    esperar(f"es corrida (prefijo o carpeta de la suite): {c}", g.es_corrida(c), True)
+    esperar(f"es corrida (prefijo o carpeta de la suite, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), True)
+OTRO_PROYECTO = [
+    "cd front/app && npx playwright test",
+    "cd front/app && node scripts/correr.mjs",
+    "npm --prefix front/app test",
+    "npm run --prefix back/api evidencia",
+    "pnpm --dir front/app exec playwright test",
+    "pnpm -C front/app test",
+    "yarn --cwd front/app playwright test",
+    "node node_modules/@playwright/test/cli.js test --grep humo",
+]
+for c in OTRO_PROYECTO:
+    esperar(f"no es corrida (otro proyecto, sin carpeta): {c}", g.es_corrida(c), False)
+    esperar(f"no es corrida (otro proyecto, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+# Re-auditoria: `cd` encadenados, `npm exec`, `-w`, `npx -p` y el binario de Playwright directo.
+OTRAS_FORMAS = [
+    "cd qa && cd e2e && npx playwright test",
+    "cd qa; cd e2e; npx playwright test tests/humo.spec.ts",
+    "cd qa/ && cd e2e && npm test",
+    'cd C:/x/proyecto && cd qa && cd mi-app-e2e && node scripts/correr.mjs --lento',
+    "pushd qa/e2e && npx playwright test",
+    "Set-Location qa; Set-Location e2e; npx playwright test",
+    "cd qa/e2e && cd ../e2e && npx playwright test",
+    "npm exec playwright test",
+    "npm exec -- playwright test --grep humo",
+    "npm x playwright test",
+    "npm -w qa/e2e test",
+    "npm --workspace qa/e2e run evidencia -- 12",
+    "npm --workspace=qa/e2e test",
+    "npx -p @playwright/test playwright test",
+    "npx --package @playwright/test playwright test",
+    "node_modules/.bin/playwright test",
+    "./node_modules/.bin/playwright test --grep humo",
+    "C:/x/proyecto/qa/e2e/node_modules/.bin/playwright.cmd test",
+]
+for c in OTRAS_FORMAS:
+    esperar(f"es corrida (cd encadenado, npm exec, -w, npx -p, binario) parado en la suite: {c}", g.es_corrida(c, E2E), True)
+    if "qa/e2e" in c or "cd e2e" in c or "mi-app-e2e" in c or "e2e" in c:
+        esperar(f"es corrida (la suite sale del comando) desde la raiz: {c}", g.es_corrida(c, "C:/x/proyecto"), True)
+SOLO_EN_LA_SUITE = [c for c in OTRAS_FORMAS if "e2e" not in c]
+for c in SOLO_EN_LA_SUITE:
+    esperar(f"no es corrida (mismo comando, parado en el front): {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+# Un cd a otro proyecto saca el comando de la suite, aunque el cwd del hook sea la suite; y volver a la suite lo entra.
+esperar("parado en la suite, cd a otro proyecto y Playwright", g.es_corrida("cd ../../front/app && npx playwright test", E2E), False)
+esperar("parado en la suite, cd .. dos veces a otro proyecto", g.es_corrida("cd .. && cd .. && cd front && npx playwright test", E2E), False)
+esperar("parado en la suite, cd ../../front/app y de vuelta a la suite", g.es_corrida("cd ../../front/app && cd ../../qa/e2e && npx playwright test", E2E), True)
+esperar("cd a otro proyecto y npm --prefix a la suite", g.es_corrida("cd front/app && npm --prefix ../../qa/e2e test"), True)
+esperar("npm -w en otro proyecto", g.es_corrida("npm -w front/app test", E2E), False)
+esperar("pnpm -w (workspace root, sin valor) parado en la suite sigue siendo la suite", g.es_corrida("pnpm -w exec playwright test", E2E), True)
+esperar("npx -p no se confunde con la carpeta", g.es_corrida("npx -p @playwright/test playwright test", "C:/x/proyecto/front/app"), False)
+esperar("el binario de Playwright con --list no se frena", g.es_corrida("./node_modules/.bin/playwright test --list", E2E), False)
+esperar("playwright install no es una corrida", g.es_corrida("./node_modules/.bin/playwright install chromium", E2E), False)
+# Parado en la suite, el prefijo que apunta a otro lado no es la suite; y "--prefix ." es la carpeta de trabajo.
+esperar("parado en la suite, --prefix a otro proyecto", g.es_corrida("npm --prefix ../../front/app test", E2E), False)
+esperar("parado en la suite, --prefix .", g.es_corrida("npm --prefix . test", E2E), True)
+esperar("parado en el front, --prefix .", g.es_corrida("npm --prefix . test", "C:/x/proyecto/front/app"), False)
+
+# Auditoria del cierre: comillas impares y contexto por tramo.
+TEMP_AJENA = "C:/Users/x/AppData/Local/Temp/copia"
+RAIZ_PROYECTO = "C:/x/proyecto"
+COMILLAS_Y_TRAMOS = [
+    # Un \" de bash dentro de comillas: se reintenta con la semantica de bash y se parte bien en tramos.
+    ('echo "a \\"b" ; npx playwright test', TEMP_AJENA, False),
+    ('echo "a \\"b" ; npx playwright test', E2E, True),
+    ('git commit -m "docs: npx playwright test y un \\" suelto"', RAIZ_PROYECTO, False),
+    # Una comilla suelta que ni bash cierra: el texto entero, sólo con la suite en el comando o la carpeta y sin --list.
+    ("echo don't && npx playwright test --list", E2E, False),
+    ("echo don't && npx playwright test --list", RAIZ_PROYECTO, False),
+    ("echo don't && npx playwright test", E2E, True),
+    ("echo don't && npx playwright test", RAIZ_PROYECTO, False),
+    ("echo don't && npx playwright test", TEMP_AJENA, False),
+    ("echo don't && cd qa/e2e && npx playwright test", RAIZ_PROYECTO, True),
+    # Contexto por tramo: un qa/e2e en otro tramo (commit, grep) no vuelve suite al resto; un cd a otro lado manda.
+    ('cd front && npm test && git commit -m "toca qa/e2e"', RAIZ_PROYECTO, False),
+    ('git grep "qa/e2e" && cd front/app && npm test', RAIZ_PROYECTO, False),
+    ('git grep "qa/e2e" && npm test', RAIZ_PROYECTO, False),
+    ('git grep "qa/e2e" && npm test', E2E, True),
+    ('cd front/app && npx playwright test --config ../../qa/e2e/playwright.config.ts', RAIZ_PROYECTO, True),
+    # El comando lanzado con --command hereda la carpeta que dejaron los cd.
+    ('cd qa/e2e && orca terminal create --command "npm test"', RAIZ_PROYECTO, True),
+]
+# Re-verificacion del cierre: al releer como bash, la barra de una ruta de Windows no se come la suite; y el --list
+# de la reserva cuenta solo en el tramo de la corrida.
+COMILLAS_Y_TRAMOS += [
+    ('cd qa\\e2e && echo "a \\"b" && npx playwright test', RAIZ_PROYECTO, True),
+    ('cd C:\\x\\proyecto\\qa\\e2e && echo "a \\"b" && npx playwright test', "", True),
+    ('cd qa\\mi-app-e2e; echo "a \\"b"; node scripts\\correr.mjs', RAIZ_PROYECTO, True),
+    ('cd front\\app && echo "a \\"b" && npx playwright test', RAIZ_PROYECTO, False),
+    ('cd qa\\e2e && echo "a \\"b" && npx playwright test --list', RAIZ_PROYECTO, False),
+    ("cd qa/e2e && echo don't --list && npx playwright test", RAIZ_PROYECTO, True),
+    ("echo don't --list; npx playwright test", E2E, True),
+    ("echo don't | npx playwright test --grep humo --list", E2E, False),
+    ("echo don't && node scripts/evidencia.mjs 12 && npx playwright test --list", E2E, True),
+]
+for c, carpeta_hook, esperado in COMILLAS_Y_TRAMOS:
+    esperar(f"comillas y tramos ({carpeta_hook}): {c}", g.es_corrida(c, carpeta_hook), esperado)
+
+with tempfile.TemporaryDirectory() as tmp:
+    marca = os.path.join(tmp, "guardia.json")
+    ahora = dt.datetime(2026, 11, 13, 12, 0, tzinfo=dt.timezone.utc)
+
+    # Sin marca: frena las corridas y deja pasar lo demás.
+    esperar("sin marca, corrida", hook(CORRIDAS[0], marca, ahora), 2)
+    esperar("sin marca, corrida en PowerShell", hook(CORRIDAS[1], marca, ahora, "PowerShell"), 2)
+    esperar("sin marca, otro comando", hook("git status", marca, ahora), 0)
+    parado = json.dumps({"tool_name": "Bash", "cwd": E2E, "tool_input": {"command": "npm test"}})
+    esperar("sin marca, npm test parado en qa/e2e", g.revisar(parado, marca, ahora), 2)
+    afuera = json.dumps({"tool_name": "Bash", "cwd": "C:/x/proyecto/front", "tool_input": {"command": "npm test"}})
+    esperar("sin marca, npm test en otra carpeta", g.revisar(afuera, marca, ahora), 0)
+
+    def escribir(desde):
+        with open(marca, "w", encoding="utf-8") as f:
+            json.dump({"desde": desde}, f)
+
+    escribir((ahora - dt.timedelta(minutes=10)).isoformat())
+    esperar("marca de hace 10 min", hook(CORRIDAS[0], marca, ahora), 0)
+
+    escribir((ahora - dt.timedelta(minutes=g.VIGENCIA_MINUTOS + 1)).isoformat())
+    esperar("marca vencida", hook(CORRIDAS[0], marca, ahora), 2)
+
+    escribir((ahora + dt.timedelta(minutes=5)).isoformat())
+    esperar("marca del futuro", hook(CORRIDAS[0], marca, ahora), 2)
+
+    escribir("no es una fecha")
+    esperar("marca rota", hook(CORRIDAS[0], marca, ahora), 2)
+
+    escribir("2026-12-14T11:50:00")
+    esperar("marca sin zona horaria", hook(CORRIDAS[0], marca, ahora), 2)
+
+    # El repositorio propio de QA (E2E_PROYECTO): un npm test parado ahi tambien es una corrida.
+    propio = json.dumps({"tool_name": "Bash", "cwd": "D:/otro/repo-de-qa", "tool_input": {"command": "npm test"}})
+    esperar("sin E2E_PROYECTO, npm test en otro repo", g.revisar(propio, marca, ahora), 0)
+    anterior = os.environ.get("E2E_PROYECTO")
+    os.environ["E2E_PROYECTO"] = "D:/otro/repo-de-qa"
+    try:
+        esperar("con E2E_PROYECTO, npm test en ese repo", g.revisar(propio, marca, ahora), 2)
+        esperar("con E2E_PROYECTO, npm test en la suite", g.revisar(parado, marca, ahora), 2)
+        esperar("con E2E_PROYECTO, otra carpeta", g.revisar(afuera, marca, ahora), 0)
+    finally:
+        if anterior is None:
+            os.environ.pop("E2E_PROYECTO", None)
+        else:
+            os.environ["E2E_PROYECTO"] = anterior
+
+    # JSON del hook que no se entiende: deja pasar (una guardia rota no frena la terminal).
+    esperar("entrada rota", g.revisar("{no es json", marca, ahora), 0)
+    esperar("sin tool_input", g.revisar(json.dumps({"tool_name": "Bash"}), marca, ahora), 0)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# M-108: el ambiente de la corrida. Sin ambiente desplegado autorizado se prueba en local (lo decide el dev); la marca guarda el
+# ambiente elegido, y el desplegado exige el OK de bin/activo-autorizado.py para la URL de E2E_URL_DESA.
+# ---------------------------------------------------------------------------------------------------------------------
+CABECERA = ("| Alias | Tipo | Ambiente | Destino | Expuesto a internet | Criticidad | Nivel máximo para la IA | Pruebas dinámicas | "
+            "Ventana de cambios | Dueño (rol) |\n|---|---|---|---|---|---|---|---|---|---|\n")
+URL_DESA = "https://desa.example.test"
+FILAS_INV = (
+    f"| `app-desa` | url | prueba | {URL_DESA} | sí | media | N0 | activo | | producto |\n"
+    "| `app-pasiva` | url | prueba | https://pasiva.example.test | sí | media | N0 | pasivo | | producto |\n"
+    "| `app-prod` | url | produccion | https://prod.example.test | sí | alta | N0 | activo | | producto |\n"
+    "| `app-ajena` | url | prueba | https://ajena.example.test | sí | media | N0 | activo | | producto |\n"
+)
+
+
+def escribir_archivo(ruta, texto):
+    os.makedirs(os.path.dirname(ruta), exist_ok=True)
+    with open(ruta, "w", encoding="utf-8", newline="\n") as f:
+        f.write(texto)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    raiz = os.path.join(tmp, "raiz")
+    suite = os.path.join(raiz, "qa", "e2e")
+    escribir_archivo(os.path.join(suite, "playwright.config.ts"), "// suite\n")
+    escribir_archivo(os.path.join(raiz, "cerebro-digital", "modulo-a", "operacion", "inventario.md"),
+                     "---\nid: inventario\n---\n\n" + CABECERA + FILAS_INV)
+    entorno_env = os.path.join(suite, ".env")
+    marca = os.path.join(tmp, ".claude", "guardia.json")
+    ahora = dt.datetime(2026, 12, 14, 12, 0, tzinfo=dt.timezone.utc)
+    VACIO = {}   # el entorno del hook, sin AMBIENTE ni URLs
+
+    def corrida(comando, cwd=suite):
+        return json.dumps({"tool_name": "Bash", "cwd": cwd, "tool_input": {"command": comando}})
+
+    reloj = [ahora]
+
+    def revisar_(comando, cwd=suite, base=VACIO):
+        return g.revisar_con_motivo(corrida(comando, cwd), marca, reloj[0], raiz, base)
+
+    def con_marca(ambiente=None, url=""):
+        d = {"desde": ahora.isoformat()}
+        if ambiente is not None:
+            d.update({"ambiente": ambiente, "url": url})
+        escribir_archivo(marca, json.dumps(d))
+
+    def ambiente_(comando, cwd=suite, base=VACIO):
+        cs = g.analizar(comando, cwd)
+        return g.ambiente_de(cs[0], raiz, base) if cs else None
+
+    # --- qué ambiente va a tener la corrida
+    escribir_archivo(entorno_env, f"# la suite\nE2E_URL_DESA={URL_DESA}\n")
+    esperar("sin AMBIENTE: local", ambiente_("npm test"), ("local", ""))
+    esperar("AMBIENTE=desa delante del comando: desa y su URL", ambiente_("AMBIENTE=desa node scripts/evidencia.mjs 12"), ("desa", URL_DESA))
+    esperar("AMBIENTE=DESA (mayusculas): desa", ambiente_("AMBIENTE=DESA npm test"), ("desa", URL_DESA))
+    esperar("$env:AMBIENTE='desa'; en un tramo anterior (PowerShell)", ambiente_("$env:AMBIENTE='desa'; npm test"), ("desa", URL_DESA))
+    esperar("$env:AMBIENTE = 'desa' con espacios (PowerShell)", ambiente_("$env:AMBIENTE = 'desa'; node scripts/correr.mjs"), ("desa", URL_DESA))
+    esperar("export AMBIENTE=desa && (bash)", ambiente_("export AMBIENTE=desa && npm test"), ("desa", URL_DESA))
+    esperar("set AMBIENTE=desa&& (cmd)", ambiente_("set AMBIENTE=desa&& npm test"), ("desa", URL_DESA))
+    esperar("AMBIENTE=desa en un tramo propio de bash", ambiente_("AMBIENTE=desa; npx playwright test"), ("desa", URL_DESA))
+    esperar("AMBIENTE=local delante pisa al .env con desa", (escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n"), ambiente_("AMBIENTE=local npm test"))[1], ("local", ""))
+    esperar("el .env con AMBIENTE=desa y sin nada en el comando: desa", ambiente_("npm test"), ("desa", URL_DESA))
+    esperar("AMBIENTE='desa' con comillas y comentario en el .env", (escribir_archivo(entorno_env, f"AMBIENTE='desa'   # el desplegado\nexport E2E_URL_DESA=\"{URL_DESA}\"\n"), ambiente_("npm test"))[1], ("desa", URL_DESA))
+    esperar("el entorno del hook (AMBIENTE) pisa al .env", ambiente_("npm test", base={"AMBIENTE": "local"}), ("local", ""))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    esperar("E2E_BASE_URL de otra maquina con AMBIENTE=local: externo", ambiente_("E2E_BASE_URL=https://ajena.example.test npm test"), ("externo", "https://ajena.example.test"))
+    esperar("E2E_BASE_URL a localhost: sigue siendo local", ambiente_("E2E_BASE_URL=http://localhost:3000 npm test"), ("local", ""))
+    esperar("AMBIENTE=desa con E2E_BASE_URL: la URL que cuenta es la de E2E_BASE_URL", ambiente_("AMBIENTE=desa E2E_BASE_URL=https://ajena.example.test npm test"), ("desa", "https://ajena.example.test"))
+    esperar("AMBIENTE=desa sin E2E_URL_DESA en ningun lado: desa sin URL", (escribir_archivo(entorno_env, "# vacio\n"), ambiente_("AMBIENTE=desa npm test"))[1], ("desa", ""))
+    esperar("un AMBIENTE que no existe no es local", ambiente_("AMBIENTE=prod npm test")[0], "prod")
+    esperar("parado en otra carpeta, el .env de la suite sale de --prefix", ambiente_("AMBIENTE=desa npm --prefix qa/e2e test", raiz)[0], "desa")
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+
+    # --- npm run auth:login es una corrida (abre el navegador contra la app)
+    for c in ("npm run auth:login", "pnpm auth:login", "pnpm run auth:login", "yarn run auth:login", "corepack pnpm run auth:login"):
+        esperar(f"auth:login en la suite es una corrida: {c}", g.es_corrida(c, suite), True)
+        esperar(f"auth:login en otro proyecto no lo es: {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+    esperar("npm --prefix qa/e2e run auth:login es una corrida", g.es_corrida("npm --prefix qa/e2e run auth:login", raiz), True)
+    esperar("auth:login sin marca: frena", revisar_("npm run auth:login")[0], 2)
+    con_marca("local", "")
+    esperar("auth:login con marca de local: pasa", revisar_("npm run auth:login")[0], 0)
+    esperar("auth:login con AMBIENTE=desa y marca de local: frena", revisar_("AMBIENTE=desa npm run auth:login")[0], 2)
+
+    # --- revisar: la marca autoriza un ambiente y una URL
+    esperar("marca de local, corrida local: pasa", revisar_("npm test")[0], 0)
+    cod, msg = revisar_("AMBIENTE=desa node scripts/evidencia.mjs 12")
+    esperar("marca de local, AMBIENTE=desa en el comando: frena y dice por que", (cod, "la marca es de local" in msg, URL_DESA in msg), (2, True, True))
+    esperar("marca de local, AMBIENTE=desa en un export: frena", revisar_("export AMBIENTE=desa && npm test")[0], 2)
+    esperar("marca de local, $env:AMBIENTE='desa' (PowerShell): frena", revisar_("$env:AMBIENTE='desa'; node scripts/evidencia.mjs 12")[0], 2)
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    esperar("marca de local, AMBIENTE=desa en el .env de la suite: frena", revisar_("npm test")[0], 2)
+    esperar("marca de local, AMBIENTE=desa en el .env pero el comando lo pisa con local: pasa", revisar_("AMBIENTE=local npm test")[0], 0)
+    con_marca(None)
+    esperar("una marca vieja (sin ambiente) vale como local: no habilita desa", revisar_("npm test")[0], 2)
+    esperar("una marca vieja (sin ambiente) deja correr en local", revisar_("AMBIENTE=local npm test")[0], 0)
+    con_marca("desa", URL_DESA)
+    esperar("marca de desa con su URL, AMBIENTE=desa: pasa", revisar_("npm test")[0], 0)
+    esperar("marca de desa con su URL (con barra y mayusculas en el host): pasa", (con_marca("desa", "HTTPS://Desa.Example.test/"), revisar_("npm test")[0])[1], 0)
+    con_marca("desa", "https://otra.example.test")
+    cod, msg = revisar_("npm test")
+    esperar("marca de desa para otra URL: frena", (cod, "otra URL" in msg), (2, True))
+    con_marca("desa", URL_DESA)
+    escribir_archivo(entorno_env, "AMBIENTE=desa\nE2E_URL_DESA=https://cambiada.example.test\n")
+    esperar("la URL del .env cambio despues de marcar: frena", revisar_("npm test")[0], 2)
+    esperar("E2E_BASE_URL a otra URL con la marca de desa: frena", revisar_("E2E_BASE_URL=https://ajena.example.test npm test")[0], 2)
+    escribir_archivo(entorno_env, "AMBIENTE=desa\n")
+    cod, msg = revisar_("npm test")
+    esperar("AMBIENTE=desa sin E2E_URL_DESA: frena aunque haya marca de desa", (cod, "E2E_URL_DESA" in msg), (2, True))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    esperar("marca de desa y una corrida local: pasa", revisar_("npm test")[0], 0)
+    con_marca("externo", "https://ajena.example.test")
+    esperar("marca externo para esa URL: pasa", revisar_("E2E_BASE_URL=https://ajena.example.test npm test")[0], 0)
+    esperar("marca externo y AMBIENTE=desa: frena", revisar_("AMBIENTE=desa npm test")[0], 2)
+    con_marca("local", "")
+    esperar("marca de local y una URL externa: frena", revisar_("E2E_BASE_URL=https://ajena.example.test npm test")[0], 2)
+    esperar("un comando que no es una corrida nunca se frena por el ambiente", revisar_("AMBIENTE=desa git status")[0], 0)
+    esperar("una corrida listada (--list) con AMBIENTE=desa no se frena", revisar_("AMBIENTE=desa npx playwright test --list")[0], 0)
+    esperar("AMBIENTE=desa en otra carpeta que no es la suite, no es una corrida", revisar_("AMBIENTE=desa npm test", "C:/x/proyecto/front/app")[0], 0)
+    try:
+        os.remove(marca)
+    except OSError:
+        pass
+    esperar("sin marca, AMBIENTE=desa: frena con el mensaje de siempre", revisar_("AMBIENTE=desa npm test"), (2, g.MENSAJE))
+
+    # --- envoltorios de entorno: env, cross-env, npx dotenv, env-cmd (auditoria de la tanda de cierre)
+    escribir_archivo(os.path.join(suite, ".env.desa"), f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    ENVOLTORIOS = [
+        "env npm test", "env AMBIENTE=desa npm test", "env -i AMBIENTE=desa node scripts/evidencia.mjs 12",
+        "env -u FOO AMBIENTE=desa npm test", "cross-env AMBIENTE=desa npm test", "npx cross-env AMBIENTE=desa npm test",
+        "npx --yes cross-env AMBIENTE=desa npx playwright test", "npx dotenv -e .env.desa -- npm test", "dotenv -e .env.desa -- npm test",
+        "npx --yes dotenv-cli -e .env.desa -- npm run evidencia -- 12", "env-cmd -f .env.desa npm test",
+        "pnpm dlx cross-env AMBIENTE=desa pnpm test", "corepack pnpm exec cross-env AMBIENTE=desa pnpm test",
+    ]
+    for c in ENVOLTORIOS:
+        esperar(f"con envoltorio de entorno, es corrida (parado en la suite): {c}", g.es_corrida(c, suite), True)
+        esperar(f"con envoltorio de entorno, parado en el front no es corrida: {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+    for c in ("env", "env FOO=1 git status", "cross-env X=1 git status", "npx dotenv -e .env -- git status", "npx playwright install chromium",
+              "env AMBIENTE=desa grep x archivo", "npx cross-env X=1 npm ci", "dotenv -e .env.desa -- node scripts/cobertura.mjs"):
+        esperar(f"con envoltorio de entorno, no es corrida: {c}", g.es_corrida(c, suite), False)
+    for c, esperado in (("env AMBIENTE=desa npm test", ("desa", URL_DESA)), ("cross-env AMBIENTE=desa npm test", ("desa", URL_DESA)),
+                        ("npx cross-env AMBIENTE=desa node scripts/correr.mjs", ("desa", URL_DESA)),
+                        ("npx dotenv -e .env.desa -- npm test", ("desa", URL_DESA)), ("env-cmd -f .env.desa npm test", ("desa", URL_DESA)),
+                        ("dotenv -e .env.inexistente -- npm test", ("local", "")), ("env AMBIENTE=local npm test", ("local", "")),
+                        ("env E2E_BASE_URL=https://ajena.example.test npm test", ("externo", "https://ajena.example.test"))):
+        esperar(f"ambiente con envoltorio: {c}", ambiente_(c), esperado)
+    con_marca("local", "")
+    for c in ("env AMBIENTE=desa npm test", "cross-env AMBIENTE=desa npm test", "npx dotenv -e .env.desa -- npm test", "env-cmd -f .env.desa npm test"):
+        esperar(f"marca de local: frena {c}", revisar_(c)[0], 2)
+    esperar("marca de local, env npm test (local): pasa", revisar_("env npm test")[0], 0)
+    os.remove(marca)
+    esperar("sin marca, env npm test: frena (es una corrida)", revisar_("env npm test")[0], 2)
+
+    # --- re-verificacion: lo del tramo de afuera vale dentro de sh -c / bash -c / powershell -Command / cmd /c
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    escribir_archivo(os.path.join(suite, ".env.local2"), "AMBIENTE=local\n")
+    con_marca("local", "")
+    ADENTRO = [
+        'AMBIENTE=desa sh -c "npm test"', 'env AMBIENTE=desa sh -c "npm test"', 'env AMBIENTE=desa bash -c "npm test"',
+        'npx dotenv -e .env.desa -- sh -c "npm test"', 'cross-env AMBIENTE=desa sh -c "npm test"', 'bash -c "AMBIENTE=desa npm test"',
+        "$env:AMBIENTE='desa'; powershell -Command \"npm test\"", 'AMBIENTE=desa cmd /c "npm test"', 'export AMBIENTE=desa && sh -c "node scripts/evidencia.mjs 12"',
+        'env AMBIENTE=desa sh -c "sh -c \'npm test\'"', 'env-cmd -f .env.desa sh -c "npm test"',
+        'AMBIENTE=desa orca terminal create --command "npm test"',
+    ]
+    for c in ADENTRO:
+        esperar(f"el ambiente de afuera vale dentro de -c (marca de local): frena {c}", revisar_(c)[0], 2)
+    for c in ('sh -c "npm test"', 'AMBIENTE=local sh -c "npm test"', 'env AMBIENTE=local bash -c "npm test"', 'cross-env FOO=1 sh -c "npm test"',
+              'npx dotenv -e .env.local2 -- sh -c "npm test"', 'AMBIENTE=desa sh -c "git status"'):
+        esperar(f"el entorno de afuera no frena lo local ni lo que no es corrida: {c}", revisar_(c)[0], 0)
+    esperar("un -c con una corrida y el ambiente de afuera, parado fuera de la suite, no es una corrida",
+            g.es_corrida('AMBIENTE=desa sh -c "npm test"', "C:/x/proyecto/front/app"), False)
+
+    # --- varios -e: dotenv deja ganar el PRIMERO (y -v por encima de los archivos); con -o, el último; env-cmd: cualquiera
+    for c, esperado in (
+            ("dotenv -e .env.desa -e .env.local2 -- npm test", "desa"), ("dotenv -e .env.local2 -e .env.desa -- npm test", "local"),
+            ("dotenv -o -e .env.desa -e .env.local2 -- npm test", "local"), ("dotenv -o -e .env.local2 -e .env.desa -- npm test", "desa"),
+            ("dotenv --override -e .env.local2 -e .env.desa -- npm test", "desa"),
+            ("dotenv -v AMBIENTE=desa -e .env.local2 -- npm test", "desa"), ("dotenv -v AMBIENTE=local -e .env.desa -- npm test", "local"),
+            ("dotenv -e .env.desa -- dotenv -e .env.local2 -- npm test", "desa"), ("dotenv -e .env.local2 -- dotenv -e .env.desa -- npm test", "local"),
+            ("env-cmd -f .env.local2 -f .env.desa npm test", "desa"), ("env-cmd -f .env.desa -f .env.local2 npm test", "desa"),
+            ("env-cmd -f .env.local2 npm test", "local")):
+        esperar(f"varios -e: {c}", ambiente_(c)[0], esperado)
+    esperar("el entorno del hook gana a lo que cargue dotenv sin -o", ambiente_("dotenv -e .env.desa -- npm test", base={"AMBIENTE": "local"})[0], "local")
+
+    # --- dos inventarios en cerebro-digital/: la marca guarda el modulo y revisar se lo pasa a activo-autorizado.py
+    dos = os.path.join(tmp, "raiz-dos")
+    escribir_archivo(os.path.join(dos, "cerebro-digital", "modulo-a", "operacion", "inventario.md"), "---\nid: inventario\n---\n\n" + CABECERA + FILAS_INV)
+    escribir_archivo(os.path.join(dos, "cerebro-digital", "modulo-b", "operacion", "inventario.md"), "---\nid: inventario\n---\n\n" + CABECERA +
+                     "| `otra-app` | url | prueba | https://otra.example.test | no | baja | N0 | activo | | x |\n")
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    os.remove(marca)
+    cod, msg = g.marcar(marca, "desa", "", suite, dos, "", VACIO)
+    esperar("con dos inventarios y sin --modulo, marcar desa da SIN DATOS (2) y no escribe", (cod, os.path.exists(marca)), (2, False))
+    cod, msg = g.marcar(marca, "desa", "", suite, dos, "modulo-a", VACIO)
+    esperar("con dos inventarios, marcar --modulo modulo-a marca bien y guarda el modulo", (cod, g.marca_datos(marca).get("modulo")), (0, "modulo-a"))
+    reloj[0] = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)
+    esperar("con dos inventarios, revisar le pasa el modulo de la marca: la corrida al desplegado pasa",
+            g.revisar_con_motivo(corrida("npm test"), marca, reloj[0], dos, VACIO)[0], 0)
+    d = g.marca_datos(marca)
+    d.pop("modulo")
+    escribir_archivo(marca, json.dumps(d))
+    cod, msg = g.revisar_con_motivo(corrida("npm test"), marca, reloj[0], dos, VACIO)
+    esperar("una marca sin modulo, con dos inventarios: frena (SIN DATOS, hay que decir de cual)", (cod, "SIN DATOS" in msg), (2, True))
+    d["modulo"] = "modulo-b"
+    escribir_archivo(marca, json.dumps(d))
+    esperar("una marca con el modulo equivocado (la URL no figura ahi): frena", g.revisar_con_motivo(corrida("npm test"), marca, reloj[0], dos, VACIO)[0], 2)
+    os.remove(marca)
+    reloj[0] = ahora
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+
+    # --- la marca se escribe a mano: revisar vuelve a preguntarle al inventario en cada corrida contra un ambiente ajeno
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    con_marca("desa", URL_DESA)
+    esperar("marca de desa a mano con una URL que SI esta en el inventario: pasa", revisar_("npm test")[0], 0)
+    sin_la_fila = os.path.join(tmp, "raiz-sin-fila")
+    escribir_archivo(os.path.join(sin_la_fila, "cerebro-digital", "modulo-a", "operacion", "inventario.md"),
+                     "---\nid: inventario\n---\n\n" + CABECERA + FILAS_INV.replace(URL_DESA, "https://otra.example.test"))
+    cod, msg = g.revisar_con_motivo(corrida("npm test"), marca, ahora, sin_la_fila, VACIO)
+    esperar("marca de desa a mano, pero la URL no figura en el inventario: frena y lo dice", (cod, "inventario" in msg and "FRENA" in msg), (2, True))
+    cod, msg = g.revisar_con_motivo(corrida("npm test"), marca, ahora, os.path.join(tmp, "otra-raiz"), VACIO)
+    esperar("marca de desa a mano y sin inventario: frena (SIN DATOS)", (cod, "SIN DATOS" in msg), (2, True))
+    esperar("marca de desa a mano y el script del inventario no corre: frena", g.revisar(corrida("npm test"), marca, ahora, raiz, VACIO, os.path.join(tmp, "no-existe.py")), 2)
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    os.remove(marca)
+
+    # --- marcar: el desplegado exige el OK de bin/activo-autorizado.py para la URL de E2E_URL_DESA
+    def marcar_(ambiente="local", url="", base=VACIO, raiz_=None):
+        return g.marcar(marca, ambiente, url, suite, raiz_ or raiz, "", base)
+
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    cod, msg = marcar_()
+    d = g.marca_datos(marca)
+    esperar("marcar (local): escribe la marca con ambiente local", (cod, d.get("ambiente"), d.get("url"), g.marca_vigente(marca, ahora=dt.datetime.now(dt.timezone.utc))), (0, "local", "", True))
+    cod, msg = marcar_("desa")
+    d = g.marca_datos(marca)
+    esperar("marcar desa con la URL del .env en el inventario (activo, no produccion): escribe la marca con su URL",
+            (cod, d.get("ambiente"), d.get("url")), (0, "desa", URL_DESA))
+    os.remove(marca)
+    escribir_archivo(entorno_env, "# sin URL\n")
+    cod, msg = marcar_("desa")
+    esperar("marcar desa sin E2E_URL_DESA: 3 y no escribe nada, y se ofrece local", (cod, os.path.exists(marca), "local" in msg), (3, False, True))
+    cod, msg = marcar_("desa", "https://ajena.example.test")
+    esperar("marcar desa con una URL pasada a mano no la usa (sigue sin URL del .env): 3", (cod, os.path.exists(marca)), (3, False))
+    escribir_archivo(entorno_env, "E2E_URL_DESA=https://nadie.example.test\n")
+    cod, msg = marcar_("desa")
+    esperar("marcar desa con una URL que no figura en el inventario: 1 y no escribe", (cod, os.path.exists(marca), "inventario" in msg), (1, False, True))
+    escribir_archivo(entorno_env, "E2E_URL_DESA=https://pasiva.example.test\n")
+    esperar("marcar desa con una fila que sólo admite pruebas pasivas (la suite escribe datos): 1", (marcar_("desa")[0], os.path.exists(marca)), (1, False))
+    escribir_archivo(entorno_env, "E2E_URL_DESA=https://prod.example.test\n")
+    esperar("marcar desa contra produccion: 1, nunca", (marcar_("desa")[0], os.path.exists(marca)), (1, False))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    esperar("marcar desa con la URL en el entorno del hook en lugar del .env: usa la del entorno", marcar_("desa", base={"E2E_URL_DESA": "https://nadie.example.test"})[0], 1)
+    sin_inventario = os.path.join(tmp, "otra-raiz")
+    escribir_archivo(os.path.join(sin_inventario, "cerebro-digital", "modulo-a", "x.md"), "x\n")
+    cod, msg = marcar_("desa", raiz_=sin_inventario)
+    esperar("marcar desa sin inventario: SIN DATOS (2), no escribe", (cod, os.path.exists(marca)), (2, False))
+    cod, msg = g.marcar(marca, "desa", "", suite, raiz, "", VACIO, script=os.path.join(tmp, "no-existe.py"))
+    esperar("marcar desa con el script del inventario que no corre: SIN DATOS (2), no escribe", (cod, os.path.exists(marca)), (2, False))
+    esperar("marcar externo sin --url: 3", marcar_("externo")[0], 3)
+    cod, msg = marcar_("externo", "https://ajena.example.test")
+    d = g.marca_datos(marca)
+    esperar("marcar externo con una URL del inventario: escribe la marca", (cod, d.get("ambiente"), d.get("url")), (0, "externo", "https://ajena.example.test"))
+    os.remove(marca)
+    esperar("marcar externo con una URL que no figura: 1", (marcar_("externo", "https://nadie.example.test")[0], os.path.exists(marca)), (1, False))
+    esperar("marcar con un ambiente que no existe: 3", marcar_("produccion")[0], 3)
+
+    # --- de punta a punta: marcar desa y recien ahi se corre el desplegado (la marca la escribe `marcar` con la hora real)
+    reloj[0] = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)   # un reloj un poco adelante: marcar escribe la hora real y tarda
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    esperar("el .env pide desa y no hay marca: frena", revisar_("npm test")[0], 2)
+    esperar("marcar local no alcanza", (marcar_("local")[0], revisar_("npm test")[0]), (0, 2))
+    esperar("marcar desa autoriza esa corrida", (marcar_("desa")[0], revisar_("npm test")[0], revisar_("npm run auth:login")[0]), (0, 0, 0))
+    esperar("la marca de desa deja correr lo local con AMBIENTE=local", revisar_("AMBIENTE=local npm test")[0], 0)
+
+    # --- el script como lo llama la skill (marcar sin argumentos y estado)
+    import subprocess
+    r = subprocess.run([sys.executable, os.path.join(AQUI, "guardia-punta-a-punta.py"), "marcar", "--ambiente", "oro"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    esperar("el script: un ambiente que no existe sale con 3 y no toca la marca real", r.returncode, 3)
+
+if fallas:
+    print(f"FALLAN {len(fallas)} caso(s):")
+    for f in fallas:
+        print(f"  - {f}")
+    sys.exit(1)
+print(f"OK: {casos[0]} casos.")

@@ -245,6 +245,7 @@ button.miga:hover { background: var(--lozenge); color: var(--azul); }
 .comentarios li.vacio { display: block; padding: 0; }
 .comentarios .avatar { width: 32px; height: 32px; font-size: 11px; }
 .comentario-cuerpo { flex: 1; min-width: 0; }
+.comentario-cuerpo .texto { white-space: pre-wrap; overflow-wrap: anywhere; }
 .comentarios .meta { display: flex; align-items: baseline; gap: 8px; margin-bottom: 2px; font-size: 13px; }
 .comentarios .meta span { color: var(--suave); font-size: 12px; }
 .comentarios .texto { white-space: pre-wrap; overflow-wrap: anywhere; }

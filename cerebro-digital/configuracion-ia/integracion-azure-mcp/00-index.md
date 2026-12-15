@@ -6,7 +6,7 @@ modulo: integracion-azure-mcp
 title: "Integración Azure DevOps por MCP — índice"
 author: equipo
 tags: [azure-devops, mcp, ia, automatizacion, tickets, funcional]
-last_updated: 2026-08-26
+last_updated: 2026-12-14
 ---
 
 # Integración Azure DevOps por MCP
@@ -70,4 +70,6 @@ servidor, se completa la tercera columna y se reemplaza en las skills; el GATE n
 | Actualizar un work item (campos, Estado, comentario vía `System.History`) | `update_work_item` | `<completar>` | `editar` / `estado` / `comentar` | `editJiraIssue` / `transitionJiraIssue` / `addCommentToJiraIssue` | `update_issue` / `create_issue_note` |
 | Vincular dos work items (Parent / Related) | `manage_work_item_link` | `<completar>` | `vincular <id> <otro> --relacion …` | ⚠ enlaces de issue (`createIssueLink` o el campo `parent`) | `create_issue_link` |
 | Leer los comentarios | `get_work_item_comments` | `<completar>` | `ver <id>` (sección Comentarios) | `getJiraIssue` (campo `comment`) | `list_issue_discussions` |
+| Adjuntar un archivo a la tarjeta (M-108) | `create_work_item_attachment` (`filePath` absoluto) | `<completar>` | `adjuntar <id> --desde <archivo>` sólo png, jpg, gif, webp o pdf (por sus bytes, hasta 5 MB); **un `.html` no se adjunta: el informe se cita en el comentario con su ruta local** | ⚠ el MCP de Atlassian que se probó no trae una herramienta de adjuntos: se cita la ruta local del informe en el comentario (a confirmar en tu versión) | `upload_markdown` (sube el archivo y devuelve el enlace Markdown que va en la nota); ⚠ verificar qué tipos acepta tu instancia |
+| Relación «depende de» (la Tarea de punta a punta depende de las Tareas que prueba) (M-108) | `manage_work_item_link` con `relationType` `System.LinkTypes.Dependency-Reverse` (predecesor) sobre la Tarea que depende; ⚠ el nombre depende del proceso del proyecto: confirmarlo contra los tipos de enlace | `<completar>` | `vincular <id> <otro> --relacion Depends` (guarda `depende_de` en la tarjeta `<id>`; `ver <id> --json` la da en `campos.depende_de`) | ⚠ `createIssueLink` con el tipo «Blocks» (la que depende es la bloqueada) | `create_issue_link` con `link_type` `is_blocked_by` |
 | Saber quién soy (para `AssignedTo=@Me`) | `get_me` | `<completar>` | `--asignado <nombre>` en `listar` | `atlassianUserInfo` | `whoami` |

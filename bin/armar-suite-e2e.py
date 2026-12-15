@@ -7,18 +7,21 @@
 Tres estados, nunca dos:  0 = OK (copiado, o ya estaba igual)   1 = HALLAZGO (el molde trae URLs, correos, IPs o palabras
 prohibidas; o un archivo del destino difiere del molde y NO se toca)   2 = SIN DATOS (no hay molde, o no se pudo leer)
 
-POR QUE EXISTE. Las pruebas de punta a punta de cada proyecto arrancan del mismo molde (M-108, fase 1): el reporter, los
-fixtures con paso(), el login por proyecto, la evidencia. Copiarlo a mano deja a cada proyecto con una version distinta;
-copiarlo sin mirar puede llevar datos de un cliente. Este script hace las dos cosas con cuidado:
+POR QUE EXISTE. Las pruebas de punta a punta de cada proyecto arrancan del mismo molde (M-108): una copia fiel de la suite
+de Playwright que se usa en un proyecto real, sin nada de su negocio (src/auth, config, datos, informe, paginas, soporte;
+scripts/; tests/; README, MANUAL y las reglas de AGENTS.md). Copiarlo a mano deja a cada proyecto con una version
+distinta; copiarlo sin mirar puede llevar datos de un cliente. Este script hace las dos cosas con cuidado:
 
   - NO PISA. Un archivo que ya existe en el destino se deja como esta. Si difiere del molde, se informa (HALLAZGO) y no
     se cambia: la persona decide.
   - FIJA EL ATRIBUTO DE IDENTIFICACION de DEC-003 si esta decidido (fila "atributo de identificacion estable", sin
     el signo de pendiente). Si no lo esta, deja el default del molde (data-testid) y avisa. --atributo lo fija a mano.
-  - REVISA EL MOLDE ANTES DE COPIARLO: URLs que no son de esta maquina, correos, direcciones IP y las palabras que la
-    persona pasa por la variable E2E_PALABRAS_PROHIBIDAS_CLIENTE (separadas por coma). La prueba trae patrones
-    genericos; las palabras de un cliente NO se escriben en el repositorio. Un hallazgo no muestra el valor, solo
-    el archivo y la linea.
+  - REVISA EL MOLDE ANTES DE COPIARLO (.md, .html, .ts, .mjs, .json y .example): URLs que no son de esta maquina, correos,
+    direcciones IP, nombres de host con terminacion de red conocida y las palabras que la persona pasa por la variable
+    E2E_PALABRAS_PROHIBIDAS_CLIENTE (separadas por coma). La prueba trae patrones genericos; las palabras de un cliente NO
+    se escriben en el repositorio. Un hallazgo no muestra el valor, solo el archivo y la linea.
+  - NO COPIA LO QUE GENERA UNA CORRIDA: node_modules, resultados, .auth, .back-local y, de evidencias/, todo salvo su
+    README.md (que explica como se lee una evidencia).
 
 No ejecuta nada: no instala dependencias, no corre npm ni Playwright. Solo biblioteca estandar. ASCII en el codigo.
 """
@@ -34,11 +37,19 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MOLDE_RELATIVO = os.path.join('qa', 'plantillas', 'playwright')
 DESTINO_POR_DEFECTO = os.path.join('qa', 'e2e')
 ATRIBUTOS = ('data-testid', 'automation-id')
-ATRIBUTO_ARCHIVO = os.path.join('soporte', 'atributo.ts')
+ATRIBUTO_ARCHIVO = os.path.join('src', 'soporte', 'atributo.ts')
 ATRIBUTO_LINEA = re.compile(r"^export const ATRIBUTO_POR_DEFECTO = '([^']*)';", re.M)
-# Lo que nunca se copia aunque aparezca en el molde.
-EXCLUIDOS_DIR = {'node_modules', 'resultados', 'evidencias', '.auth', '__pycache__'}
+# Lo que nunca se copia aunque aparezca en el molde. De evidencias/ solo se copia su README (ver de_corrida).
+EXCLUIDOS_DIR = {'node_modules', 'resultados', '.auth', '.back-local', 'test-results', 'playwright-report', 'blob-report', '__pycache__'}
 EXCLUIDOS_ARCHIVO = {'.env'}
+CARPETA_EVIDENCIAS = 'evidencias'
+README_EVIDENCIAS = 'README.md'
+
+
+def de_corrida(rel):
+    """True si el archivo (ruta relativa al molde) es de evidencias/ y no es su README: lo deja una corrida, no es del molde."""
+    partes = rel.replace(os.sep, '/').split('/')
+    return partes[0] == CARPETA_EVIDENCIAS and partes[1:] != [README_EVIDENCIAS]
 
 # Patrones GENERICOS de lo que no puede estar en un molde. Las palabras de un cliente no van aca: entran por la variable
 # E2E_PALABRAS_PROHIBIDAS_CLIENTE, para que el repositorio no las lleve.
@@ -53,7 +64,7 @@ PATRONES = [
         r'(?<![\w@/.\-])(?!example\.)(?!localhost\b)(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+(?:ar|com|net|local|corp|internal)(?![\w-])', re.I)),
     ('numero de tarjeta de Azure (AB#)', re.compile(r'AB#\d')),
 ]
-TEXTO = ('.ts', '.mjs', '.js', '.json', '.md', '.example', '.txt')
+TEXTO = ('.ts', '.mjs', '.js', '.json', '.md', '.html', '.example', '.txt')
 
 
 def palabras_del_cliente():
@@ -73,6 +84,8 @@ def revisar_molde(molde):
                 continue
             ruta = os.path.join(base, nombre)
             rel = os.path.relpath(ruta, molde).replace(os.sep, '/')
+            if de_corrida(rel):
+                continue
             with open(ruta, 'r', encoding='utf-8', errors='replace') as h:
                 for n, linea in enumerate(h, 1):
                     for tipo, patron in PATRONES:
@@ -119,6 +132,8 @@ def copiar(nucleo, molde, destino, atributo):
                 continue
             origen = os.path.join(base, nombre)
             rel = os.path.relpath(origen, molde)
+            if de_corrida(rel):
+                continue
             fin = os.path.join(destino, rel)
             with open(origen, 'rb') as h:
                 bruto = h.read()

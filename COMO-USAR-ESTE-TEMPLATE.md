@@ -12,7 +12,7 @@ pone cada proyecto al instanciar.
 |---|---|
 | `AGENTS.md` con todas las reglas y barreras (GATEs de tablero, dedup, confirmación, nivel, borrado, tarjeta congelada, worktrees) y sus loaders `CLAUDE.md` / `GEMINI.md` / `opencode.json` | Fichas funcionales, reglas de negocio, decisiones de negocio, reuniones, mockups ni presentaciones del proyecto de origen |
 | El Cerebro Digital con su estructura (index, contexto, fuentes, roadmap, log, un módulo de ejemplo con sus seis pilares —funcional, metodología, arquitectura, la memoria de la aplicación (`aplicacion/`: mapa, aprendizajes `AP-nnn`, deuda `DT-nnn`), lo que corre (`operacion/`: inventario autorizado, runbooks, incidentes) y la seguridad (`seguridad/`)—, pendientes, extracciones de reunión, sistema de diseño) como **moldes a completar** | Lenguajes, frameworks, runners de tests ni herramientas de build: el stack es `DEC-003`, a definir |
-| Los agentes y las 39 skills (este número, como el de `AGENTS.md`, `README.md` e `INSTALACION.md`, lo controla `bin/verificar-skills.py` contra la fuente), con sus espejos | El envoltorio de skills corporativas de un tercero, su detector de deriva y sus fichas de corrección (se explica cómo armarlo si hace falta: `DEPENDENCIAS-EXTERNAS.md` y G5 de `AGENTS.md`) |
+| Los agentes y las 43 skills (este número, como el de `AGENTS.md`, `README.md` e `INSTALACION.md`, lo controla `bin/verificar-skills.py` contra la fuente), con sus espejos | El envoltorio de skills corporativas de un tercero, su detector de deriva y sus fichas de corrección (se explica cómo armarlo si hace falta: `DEPENDENCIAS-EXTERNAS.md` y G5 de `AGENTS.md`) |
 | Las skills scoped de desarrollo de `back/` y `front/` (guiar-tdd, verificar-tdd, auditar-codigo, armar-swagger, consultar-cerebro, diagnosticar-repo) | Las skills de front atadas a un framework concreto (crear componentes, features del núcleo, testear componentes) |
 | El toolkit de tickets `tablero/` (método, plantillas, checklists, ejemplos neutros, histórico vacío, guías HTML) | El histórico de tickets ni los IDs del tablero de origen |
 | `bin/`: sincronización de espejos, integración semanal, enviar notas, auditorías mecánicas de tickets, modo lote, pruebas de reglas, verificación de sellos, política de sólo lectura del verificador, ruleset de OpenAPI, **instanciación del template**, **instalador** (`instalar.py`) y **verificador de la especificación de skills** (`verificar-skills.py`) | Scripts de acceso a servidores de la organización de origen |
@@ -307,5 +307,9 @@ Esto no es parte de arrancar un proyecto: es para quien mantiene el template.
 - Chequeo rápido de que no quedó negocio ni stack:
 
   ```bash
-  grep -r -n -i -E '\b(quarkus|java|maven|react|vite|vitest|msw|typescript|pnpm)\b' --include='*.md' --include='*.html' --include='*.toml' --include='*.sh' --include='*.ps1' . | grep -v -E 'COMO-USAR|doctor/'
+  grep -r -n -i -E '\b(quarkus|java|maven|react|vite|vitest|msw|typescript|pnpm)\b' --include='*.md' --include='*.html' --include='*.toml' --include='*.sh' --include='*.ps1' . | grep -v -E 'COMO-USAR|doctor/|qa/plantillas/'
   ```
+
+  `qa/plantillas/` se excluye a propósito: las recetas por stack del molde de Playwright (Maven, Vite, pnpm, TypeScript) nombran esos productos como
+  ejemplos y darían falsos hallazgos. Ese molde tiene su propio control, de negocio y de cliente: `python bin/armar-suite-e2e.py` lo revisa en cada copia
+  (URLs, correos, IPs y palabras prohibidas que cada persona pasa por `E2E_PALABRAS_PROHIBIDAS_CLIENTE`).

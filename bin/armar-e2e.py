@@ -2,7 +2,7 @@
 """Arma el ESQUELETO de las pruebas de punta a punta de UNA Historia, a partir de su Gherkin. No inventa pasos.
 
     python bin/armar-e2e.py <#id del tablero local | archivo.md de la Historia> --motor playwright|proceso|http
-                            [--salida qa/<app>-e2e/tests] [--nucleo <raiz>] [--url <base de la app>]
+                            [--salida qa/<app>-e2e/tests] [--nucleo <raiz>] [--url <base de la app>] [--tarea <id>]
 
 Tres estados, nunca dos:  0 = esqueleto armado (o ya existia y esta completo)   1 = HALLAZGO (el archivo existe y le faltan Escenarios)
                           2 = SIN DATOS (la Historia no tiene Gherkin, no existe, o el motor no se reconoce)
@@ -22,8 +22,15 @@ Para escritorio nativo (WinAppDriver), Tauri por WebDriver o movil (Appium, Maes
 
 LA TRAZA, en todos los motores, es una linea por Escenario:   Historia #<id> · Escenario: <titulo textual>
 
-EL MOLDE (M-108). Con Playwright, el esqueleto importa `test` y `expect` de ../soporte/fixtures (la carpeta qa/e2e/soporte
-que copia bin/armar-suite-e2e.py) y cada paso va con paso(), para que el informe muestre nombre y captura. La traza no cambia.
+EL MOLDE (M-108). Con Playwright, el esqueleto importa `test` y `expect` de src/soporte/fixtures (la carpeta qa/e2e/src/soporte
+que copia bin/armar-suite-e2e.py; la ruta relativa se calcula desde --salida hasta la carpeta con playwright.config.ts) y
+cada paso va con paso(), para que el informe muestre nombre y captura.
+
+DOS TRAZAS QUE CONVIVEN. La de la Historia (`Historia #<id> · Escenario: <titulo>`) va SIEMPRE en un comentario sobre cada test,
+nunca en un titulo: la cobertura de Tareas del molde (npm run cobertura), la evidencia y el reporter cuentan como Tarea cada
+`#<numero>` de un titulo, y el numero de una Historia en un titulo se contaria como si fuera una Tarea. La de la Tarea
+(`#<id>` al principio del describe) se pasa con --tarea; sin ella, el describe queda sin numero y un comentario avisa que hay
+que ponerlo. La regla de negocio ([RN-<MOD>-<nnn>]) va al final del titulo de cada test: el esqueleto deja un comentario que lo recuerda.
 
 QUE NO HACE. No escribe pasos ejecutables, no instala nada, no corre nada, no pisa un archivo que ya existe (lo compara
 y dice que Escenarios le faltan). Solo biblioteca estandar. ASCII en el codigo.
@@ -112,7 +119,7 @@ def notas_qa(texto):
         ml = re.match(r'^\s*-\s*\*\*([^*]+)\*\*\s*:?\s*(.*)$', linea)
         if not ml:
             continue
-        rotulo, valor = ml.group(1).strip().lower(), ml.group(2).strip().strip('`')
+        rotulo, valor = ml.group(1).strip().lower(), ml.group(2).strip().replace('`', '')
         for clave, patron in NOTAS_QA:
             if re.search(patron, rotulo) and valor and not valor.startswith('<') and '\u26a0' not in valor:
                 out[clave] = valor
@@ -128,6 +135,24 @@ def traza(hid, esc):
     return 'Historia #%s %s Escenario: %s' % (hid, MEDIO, esc)
 
 
+IMPORT_POR_DEFECTO = '../src/soporte/fixtures'
+
+
+def ruta_fixtures(salida):
+    """La ruta de import de src/soporte/fixtures desde la carpeta de las pruebas: se sube desde --salida hasta la carpeta
+    con playwright.config.ts (la suite) y se calcula la relativa. Si no se encuentra la suite, la de tests/ a un nivel."""
+    actual = os.path.abspath(salida)
+    for _ in range(6):
+        if os.path.isfile(os.path.join(actual, 'playwright.config.ts')):
+            rel = os.path.relpath(os.path.join(actual, 'src', 'soporte', 'fixtures'), os.path.abspath(salida)).replace(os.sep, '/')
+            return rel if rel.startswith('.') else './' + rel
+        padre = os.path.dirname(actual)
+        if padre == actual:
+            break
+        actual = padre
+    return IMPORT_POR_DEFECTO
+
+
 def comentarios_qa(notas, pref):
     L = []
     for clave, rotulo in (('pantalla', 'Pantalla / ruta'), ('rol', 'Rol / usuario de prueba'), ('datos', 'Datos iniciales'), ('identificadores', 'Identificadores'), ('ambiente', 'Ambiente')):
@@ -136,16 +161,19 @@ def comentarios_qa(notas, pref):
     return L
 
 
-def playwright(hid, titulo, escenarios, url, notas=None):
+def playwright(hid, titulo, escenarios, url, notas=None, tarea='', importa=IMPORT_POR_DEFECTO):
     notas = notas or {}
-    L = ["import { test, expect } from '../soporte/fixtures';", '',
+    titulo_describe = ('#%s %s' % (tarea, titulo)) if tarea else titulo
+    L = ["import { test, expect } from '%s';" % importa, '',
          '// Historia #%s %s %s' % (hid, MEDIO, titulo),
          '// Esqueleto de bin/armar-e2e.py: cada Escenario nace marcado como sin automatizar hasta que se escriba; los pasos del Gherkin',
          '// son la fuente (no se inventan otros). Identificadores: los que fija DEC-003 (data-testid o automation-id).',
-         "// test y expect vienen de soporte/fixtures (molde de M-108): paso() pone nombre, captura y registro a cada paso.",
-         "const BASE = process.env.E2E_BASE_URL ?? '%s';" % (url or 'http://127.0.0.1:3000'),
+         "// test y expect vienen de src/soporte/fixtures (molde de M-108): paso() pone nombre, captura y registro a cada paso.",
+         '// La Historia va en un comentario sobre cada test (la lee bin/cobertura-e2e.py), nunca en un titulo: un #numero en un titulo es una Tarea.',
+         '// El describe lleva el #<id> de la Tarea del tablero%s; la regla de negocio, [RN-<MOD>-<nnn>], va al final del titulo de cada test.' % ('' if tarea else ' (completar: este esqueleto no la conoce)'),
+         '// La URL base la pone el ambiente de la suite (baseURL de playwright.config.ts, AMBIENTE): page.goto va con la ruta sola.',
          "const RUTA = '%s';   // de las Notas para QA de la Historia" % ruta_de(notas)] + comentarios_qa(notas, '//') + ['',
-         "test.describe('Historia #%s %s %s', () => {" % (hid, MEDIO, titulo.replace("'", "\\'"))]
+         "test.describe('%s', () => {" % titulo_describe.replace("'", "\\'")]
     for esc, pasos in escenarios:
         L.append('  // %s' % traza(hid, esc))
         L.append("  test('Escenario: %s', async ({ page, paso }) => {" % esc.replace("'", "\\'"))
@@ -153,7 +181,7 @@ def playwright(hid, titulo, escenarios, url, notas=None):
             L.append('    // %s' % p)
         L.append("    test.fixme(true, 'sin automatizar todavia: escribir los pasos de arriba');")
         L.append("    await paso('Abrir la pantalla de la Historia', async () => {")
-        L.append('      await page.goto(BASE + RUTA);')
+        L.append('      await page.goto(RUTA);')
         L.append('    });')
         L.append("    await paso('La pantalla carga con un titulo', async () => {")
         L.append('      await expect(page).toHaveTitle(/.+/);')
@@ -205,7 +233,8 @@ def main():
     ap.add_argument('--motor', choices=['playwright', 'proceso', 'http'], required=True)
     ap.add_argument('--salida', default='', help='carpeta de las pruebas (por defecto qa/e2e/tests)')
     ap.add_argument('--nucleo', default=RAIZ)
-    ap.add_argument('--url', default='', help='URL base de la app (queda como valor por defecto en el archivo)')
+    ap.add_argument('--url', default='', help='URL base de la app (queda como valor por defecto en el archivo; con Playwright no se usa: la URL es la del ambiente de la suite)')
+    ap.add_argument('--tarea', default='', help='#id de la Tarea del tablero: va al principio del describe (solo Playwright)')
     a = ap.parse_args()
     p = buscar_historia(a.historia, a.nucleo)
     if not p:
@@ -229,7 +258,10 @@ def main():
                 print('  FALTA  %s' % traza(hid, e))
             return HALLAZGO
         print('OK -- %s ya existe y tiene los %d Escenarios de la Historia #%s (no se toca)' % (archivo, len(escenarios), hid)); return OK
-    contenido = playwright(hid, titulo, escenarios, a.url, notas) if a.motor == 'playwright' else unittest_py(hid, titulo, escenarios, a.motor, a.url, notas)
+    tarea = re.sub(r'^#', '', a.tarea.strip())
+    if tarea and not re.match(r'^\d{1,7}$', tarea):
+        print('SIN DATOS -- --tarea tiene que ser el numero de la Tarea del tablero (por ejemplo 12), no "%s"' % a.tarea); return SIN_DATOS
+    contenido = playwright(hid, titulo, escenarios, a.url, notas, tarea, ruta_fixtures(salida)) if a.motor == 'playwright' else unittest_py(hid, titulo, escenarios, a.motor, a.url, notas)
     os.makedirs(salida, exist_ok=True)
     with open(archivo, 'w', encoding='utf-8', newline='\n') as h:
         h.write(contenido)

@@ -10,7 +10,7 @@
 * **`entregables/`**: lo generado y ya promovido desde `borrador/`. El código de la aplicación no vive acá (`DEC-001` en `cerebro-digital/modulo-ejemplo/arquitectura/decisiones.md`).
 * **`borrador/`**: 🧪 borrador de trabajo; nunca se versiona (`borrador/README.md`).
 * **`tablero/`**: 🎫 método, plantillas y checklists para derivar tickets desde el Cerebro, para cualquier tablero (`DEC-006`).
-* **`cerebro-digital/configuracion-ia/skills/`**: ⚙️ **39 habilidades**, fuente canónica: se edita acá y `bin/sync-skills.*` regenera los espejos `.claude/skills/` y `.agents/skills/`, que el hook y el CI verifican (`INSTALACION.md`).
+* **`cerebro-digital/configuracion-ia/skills/`**: ⚙️ **43 habilidades**, fuente canónica: se edita acá y `bin/sync-skills.*` regenera los espejos `.claude/skills/` y `.agents/skills/`, que el hook y el CI verifican (`INSTALACION.md`).
 
 ---
 
@@ -30,6 +30,7 @@ Por si su descripción no llega al modelo: presentación → `cerebro-ppt-genera
 `cerebro-mockup-design`; transcripción de reunión → `cerebro-meet-analyst`; diagrama técnico →
 `arquitectura-e-infraestructura` (`archify` si está instalada; si no, Mermaid); manual o documentación de la aplicación → `documentar-aplicacion`; seguir otros proyectos leyéndolos («estado de los proyectos», «sumá el proyecto X») → `portafolio`.
 **Por función**: tickets (redactar, cargar, bajar una ficha, lote, consultar, tomar, comentar, cerrar, auditar, estimar) → `tickets`;
+pruebas de punta a punta de desarrollo (redactar su Tarea, escribirlas, correrlas) → `pruebas-punta-a-punta`;
 arquitectura, infraestructura o el diseño de la red → `arquitectura-e-infraestructura`; pipeline (y su YAML) o despliegue → `despliegue-continuo`; un servidor
 o «no llega, no resuelve» → `operacion-de-servidores`; seguridad → `seguridad`; GitLab (proyecto, CI fuera del YAML, runners,
 instancia) → `gestion-de-gitlab`; arrancar un proyecto → `arrancar-proyecto`; modernizar una aplicación → `planificar-modernizacion`.

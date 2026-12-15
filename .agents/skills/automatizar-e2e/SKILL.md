@@ -35,11 +35,22 @@ capa está en [pruebas-de-aceptacion.md](../../skills/desarrollo/references/meto
 
 Si `DEC-003` no fijó el tipo, **se pregunta** y se escribe ahí; la skill no elige.
 
+## Web y Electron: por Tarea, con el circuito de punta a punta
+
+Cuando el motor es Playwright (web o Electron) y la Historia tiene su **Tarea de prueba de punta a punta**, el
+trabajo va por ese circuito y no se repite acá: [[redactar-prueba-punta-a-punta]] la redacta,
+[[escribir-pruebas-punta-a-punta]] escribe los tests en la suite (`describe` con `#<Tarea>`, `[RN-…]` al final de
+cada título y, encima, la traza `Historia #<id> · Escenario: <título>` de abajo) y [[probar-punta-a-punta]] las
+corre y deja la evidencia (puerta: [[pruebas-punta-a-punta]]). El esqueleto de `bin/armar-e2e.py` y la
+cobertura de `bin/cobertura-e2e.py` siguen valiendo para armar y medir **por Historia**. Los demás motores (los de
+la tabla de arriba) siguen los pasos de esta skill.
+
 ## Dónde viven
 
-`qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones), versionadas en este repositorio (M-045): `tests/` (un archivo por
-Historia), `objetos/` (un objeto por pantalla o por recurso, con los identificadores estables),
-`datos/` (fábricas, sin datos de personas). El plan de [[disenar-pruebas]] es un comentario en la Historia, no un archivo acá. Las
+`qa/e2e/` (o `qa/<app>-e2e/` con varias aplicaciones), versionadas en este repositorio (M-045). En el molde de Playwright
+(`qa/plantillas/playwright/`): `tests/` (un archivo por Tarea o flujo), `src/paginas/` (un objeto de página por pantalla, con
+los identificadores estables), `src/datos/` (datos ficticios, sin datos de personas) y `src/soporte/` (`fixtures.ts` con `paso()`);
+los otros motores arman sus propias carpetas equivalentes. El plan de [[disenar-pruebas]] es un comentario en la Historia, no un archivo acá. Las
 dependencias se instalan **por proyecto, con la persona** (Playwright, Appium…), nunca se
 vendorizan; el ambiente y las credenciales van por variable de entorno.
 
@@ -63,7 +74,7 @@ vendorizan; el ambiente y las credenciales van por variable de entorno.
    dormir segundos fijos; un Escenario, una prueba, un resultado observable. Al terminar, sacar la marca
    de sin automatizar.
 3. **Datos y estado**: cada corrida arranca de un estado conocido (siembra propia de la suite); los
-   datos salen de `datos/` con marcadores; el usuario de prueba y la URL, del entorno.
+   datos salen de `src/datos/` (en el molde de Playwright) con marcadores; el usuario de prueba y la URL, del entorno.
 4. **Correr contra el ambiente** declarado y mirar el resultado real. Una prueba que «a veces falla»
    se arregla o se saca, no se marca y se sigue.
 5. **Cobertura**:

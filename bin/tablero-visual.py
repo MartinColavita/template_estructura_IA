@@ -537,6 +537,7 @@ class App:
         breve = lambda k: {'id': k, 'titulo': todos[k][1].get('titulo', ''), 'tipo': todos[k][1].get('tipo', ''),
                            'estado': todos[k][1].get('estado', '')}
         rels = [int(x) for x in (d.get('relaciones') or []) if str(x).isdigit() and int(x) in todos]
+        depende = [int(x) for x in (d.get('depende_de') or []) if str(x).isdigit() and int(x) in todos]
         campos = {k: d.get(k, '') for k in ('id', 'tipo', 'estado', 'titulo', 'padre', 'etiqueta', 'proyecto', 'ejecuta', 'asignado',
                                             'iteracion', 'puntos', 'creado', 'actualizado')}
         conf, _ = TL.cargar_config(self.tablero)
@@ -548,7 +549,7 @@ class App:
         adjuntos = [] if self.compartir else self._adjuntos(i)   # modo compartir: los adjuntos no salen (PHI)
         return {'campos': campos, 'descripcion': desc.strip(), 'vacia': TL.descripcion_vacia(desc, d), 'adjuntos': adjuntos,
                 'comentarios': comentarios, 'hijos': [breve(k) for k in sorted(todos) if str(todos[k][1].get('padre', '')) == str(i)],
-                'relaciones': [breve(k) for k in rels], 'puntos_validos': list(TL.PUNTOS),
+                'relaciones': [breve(k) for k in rels], 'depende_de': [breve(k) for k in depende], 'puntos_validos': list(TL.PUNTOS),
                 'proyectos': [{'nombre': x['nombre'], 'color': x['color']} for x in conf.get('proyectos', [])],
                 'color': TL.color_de(conf, d.get('proyecto', '')),
                 'ejecuta_tipo': quien[1], 'proyecto_desconocido': proyecto_desconocido,
@@ -981,11 +982,20 @@ class App:
 
 
 def _comentarios(coms):
-    out = []
+    """Los comentarios de una tarjeta. Uno puede tener varias lineas (M-108: `comentar` las conserva): la primera va en el
+    item y las siguientes, indentadas 2 espacios, debajo; se juntan con saltos de linea, sin la indentacion."""
+    out, actual = [], None
     for l in (coms or '').split('\n')[1:]:
         m = re.match(r'^- (\d{4}-\d{2}-\d{2}) \(([^)]*)\): (.*)$', l)
         if m:
-            out.append({'fecha': m.group(1), 'autor': m.group(2), 'texto': m.group(3)})
+            actual = {'fecha': m.group(1), 'autor': m.group(2), 'texto': m.group(3)}
+            out.append(actual)
+        elif actual is not None and (l.startswith('  ') or not l.strip()):
+            actual['texto'] += '\n' + (l[2:] if l.startswith('  ') else '')
+        else:
+            actual = None
+    for c in out:
+        c['texto'] = c['texto'].rstrip('\n')
     return out
 
 
@@ -998,7 +1008,7 @@ _JS_FOTO = ('document.addEventListener("click",function(e){var a=e.target.closes
             'if(a&&e.key==="Enter"){document.getElementById(a.getAttribute("data-abre")).showModal();}});')
 _CSS_FOTO = ('body.foto{height:auto;min-height:100%}.foto .tablero{flex:1}.tipo-foto{display:inline-block;width:16px;height:16px;'
              'border-radius:3px}.foto .panel-cuerpo{display:block}.foto .sin-imagen{color:var(--suave);font-style:italic}'
-             '.foto .cerrar{margin-left:auto}')
+             '.foto .cerrar{margin-left:auto}.foto .texto-com{white-space:pre-wrap}')
 
 
 def armar_foto(tab, detalles, sprint_nombre='', titulo=''):
@@ -1052,13 +1062,14 @@ def armar_foto(tab, detalles, sprint_nombre='', titulo=''):
             items.append('<article class="tarjeta%s" tabindex="0" data-abre="d-%d">%s</article>'
                          % (' con-proyecto proyecto-c-%s' % pc if proy else '', i, ''.join(partes)))
             desc, coms, d = detalles.get(i, ('', [], {}))
-            com_html = ''.join('<li><div class="meta"><strong>%s</strong> <span>%s</span></div><div>%s</div></li>'
+            com_html = ''.join('<li><div class="meta"><strong>%s</strong> <span>%s</span></div><div class="texto-com">%s</div></li>'
                                % (e(c['autor']), e(c['fecha']), e(c['texto'])) for c in coms) or '<li class="vacio">Sin comentarios.</li>'
             filas = [('Estado', t.get('estado', '')), ('Tipo', t.get('tipo', '')), ('Proyecto', t.get('proyecto') or '—'),
                      ('Lo hace', t.get('ejecuta_rotulo') or t.get('ejecuta') or '—'),
                      ('Asignado', t.get('asignado') or 'Sin asignar'),
                      ('Etiquetas', t.get('etiqueta') or '—'), ('Sprint', t.get('iteracion') or '—'), ('Puntos', t.get('puntos') or '—'),
                      ('Padre', ('#%s %s' % (t['padre'], padre['titulo'] if padre else '')) if t.get('padre') else '—'),
+                     ('Depende de', ', '.join('#%s' % x for x in d.get('depende_de') or []) or '—'),
                      ('Creada', d.get('creado', '') or '—'), ('Actualizada', d.get('actualizado', '') or '—')]
             dialogos.append(
                 '<dialog id="d-%d" class="panel"><div class="panel-cab"><span class="p-cab">%s %s #%d</span>'

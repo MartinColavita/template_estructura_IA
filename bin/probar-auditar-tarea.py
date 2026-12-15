@@ -476,9 +476,9 @@ def correr_extra():
 
     chequeo('numeros de celda: "13 a 19, 41, 42"', tarea.numeros('13 a 19, 41, 42'),
             list(range(13, 20)) + [41, 42])
-    chequeo('numeros de celda: guion y "#ID" no cuentan', tarea.numeros('-, #125232'), [])
-    chequeo('tests de OTRA Tarea no cuentan ("el test 1 de #125231")',
-            tarea.tests_mencionados('Ajustar el test 1 de #125231 y los tests 3 y 4'), [3, 4])
+    chequeo('numeros de celda: guion y "#ID" no cuentan', tarea.numeros('-, #900232'), [])
+    chequeo('tests de OTRA Tarea no cuentan ("el test 1 de #900231")',
+            tarea.tests_mencionados('Ajustar el test 1 de #900231 y los tests 3 y 4'), [3, 4])
     chequeo('tests mencionados con rango "19 a 21"',
             tarea.tests_mencionados('Bloquea los tests 19 a 21.'), [19, 20, 21])
     chequeo('enum en varias lineas, con comentario',

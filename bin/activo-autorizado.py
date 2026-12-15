@@ -4,6 +4,8 @@
     python -I bin/activo-autorizado.py --alias web-test-1                    (leer: nivel N0)
     python -I bin/activo-autorizado.py --alias web-test-1 --nivel N1         (un cambio que se deshace)
     python -I bin/activo-autorizado.py --alias app-test --prueba pasivo      (una prueba dinamica contra una URL)
+    python -I bin/activo-autorizado.py --url https://app.example.test --prueba pasivo   (lo mismo, por la URL EXACTA del Destino:
+        busca la unica fila de tipo url con ese Destino y sigue como con su alias; sin --prueba, el nivel de --nivel)
     python -I bin/activo-autorizado.py --listar [--json]                     (todo el inventario, con sus problemas)
     opciones: --modulo <slug> | --inventario <ruta>   (por defecto, el unico inventario de cerebro-digital/)
 
@@ -37,6 +39,7 @@ NO_MIRA = ('si conviene tocarlo: eso lo decide la persona',
 def main():
     ap = argparse.ArgumentParser(description='Si un activo esta en el inventario autorizado, y hasta que nivel (solo lectura).')
     ap.add_argument('--alias', default='')
+    ap.add_argument('--url', default='', help='la URL exacta del Destino de una fila de tipo url (en lugar de --alias)')
     ap.add_argument('--nivel', default='N0', help='N0 leer (por defecto), N1 o N2')
     ap.add_argument('--prueba', default='', help='pasivo o activo: una prueba dinamica contra una URL')
     ap.add_argument('--listar', action='store_true')
@@ -45,8 +48,11 @@ def main():
     ap.add_argument('--raiz', default=RAIZ)
     ap.add_argument('--json', action='store_true')
     a = ap.parse_args()
-    if not a.alias and not a.listar:
-        print('SIN DATOS -- falta --alias <alias> (o --listar)')
+    if a.alias and a.url:
+        print('SIN DATOS -- pasa --alias o --url, no los dos')
+        return SIN_DATOS
+    if not a.alias and not a.url and not a.listar:
+        print('SIN DATOS -- falta --alias <alias> (o --url <url>, o --listar)')
         return SIN_DATOS
     ruta, motivo = (a.inventario, '') if a.inventario else inventario.ubicar(os.path.abspath(a.raiz), a.modulo)
     if not ruta:
@@ -75,6 +81,14 @@ def main():
                 print('  HALLAZGO: ' + p)
             print('  Lo que este script NO mira: ' + '; '.join(NO_MIRA) + '.')
         return FRENA if problemas else OK
+    if a.url:
+        estado, activo, motivo = inventario.buscar_url(ruta, a.url)
+        if estado != inventario.OK:
+            print('GATE de SERVIDOR -- %s: %s' % (estado, a.url))
+            print('  %s: %s' % ('FRENA' if estado == inventario.FRENA else 'sin datos', motivo))
+            print('  Lo que este script NO mira: ' + '; '.join(NO_MIRA) + '.')
+            return CODIGO[estado]
+        a.alias = activo['alias']
     if a.prueba:
         estado, activo, motivo = inventario.autorizar_prueba(ruta, a.alias, a.prueba)
         pedido = 'prueba dinamica %s' % a.prueba

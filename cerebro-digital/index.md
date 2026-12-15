@@ -6,7 +6,7 @@ modulo: general
 title: Cerebro Digital de {{PROYECTO}}
 description: Cerebro digital del proyecto {{PROYECTO}} para {{ORGANIZACION}}. Organizado por módulos de negocio (OKF).
 tags: [okf, indice]
-last_updated: 2026-10-22
+last_updated: 2026-12-14
 author: "equipo"
 ---
 
@@ -140,6 +140,10 @@ Un segundo módulo se crea copiando esta misma estructura con otro slug y agreg�
 -   `configuracion-ia/skills/arrancar-proyecto/`: la puerta de entrada: pregunta lo básico del proyecto en un mensaje y, con el «sí», lo arranca por script (`bin/arrancar-proyecto.py`).
 -   `configuracion-ia/skills/disenar-pruebas/`: el tester: plan de pruebas de aceptación desde el Gherkin de una Historia, sin depender de la herramienta.
 -   `configuracion-ia/skills/automatizar-e2e/`: QA automatización: pruebas de punta a punta con el motor del tipo de aplicación (`DEC-003`); esqueleto por `bin/armar-e2e.py`, cobertura por `bin/cobertura-e2e.py`.
+-   `configuracion-ia/skills/pruebas-punta-a-punta/`: la puerta del circuito de las pruebas de punta a punta de desarrollo: ubica la suite (`qa/e2e/`, `bin/repo-e2e.py`) y elige la skill del circuito.
+-   `configuracion-ia/skills/redactar-prueba-punta-a-punta/`: redacta la Tarea de prueba de punta a punta de una Historia (plantilla `tablero/plantillas/tarea-punta-a-punta.md`), medida por `bin/auditar-tarea.py`.
+-   `configuracion-ia/skills/escribir-pruebas-punta-a-punta/`: escribe en la suite las pruebas de una Tarea, desde su tarjeta, con auditoría de otro agente.
+-   `configuracion-ia/skills/probar-punta-a-punta/`: corre las pruebas por Tarea y deja la evidencia en la tarjeta, con confirmación.
 -   `configuracion-ia/skills/documentar-aplicacion/`: la guía de uso y la documentación técnica y funcional de la aplicación, generadas desde el Cerebro (`bin/generar-documentacion.py`) al cerrar un slice o la app.
 
 **Puertas de función (5)** (cada una es el rol de su orquestador; las barreras, en `AGENTS.md`):
