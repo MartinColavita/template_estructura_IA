@@ -13,7 +13,7 @@ metadata:
   seccion: tickets
 ---
 
-# Cargar a Azure
+# Cargar al tablero (`cargar-a-azure`: el nombre es histórico)
 
 > **Tablero (`DEC-006`):** el de `DEC-006`; destino, nombres y herramientas de cada uno, en [[tablero-autorizado]].
 
@@ -21,7 +21,7 @@ metadata:
 > [[redaccion-de-tickets]]: se lee antes de redactar o derivar. Las barreras de escritura, en [[AGENTS]].
 
 Toma el ticket ya redactado (por [[redactar-tarea]]) y lo **crea o actualiza** en
-el board vía el MCP de Azure DevOps: **un** work item, nunca un árbol. Escribir en el board
+el board de `DEC-006` por su MCP (en Azure DevOps, `create_work_item`; en los demás, [[tablero-autorizado]]): **un** work item, nunca un árbol. Escribir en el board
 no se deshace solo; por eso el control humano es obligatorio.
 
 ## Barreras (no negociables)
