@@ -169,21 +169,30 @@ Los dos scripts leen el `.env` de esta carpeta también cuando se corren sueltos
 `.back-local/back.log` y `.back-local/front.log`: el informe toma del log del back las líneas de error de la corrida. Una
 pieza sin comando en el `.env` no se levanta (se usa la que ya esté arriba, o la URL de `E2E_BASE_URL`).
 
-**Recetas por stack** (ejemplos para adaptar: cambian con cada proyecto; sólo la de Node se probó al armar el molde):
+**Recetas por stack** (ejemplos para adaptar: cambian con cada proyecto; se probaron la de Node y la de Maven con Quarkus; la de .NET, **sin probar**):
 
 ```bash
-# Back Maven con Quarkus y una base H2 en memoria (el pom del back tiene que tener H2 disponible)
+# Back Maven con Quarkus y una base H2 en memoria. Probada (M-108, Java 21, Maven 3.9, Quarkus 3.2.10): el back levantó con este
+# comando, la salud respondió y el humo y la evidencia de una Tarea pasaron con el front en el puerto 5173.
+# El pom del back tiene que tener `quarkus-smallrye-health` (la URL de salud) y H2 (`quarkus-jdbc-h2` con `quarkus-agroal`), y su
+# application.properties leer la URL de la base de la variable DB_URL: quarkus.datasource.jdbc.url=${DB_URL}
 E2E_RUTA_BACK=../../back/<repositorio>
+# CORS: el nombre de la propiedad cambió entre versiones de Quarkus. La documentación actual dice `quarkus.http.cors.enabled=true`, pero
+# Quarkus 3.2 NO la reconoce (la ignora con un aviso «Unrecognized configuration key» en el log del back, y el front falla con
+# net::ERR_FAILED): ahí es `-Dquarkus.http.cors=true`. Si el pedido del front falla por CORS, mirar el log (.back-local/back.log).
 E2E_COMANDO_BACK=mvn -B quarkus:dev -Ddebug=false -Dquarkus.http.cors.enabled=true -Dquarkus.http.cors.origins=http://localhost:5173
+# (con Quarkus 3.2: mvn -B quarkus:dev -Ddebug=false -Dquarkus.http.cors=true -Dquarkus.http.cors.origins=http://localhost:5173)
 E2E_SALUD_BACK=http://localhost:8080/q/health/live
 E2E_BACK_ENV_DB_URL=jdbc:h2:mem:pruebas;DB_CLOSE_DELAY=-1
+# La primera levantada compila y baja dependencias de Maven: tarda más (con la caché de Maven vacía, varios minutos); el límite
+# es E2E_ESPERA_BACK_S (300 por defecto): si no alcanza, levantalo una vez a mano (npm run local:back) o subí ese número.
 
 # Back Node (npm o pnpm)
 E2E_RUTA_BACK=../../back/<repositorio>
 E2E_COMANDO_BACK=npm run start:dev
 E2E_PUERTO_BACK=3000
 
-# Back .NET
+# Back .NET (SIN PROBAR: no se verificó con un SDK de .NET)
 E2E_RUTA_BACK=../../back/<repositorio>
 E2E_COMANDO_BACK=dotnet run --urls http://localhost:5000
 E2E_PUERTO_BACK=5000
@@ -585,7 +594,7 @@ Lo que se cambió, además de sacar el negocio (todo lo demás es la copia fiel)
 
 | Pendiente | Bloquea |
 |---|---|
-| ⚠ Las recetas de Maven y .NET de arriba no se probaron al armar el molde (sólo Node) | Nada: son ejemplos para adaptar |
+| ⚠ La receta de .NET de arriba **no se probó** (no hay SDK de .NET donde se armó el molde); la de Maven se probó con Quarkus 3.2.10 (con la propiedad de CORS que esa versión reconoce: la de la receta es de versiones nuevas) | Nada: son ejemplos para adaptar |
 | ⚠ Ninguna prueba lee la base del ambiente: el bloque `E2E_DB_*` del `.env` queda para cuando haya una que la necesite. Se completa **nunca** en el chat con la IA, en el código ni en git | Las pruebas que verifican lo guardado leyendo la base |
 | ⚠ Pruebas de escritorio y móvil | Fuera de este molde (ver `automatizar-e2e`) |
 

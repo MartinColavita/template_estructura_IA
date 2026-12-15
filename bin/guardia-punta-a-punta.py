@@ -60,24 +60,28 @@ datos) y no es producción: lo decide `bin/activo-autorizado.py --url <url> --pr
 SIN DATOS, `marcar` no escribe la marca (sale con 1 o 2) y la skill le dice al dev que no se corre contra ese ambiente y le ofrece
 correr en local. `marcar --ambiente externo --url <url>` hace lo mismo para una corrida contra otra URL (`E2E_BASE_URL`).
 `revisar` mira el ambiente que va a tener la corrida: `AMBIENTE=` del propio tramo (o `$env:AMBIENTE=` / `export` / `set` de un tramo
-anterior), el entorno del hook o el `.env` de la suite (en ese orden; sin nada, `local`), y una `E2E_BASE_URL` que no sea de esta máquina
-vuelve la corrida `externo`. Una corrida que no es local sin una marca de ese ambiente y de **esa URL** se frena, aunque la marca esté
+anterior), el entorno del hook o el `.env` de la suite (en ese orden; sin nada, `local`), y una `E2E_BASE_URL` o una `E2E_API_URL` que no
+sea de esta máquina vuelve la corrida `externo`. Con `desa`, una `E2E_API_URL` de otra máquina es otro destino: la marca la tiene que
+traer (`url_api`, que `marcar` guarda desde el `.env` o el entorno y sólo si el inventario la habilita) y `revisar` se la vuelve a preguntar
+al inventario; si no, frena. Una corrida que no es local sin una marca de ese ambiente y de **esa URL** se frena, aunque la marca esté
 vigente: una marca de `local` no habilita `AMBIENTE=desa`, y una de `desa` no vale si la URL cambió. También cuenta como corrida
 `npm run auth:login` (abre el navegador contra la app).
 `revisar` vuelve a preguntarle a `activo-autorizado.py` en cada corrida contra un ambiente que no es de esta máquina (la marca es un
 JSON que se puede escribir a mano y dura 120 minutos; guarda el módulo del inventario que se le dio a `marcar --modulo`, y `revisar`
-se lo pasa), y entiende `env`, `cross-env`, `npx dotenv -e <archivo> --` y `env-cmd -f`, también dentro de un `sh -c "…"`, `bash -c`,
-`powershell -Command` o `cmd /c` (lo que le dan los tramos de afuera vale para el comando de adentro). Con varios `-e`, `dotenv` deja
-ganar el primero (y `-v` por encima de los archivos); con `-o`, el último; de `env-cmd` no se confirma cómo combina sus archivos, así que
-si CUALQUIERA dice un ambiente que no es local se toma ese (frenar de más es aceptable ahí).
+se lo pasa), y entiende `env`, `cross-env`, `npx dotenv -e <archivo> --`, `env-cmd` y `node --env-file=<archivo>` (leyendo el archivo),
+también dentro de un `sh -c "…"`, `bash -c`, `powershell -Command` o `cmd /c` (lo que le dan los tramos de afuera vale para el comando
+de adentro). Cada uno se aplica como el programa real (medido, M-108): `dotenv` sin `-o` NO pisa lo que ya está puesto y con varios `-e`
+gana el primero (`-v` por encima de los archivos; con `-o`, pisa y gana el último); `node --env-file` no pisa el entorno y, entre
+varios archivos, gana el último (`--env-file-if-exists` igual; en `NODE_OPTIONS` node no lo admite); `env-cmd` (v11) lee UN solo archivo
+(con varios `-f` gana el último: no se juntan), o los ambientes de un `.env-cmdrc` JSON (`-e a,b`: se juntan y gana el último; `-e a b` y
+`-e a -e b`: sólo el último) y PISA el entorno que ya había salvo con `--no-override`, aunque lo que lleve adentro (`env X=y`) le gana.
 
 ES UNA RED, NO UNA CERRADURA: frena las formas conocidas de correr la suite en el hook de Claude Code y avisa; no impide que una persona
 corra algo en su terminal, ni que alguien con acceso al repositorio edite la marca, el inventario o este archivo. Lo que no ve:
-  - la URL de la API (`E2E_API_URL`) y un `node --env-file=otro.env` (el ambiente que sale de un archivo que no es el `.env` de la suite,
-    ni uno que cargue `dotenv`/`env-cmd` con su ruta);
   - un ambiente que fija un script propio, un `Makefile`, un `docker run`, un `sudo`, una función o alias de la terminal, o una variable
     que sale de una sustitución (`AMBIENTE=$(…) npm test`);
-  - `dotenv -c` (cascada de archivos), un `env-cmd -e <nombre>` (lee un `.env-cmdrc`) y un `.env` con `AMBIENTE` armado por interpolación;
+  - `dotenv -c` (cascada de archivos), un `.env-cmdrc.js|cjs|mjs` de `env-cmd` (es código: no se lee; sí el `.env-cmdrc` y el `.env-cmdrc.json`) y
+    un `.env` con `AMBIENTE` armado por interpolación;
   - `cmd /c` sin comillas (`cmd /c npm test`, `cmd /c set AMBIENTE=desa&& npm test`): sólo se entiende el texto entre comillas
     (`cmd /c "npm test"`); `xargs` y `eval` no se siguen (`echo npm test | xargs …`, `eval "$COMANDO"`);
   - los scripts de `package.json` con otro nombre que `test`, `evidencia` o `auth:login`: `npm run grabar` (el generador de código
@@ -107,8 +111,8 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MARCA = os.path.join(RAIZ, ".claude", "guardia-punta-a-punta.json")
 ACTIVO = os.path.join(RAIZ, "bin", "activo-autorizado.py")
 AMBIENTES_MARCA = ("local", "desa", "externo")
-# De todo el entorno sólo se miran estas variables (el ambiente de la corrida y su URL).
-_CLAVES_ENTORNO = ("AMBIENTE", "E2E_URL_DESA", "E2E_BASE_URL")
+# De todo el entorno sólo se miran estas variables (el ambiente de la corrida, su URL y la de la API).
+_CLAVES_ENTORNO = ("AMBIENTE", "E2E_URL_DESA", "E2E_BASE_URL", "E2E_API_URL")
 
 # La suite: qa/e2e o qa/<app>-e2e (M-045) en el comando o en la carpeta de trabajo, o la de E2E_PROYECTO
 # (el repositorio propio de QA). La carpeta del molde (qa/plantillas/playwright) no es una suite.
@@ -202,27 +206,33 @@ def _carpeta_tras_cd(actual, destino):
 
 
 # Lo que se pone delante de un comando para darle variables de entorno: `env AMBIENTE=desa npm test`, `cross-env AMBIENTE=desa npm
-# test`, `npx dotenv -e .env.desa -- npm test`, `env-cmd -f .env.desa npm test`. Se leen para saber el ambiente y se mira el comando de
-# adentro, que es el que corre.
+# test`, `npx dotenv -e .env.desa -- npm test`, `env-cmd -f .env.desa npm test`, `node --env-file=.env.desa scripts/correr.mjs`. Se leen
+# para saber el ambiente y se mira el comando de adentro, que es el que corre.
 _ENVOLTORIOS = ("env", "cross-env", "cross-env-shell", "dotenv", "dotenv-cli", "env-cmd")
 _LANZADORES_DE_PAQUETES = ("npx", "pnpx", "bunx")
+# Opciones de node que llevan su valor aparte (no son el script): se saltean para encontrar el script.
+_NODE_CON_VALOR = ("-r", "--require", "--import", "--loader", "--experimental-loader")
+_NODE_ENV_FILE = ("--env-file", "--env-file-if-exists")
 
 
 def _desenvolver(tramo):
-    """(tramo de adentro, variables que le dan los envoltorios y las asignaciones, archivos .env que le cargan, archivos de
-    los que se mira CUALQUIERA).
+    """(tramo de adentro, capas de entorno que le dan los envoltorios y las asignaciones).
 
-    Los archivos van en orden de prioridad creciente (gana el último). `dotenv` sin `-o` deja ganar el PRIMER `-e` (no pisa lo
-    que ya está puesto) y `-o` el último; `-v` gana sobre los archivos. De `env-cmd` no se confirma cómo se combinan sus
-    archivos: la guardia mira si CUALQUIERA dice otro ambiente (frenar de más es aceptable ahí)."""
-    entorno, archivos, cualquiera = {}, [], []
+    Las capas van en el orden en que se aplican, del envoltorio de afuera al de adentro; cada una dice cómo toca el entorno que
+    recibe (se aplican en `_aplicar`, medidas con los programas reales):
+      ("vars", {…})                     asignaciones (`A=b`, `env A=b`, `cross-env A=b`, `dotenv -v A=b`): pisan.
+      ("archivos", [rutas], pisar)      `dotenv -e` (dotenv-cli): sin `-o` NO pisa lo que ya está puesto y gana el primero; con `-o`, pisa y gana el último.
+      ("node", [rutas])                 `node --env-file`: no pisa el entorno; entre archivos gana el último.
+      ("env-cmd", archivo, envs, no_pisar)  `env-cmd` (v11, medido): lee UN solo archivo (con varios `-f` gana el último, no se juntan) o los ambientes
+                                        de un `.env-cmdrc` (`-e a,b`: se juntan y gana el último); PISA el entorno salvo con `--no-override`."""
+    capas = []
     t = list(tramo)
     while t:
         p = _programa(t[0])
         if _ASIGNACION.match(t[0]):
             m = _ASIG_PARTES.match(t[0])
             if m:
-                entorno[m.group(1).upper()] = m.group(2)
+                capas.append(("vars", {m.group(1).upper(): m.group(2)}))
             t = t[1:]
         elif p in ("exec", "call", "time", "command", "nohup"):
             t = t[1:]
@@ -235,7 +245,7 @@ def _desenvolver(tramo):
             else:
                 break
         elif p == "env":
-            i = 1
+            i, propias = 1, {}
             while i < len(t):
                 if t[i] in ("-u", "--unset", "-C", "--chdir") and i + 1 < len(t):
                     i += 2
@@ -243,45 +253,90 @@ def _desenvolver(tramo):
                     i += 1
                 elif _ASIGNACION.match(t[i]):
                     m = _ASIG_PARTES.match(t[i])
-                    entorno[m.group(1).upper()] = m.group(2)
+                    propias[m.group(1).upper()] = m.group(2)
                     i += 1
                 else:
                     break
+            if propias:
+                capas.append(("vars", propias))
             t = t[i:]
         elif p in ("cross-env", "cross-env-shell"):
-            i = 1
+            i, propias = 1, {}
             while i < len(t) and (t[i].startswith("-") or _ASIGNACION.match(t[i])):
                 m = _ASIG_PARTES.match(t[i]) if not t[i].startswith("-") else None
                 if m:
-                    entorno[m.group(1).upper()] = m.group(2)
+                    propias[m.group(1).upper()] = m.group(2)
                 i += 1
+            if propias:
+                capas.append(("vars", propias))
             t = t[i:]
-        elif p in ("dotenv", "dotenv-cli", "env-cmd"):
-            i = 1
-            capa = []
+        elif p in ("dotenv", "dotenv-cli"):
+            i, archivos, propias, pisar = 1, [], {}, False
             while i < len(t) and t[i] != "--":
-                if t[i] in ("-e", "-f", "--file", "--env") and i + 1 < len(t):
-                    capa.append(t[i + 1])
+                if t[i] in ("-e", "--env") and i + 1 < len(t):
+                    archivos.append(t[i + 1])
                     i += 2
                 elif t[i] in ("-v", "--var") and i + 1 < len(t):
                     m = _ASIG_PARTES.match(t[i + 1])
                     if m:
-                        entorno[m.group(1).upper()] = m.group(2)
+                        propias[m.group(1).upper()] = m.group(2)
                     i += 2
+                elif t[i] in ("-o", "--override"):
+                    pisar = True
+                    i += 1
                 elif t[i].startswith("-"):
                     i += 1
                 else:
                     break
-            if p == "env-cmd":
-                cualquiera += capa
-            elif any(x in ("-o", "--override") for x in t[1:i]):
-                archivos += capa                       # con -o, gana el último
-            else:
-                archivos = list(reversed(capa)) + archivos   # sin -o, gana el primero (y lo que ya estaba puesto)
+            if archivos:
+                capas.append(("archivos", archivos, pisar))
+            if propias:
+                capas.append(("vars", propias))    # -v gana sobre los archivos
             t = t[i + 1:] if i < len(t) and t[i] == "--" else t[i:]
+        elif p == "env-cmd":
+            i, archivo, envs, no_pisar = 1, None, [], False
+            while i < len(t) and t[i] != "--":
+                x = t[i]
+                if x in ("-f", "--file") and i + 1 < len(t):
+                    archivo, i = t[i + 1], i + 2          # varios -f: gana el último (no se juntan)
+                elif x.startswith("--file="):
+                    archivo, i = x.split("=", 1)[1], i + 1
+                elif x in ("-e", "--environments"):
+                    nombres, i = [], i + 1                 # `-e` es variádica: se come lo que sigue hasta la próxima opción o `--`
+                    while i < len(t) and t[i] != "--" and not t[i].startswith("-"):
+                        nombres.append(t[i])
+                        i += 1
+                    envs = nombres[-1].split(",") if nombres else []   # medido: `-e a,b` junta y gana b; `-e a b` o `-e a -e b`, sólo el último
+                elif x == "--no-override":
+                    no_pisar, i = True, i + 1
+                elif x.startswith("-"):
+                    i += 1
+                else:
+                    break
+            capas.append(("env-cmd", archivo, [e for e in envs if e], no_pisar))
+            t = t[i + 1:] if i < len(t) and t[i] == "--" else t[i:]
+        elif p == "node":
+            resto, archivos, i = [t[0]], [], 1
+            while i < len(t) and t[i].startswith("-"):
+                x, bajo = t[i], t[i].lower()
+                if bajo in _NODE_ENV_FILE and i + 1 < len(t):
+                    archivos.append(t[i + 1])
+                    i += 2
+                elif bajo.split("=", 1)[0] in _NODE_ENV_FILE and "=" in bajo:
+                    archivos.append(x.split("=", 1)[1])
+                    i += 1
+                elif bajo in _NODE_CON_VALOR and i + 1 < len(t):
+                    i += 2
+                else:
+                    resto.append(x)
+                    i += 1
+            t = resto + t[i:]
+            if archivos:
+                capas.append(("node", archivos))
+            break
         else:
             break
-    return t, entorno, archivos, cualquiera
+    return t, capas
 
 
 def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
@@ -372,16 +427,13 @@ def _entorno_de(tramo):
 
 
 def _info_corrida(tramo, actual, acumulado, heredados=()):
-    """Del tramo que corre las pruebas: la carpeta donde corre y las variables de entorno que le tocan (las de los tramos
-    anteriores y las que lleva delante, `AMBIENTE=desa node scripts/evidencia.mjs 12`)."""
-    tramo, propias, archivos, cualquiera = _desenvolver(tramo)
+    """Del tramo que corre las pruebas: la carpeta donde corre y las capas de entorno que le tocan, en orden de aplicación: las
+    de los envoltorios de afuera (`heredados`), las de los tramos anteriores y las que lleva delante (`AMBIENTE=desa node
+    scripts/evidencia.mjs 12`, `env-cmd -f .env.desa …`, `node --env-file=…`)."""
+    tramo, capas = _desenvolver(tramo)
     if tramo and _programa(tramo[0]) == "corepack":
-        tramo, mas, otros, otras_cualquiera = _desenvolver(tramo[1:])
-        propias.update(mas)
-        archivos += otros
-        cualquiera += otras_cualquiera
-    archivos = list(heredados.get("archivos", [])) + archivos if heredados else archivos
-    cualquiera = list(heredados.get("cualquiera", [])) + cualquiera if heredados else cualquiera
+        tramo, mas = _desenvolver(tramo[1:])
+        capas += mas
     destino = None
     if tramo:
         programa, resto = _programa(tramo[0]), tramo[1:]
@@ -397,13 +449,13 @@ def _info_corrida(tramo, actual, acumulado, heredados=()):
         carpeta = actual
     else:
         carpeta = _carpeta_tras_cd(actual, destino)
-    return {"carpeta": carpeta, "entorno": {**acumulado, **propias}, "archivos": archivos, "cualquiera": cualquiera}
+    return {"carpeta": carpeta, "capas": list(heredados or []) + [("vars", dict(acumulado))] + capas}
 
 
 def analizar(comando, carpeta="", entorno=None, _profundidad=0, heredados=None):
     """Las corridas de las pruebas que hace el comando: una lista de {"carpeta", "entorno"} (vacía si no corre ninguna).
 
-    `heredados` ({"archivos", "cualquiera"}) son los archivos .env que le cargó un tramo de afuera (`dotenv -e x -- sh -c "…"`).
+    `heredados` son las capas de entorno que le dio un tramo de afuera (`dotenv -e x -- sh -c "…"`, `AMBIENTE=desa sh -c "…"`).
     La carpeta es donde cae cada corrida (la del hook, los `cd` encadenados, `--prefix`) y el entorno, las variables que le
     tocan por una asignación del propio comando (`AMBIENTE=desa`, `$env:AMBIENTE='desa'`, `export`, `set`)."""
     if not comando or _profundidad > 3:
@@ -430,8 +482,7 @@ def analizar(comando, carpeta="", entorno=None, _profundidad=0, heredados=None):
             return []
         if re.search(r"(\bnode\S*\s+\S*scripts[/\\](evidencia|correr)\.mjs|playwright\S*\s+test\b)(?![^;&|\n]*--list)",
                      comando, re.I):
-            return [{"carpeta": actual, "entorno": acumulado, "archivos": list((heredados or {}).get("archivos", [])),
-                     "cualquiera": list((heredados or {}).get("cualquiera", []))}]
+            return [{"carpeta": actual, "capas": list(heredados or []) + [("vars", dict(acumulado))]}]
         return []
     corridas = []
     tramo = []
@@ -439,10 +490,9 @@ def analizar(comando, carpeta="", entorno=None, _profundidad=0, heredados=None):
         if t.lower() in _LANZADORES and i + 1 < len(tokens):
             # Lo que le dan al intérprete los tramos de afuera (`AMBIENTE=desa sh -c "npm test"`, `env AMBIENTE=desa bash -c …`,
             # `npx dotenv -e .env.desa -- sh -c …`) vale también para el comando de adentro.
-            _, fuera, archivos_fuera, cualquiera_fuera = _desenvolver(tramo)
-            corridas.extend(analizar(tokens[i + 1], actual, {**acumulado, **fuera}, _profundidad + 1, {
-                "archivos": list((heredados or {}).get("archivos", [])) + archivos_fuera,
-                "cualquiera": list((heredados or {}).get("cualquiera", [])) + cualquiera_fuera}))
+            _, fuera = _desenvolver(tramo)
+            corridas.extend(analizar(tokens[i + 1], actual, None, _profundidad + 1,
+                                     list(heredados or []) + [("vars", dict(acumulado))] + fuera))
         if t in _SEPARADORES or set(t) <= set("();<>|&"):
             # El contexto es por tramo: la suite tiene que estar en ESTE tramo o en la carpeta que dejaron los `cd`.
             # Un `qa/e2e` en otro tramo (un mensaje de commit, un grep) no convierte en suite al resto.
@@ -531,31 +581,97 @@ def _norm_url(url):
     return (m.group(1).lower() + m.group(2)).rstrip("/") if m else u
 
 
-def ambiente_de(info, raiz=RAIZ, base=None):
-    """(ambiente, url) con que va a correr la corrida: `local`, `desa` o `externo` y la URL a la que le pega (vacía en local).
-    Prioridad: el comando (`AMBIENTE=desa node …`), el entorno del hook y el .env de la suite. Sin AMBIENTE, local."""
+def _leer_envcmd(ruta, archivo, envs):
+    """Las variables de interés que carga un `env-cmd`: los ambientes `envs` de un `.env-cmdrc` (JSON; con `-f` es el archivo que
+    se da) juntados en orden (gana el último), o el archivo `.env` de la carpeta (o el de `-f`). Un `.env-cmdrc.js|cjs|mjs` no se lee."""
+    if not envs:
+        return _leer_env(ruta(archivo or ".env"))
+    datos = None
+    for candidato in ([archivo] if archivo else [".env-cmdrc", ".env-cmdrc.json"]):
+        try:
+            with open(ruta(candidato), encoding="utf-8-sig") as f:
+                datos = json.load(f)
+            break
+        except (OSError, ValueError):
+            continue
+    res = {}
+    if isinstance(datos, dict):
+        for nombre in envs:
+            capa = datos.get(nombre)
+            if isinstance(capa, dict):
+                res.update({str(k).upper(): str(v) for k, v in capa.items() if str(k).upper() in _CLAVES_ENTORNO})
+    return res
+
+
+def _aplicar(capas, efectivo, ruta):
+    """Aplica al entorno `efectivo` las capas de los envoltorios, en orden (ver `_desenvolver`)."""
+    def sin_pisar(leido):
+        for k, v in leido.items():
+            efectivo.setdefault(k, v)
+
+    for capa in capas:
+        tipo = capa[0]
+        if tipo == "vars":
+            efectivo.update({k: v for k, v in capa[1].items() if k in _CLAVES_ENTORNO})
+        elif tipo == "archivos":
+            for archivo in capa[1]:
+                leido = _leer_env(ruta(archivo))
+                if capa[2]:
+                    efectivo.update(leido)
+                else:
+                    sin_pisar(leido)
+        elif tipo == "node":
+            mezcla = {}
+            for archivo in capa[1]:
+                mezcla.update(_leer_env(ruta(archivo)))     # entre archivos de node gana el último; el entorno gana a todos
+            sin_pisar(mezcla)
+        elif tipo == "env-cmd":
+            leido = _leer_envcmd(ruta, capa[1], capa[2])
+            if capa[3]:
+                sin_pisar(leido)
+            else:
+                efectivo.update(leido)
+
+
+def _efectivo(info, raiz=RAIZ, base=None):
+    """El entorno con que va a correr la corrida (sólo las variables de _CLAVES_ENTORNO): el del hook, lo que le ponen los
+    envoltorios y las asignaciones del comando, en orden, y debajo de todo el `.env` de la suite (que Playwright carga sin pisar)."""
     suite = _suite_de(info.get("carpeta", ""), raiz)
-    efectivo = _leer_env(os.path.join(suite, ".env")) if suite else {}
-    def _ruta(archivo):
+
+    def ruta(archivo):
         return archivo if os.path.isabs(archivo) else os.path.join(info.get("carpeta") or suite or "", archivo)
 
-    for archivo in info.get("archivos", []):   # `dotenv -e .env.desa`: se lee el archivo que cargan (gana el último de la lista)
-        efectivo.update(_leer_env(_ruta(archivo)))
-    for archivo in info.get("cualquiera", []):   # `env-cmd -f …`: si CUALQUIERA dice un ambiente que no es local, vale ese
-        leido = _leer_env(_ruta(archivo))
-        if (leido.get("AMBIENTE") or "local").strip().lower() != "local" or "AMBIENTE" not in efectivo:
-            efectivo.update(leido)
-    efectivo.update(_entorno_base() if base is None else base)
-    efectivo.update({k: v for k, v in info.get("entorno", {}).items() if k in _CLAVES_ENTORNO})
+    efectivo = {k.upper(): v for k, v in (_entorno_base() if base is None else base).items() if k.upper() in _CLAVES_ENTORNO}
+    _aplicar(info.get("capas", []), efectivo, ruta)
+    if suite:
+        for k, v in _leer_env(os.path.join(suite, ".env")).items():
+            efectivo.setdefault(k, v)
+    return efectivo
+
+
+def ambiente_de(info, raiz=RAIZ, base=None):
+    """(ambiente, url) con que va a correr la corrida: `local`, `desa` o `externo` y la URL a la que le pega (vacía en local).
+    Prioridad: el comando y sus envoltorios, el entorno del hook y el .env de la suite (ver `_efectivo`). Sin AMBIENTE, local.
+    Una corrida `local` con `E2E_BASE_URL` o `E2E_API_URL` fuera de esta máquina es `externo`."""
+    efectivo = _efectivo(info, raiz, base)
     ambiente = (efectivo.get("AMBIENTE") or "").strip().lower() or "local"
     base_url = (efectivo.get("E2E_BASE_URL") or "").strip()
+    api_url = (efectivo.get("E2E_API_URL") or "").strip()
     if ambiente == "local":
         if base_url and not _es_de_esta_maquina(base_url):
             return "externo", base_url
+        if api_url and not _es_de_esta_maquina(api_url):
+            return "externo", api_url
         return "local", ""
     if ambiente == "desa":
         return "desa", base_url or (efectivo.get("E2E_URL_DESA") or "").strip()
     return ambiente, base_url  # un ambiente que no existe: la corrida falla sola, y la marca no lo habilita
+
+
+def api_de(info, raiz=RAIZ, base=None):
+    """La URL de la API (`E2E_API_URL`) de la corrida si es de otra máquina; vacía si no hay o es de esta."""
+    api = (_efectivo(info, raiz, base).get("E2E_API_URL") or "").strip()
+    return api if api and not _es_de_esta_maquina(api) else ""
 
 
 def _ahora():
@@ -624,10 +740,21 @@ def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None, sc
             return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="la marca se dio para otra URL")
         # La marca es un JSON que cualquiera puede escribir a mano y dura 120 minutos: para un ambiente que no es de esta máquina
         # se vuelve a preguntarle al inventario en cada corrida (un proceso de Python, bien dentro de los 15 s del hook).
-        codigo, texto = _autorizada_por_el_inventario(url, raiz, str(marca.get("modulo") or ""), script, timeout=10)
+        modulo = str(marca.get("modulo") or "")
+        codigo, texto = _autorizada_por_el_inventario(url, raiz, modulo, script, timeout=10)
         if codigo != 0:
             return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="el inventario autorizado ya no lo habilita: %s" % (
                 "FRENA" if codigo == 1 else "SIN DATOS"))
+        # La API (E2E_API_URL) a otra máquina es otro destino: la marca tiene que haberla autorizado y el inventario, seguir habilitándola.
+        api = api_de(c, raiz, base)
+        if api and _norm_url(api) != _norm_url(url):
+            donde_api = "%s, con la API %s" % (donde, api)
+            if _norm_url(marca.get("url_api")) != _norm_url(api):
+                return 2, MENSAJE_AMBIENTE.format(donde=donde_api, motivo="la marca no autorizó esa API (E2E_API_URL)")
+            codigo, texto = _autorizada_por_el_inventario(api, raiz, modulo, script, timeout=10)
+            if codigo != 0:
+                return 2, MENSAJE_AMBIENTE.format(donde=donde_api, motivo="el inventario autorizado ya no habilita la API: %s" % (
+                    "FRENA" if codigo == 1 else "SIN DATOS"))
     return 0, ""
 
 
@@ -652,30 +779,43 @@ def _autorizada_por_el_inventario(url, raiz=RAIZ, modulo="", script=ACTIVO, time
 
 def marcar(ruta=MARCA, ambiente="local", url="", suite="", raiz=RAIZ, modulo="", base=None, script=ACTIVO):
     """Escribe la marca. (codigo, mensaje): 0 escrita, 1 el inventario no autoriza el ambiente, 2 SIN DATOS (no se pudo saber),
-    3 falta la URL. Para `desa`, la URL es la de E2E_URL_DESA del .env de la suite o del entorno, nunca una pasada a mano."""
+    3 falta la URL. Para `desa`, la URL es la de E2E_URL_DESA del .env de la suite o del entorno, nunca una pasada a mano. Si ese
+    .env o el entorno traen una `E2E_API_URL` que no es de esta máquina, también tiene que figurar en el inventario (y la marca la guarda
+    en `url_api`); `revisar` compara la API de cada corrida con esa."""
     ambiente = (ambiente or "local").strip().lower()
     if ambiente not in AMBIENTES_MARCA:
         return 3, "el ambiente de la marca es local, desa o externo (vino %r)" % ambiente
+    sede = suite or _suite_de("", raiz)
+    efectivo = _leer_env(os.path.join(sede, ".env")) if sede else {}
+    efectivo.update({k.upper(): v for k, v in (_entorno_base() if base is None else base).items() if k.upper() in _CLAVES_ENTORNO})
+    api = (efectivo.get("E2E_API_URL") or "").strip()
+    api = api if api and not _es_de_esta_maquina(api) else ""     # la API sale del .env o del entorno, nunca de un argumento
     if ambiente == "desa":
-        sede = suite or _suite_de("", raiz)
-        efectivo = _leer_env(os.path.join(sede, ".env")) if sede else {}
-        efectivo.update(_entorno_base() if base is None else base)
         url = (efectivo.get("E2E_URL_DESA") or "").strip()
         if not url:
             return 3, ("No hay E2E_URL_DESA (ni en el .env de la suite ni en el entorno): no se corre contra el ambiente desplegado. "
                        "Se le ofrece al dev correr en local, y decide él.")
     elif ambiente == "externo" and not url.strip():
         return 3, "una corrida externa pide la URL exacta (--url): no se corre sin ella."
+    url_api = ""
     if ambiente != "local":
         codigo, texto = _autorizada_por_el_inventario(url, raiz, modulo, script)
         if codigo != 0:
             return codigo, ("No se corre contra %s: el inventario autorizado no lo habilita (%s).\n%s\n"
                             "Se le dice al dev y se le ofrece correr en local; decide él en el momento." % (
                                 "el ambiente " + ambiente, "FRENA" if codigo == 1 else "SIN DATOS", texto))
+        if api and _norm_url(api) != _norm_url(url):    # la API a otra máquina es otro destino: también tiene que figurar
+            codigo, texto = _autorizada_por_el_inventario(api, raiz, modulo, script)
+            if codigo != 0:
+                return codigo, ("No se corre contra %s con la API %s: el inventario autorizado no habilita esa API (%s).\n%s\n"
+                                "Se le dice al dev y se le ofrece correr en local; decide él en el momento." % (
+                                    "el ambiente " + ambiente, api, "FRENA" if codigo == 1 else "SIN DATOS", texto))
+            url_api = api
     os.makedirs(os.path.dirname(ruta), exist_ok=True)
     with open(ruta, "w", encoding="utf-8") as f:
         json.dump({"desde": _ahora().isoformat(timespec="seconds"), "ambiente": ambiente,
-                   "url": url.strip() if ambiente != "local" else "", "modulo": modulo if ambiente != "local" else ""}, f)
+                   "url": url.strip() if ambiente != "local" else "", "url_api": url_api,
+                   "modulo": modulo if ambiente != "local" else ""}, f)
     return 0, "Marca escrita (ambiente %s): la corrida queda habilitada por %d minutos." % (ambiente, VIGENCIA_MINUTOS)
 
 

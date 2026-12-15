@@ -275,6 +275,8 @@ FILAS_INV = (
     "| `app-pasiva` | url | prueba | https://pasiva.example.test | sí | media | N0 | pasivo | | producto |\n"
     "| `app-prod` | url | produccion | https://prod.example.test | sí | alta | N0 | activo | | producto |\n"
     "| `app-ajena` | url | prueba | https://ajena.example.test | sí | media | N0 | activo | | producto |\n"
+    "| `api-desa` | url | prueba | https://api.example.test | sí | media | N0 | activo | | producto |\n"
+    "| `api-pasiva` | url | prueba | https://api-pasiva.example.test | sí | media | N0 | pasivo | | producto |\n"
 )
 
 
@@ -441,10 +443,165 @@ with tempfile.TemporaryDirectory() as tmp:
             ("dotenv --override -e .env.local2 -e .env.desa -- npm test", "desa"),
             ("dotenv -v AMBIENTE=desa -e .env.local2 -- npm test", "desa"), ("dotenv -v AMBIENTE=local -e .env.desa -- npm test", "local"),
             ("dotenv -e .env.desa -- dotenv -e .env.local2 -- npm test", "desa"), ("dotenv -e .env.local2 -- dotenv -e .env.desa -- npm test", "local"),
-            ("env-cmd -f .env.local2 -f .env.desa npm test", "desa"), ("env-cmd -f .env.desa -f .env.local2 npm test", "desa"),
+            ("env-cmd -f .env.local2 -f .env.desa npm test", "desa"), ("env-cmd -f .env.desa -f .env.local2 npm test", "local"),
             ("env-cmd -f .env.local2 npm test", "local")):
         esperar(f"varios -e: {c}", ambiente_(c)[0], esperado)
     esperar("el entorno del hook gana a lo que cargue dotenv sin -o", ambiente_("dotenv -e .env.desa -- npm test", base={"AMBIENTE": "local"})[0], "local")
+
+    # --- env-cmd, con su semantica medida (v11): UN solo archivo (con varios -f gana el ultimo), los ambientes de un .env-cmdrc
+    #     (-e a,b se juntan y gana b; -e a b y -e a -e b, sólo el ultimo) y PISA el entorno que ya habia salvo con --no-override
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    escribir_archivo(os.path.join(suite, ".env-cmdrc"), json.dumps({"desa": {"AMBIENTE": "desa", "E2E_URL_DESA": URL_DESA}, "loc": {"AMBIENTE": "local"}}))
+    for c, base, esperado in (
+            ("env-cmd --file .env.desa --file .env.local2 npm test", VACIO, "local"), ("env-cmd --file .env.local2 --file .env.desa npm test", VACIO, "desa"),
+            ("env-cmd --file=.env.desa npm test", VACIO, "desa"), ("env-cmd -f .env.desa -- npm test", VACIO, "desa"),
+            ("env-cmd -f .env.desa npm test", {"AMBIENTE": "local"}, "desa"),                      # pisa el entorno del hook
+            ("AMBIENTE=local env-cmd -f .env.desa npm test", VACIO, "desa"),                        # y las asignaciones de afuera
+            ("env-cmd --no-override -f .env.desa npm test", {"AMBIENTE": "local"}, "local"),
+            ("env-cmd --no-override -f .env.desa npm test", VACIO, "desa"),
+            ("env-cmd -f .env.desa env AMBIENTE=local npm test", VACIO, "local"),                   # lo de adentro le gana al archivo
+            ("env-cmd -f .env.desa cross-env AMBIENTE=local npm test", VACIO, "local"),
+            ("env-cmd -e desa,loc -- npm test", VACIO, "local"), ("env-cmd -e loc,desa -- npm test", VACIO, "desa"),
+            ("env-cmd -e desa -- npm test", VACIO, "desa"), ("env-cmd -e desa -e loc -- npm test", VACIO, "local"),
+            ("env-cmd -e loc -e desa -- npm test", VACIO, "desa"), ("env-cmd -e loc desa -- npm test", VACIO, "desa"),
+            ("env-cmd -f .env-cmdrc -e desa -- npm test", VACIO, "desa"), ("env-cmd -e desa --no-override -- npm test", {"AMBIENTE": "local"}, "local"),
+            ("env-cmd -e inexistente -- npm test", VACIO, "local"), ("env-cmd -f .env.inexistente -- npm test", VACIO, "local")):
+        esperar(f"env-cmd real: {c} (hook {base or 'vacio'})", ambiente_(c, base=base)[0], esperado)
+    esperar("env-cmd -e es variadica: sin `--` se come el comando y no corre nada", g.es_corrida("env-cmd -e desa npm test", suite), False)
+    esperar("env-cmd -e con `--` es una corrida", g.es_corrida("env-cmd -e desa -- npm test", suite), True)
+    esperar("env-cmd sin -f lee el .env de la carpeta y pisa el entorno",
+            (escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n"), ambiente_("env-cmd npm test", base={"AMBIENTE": "local"}))[1][0], "desa")
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    os.rename(os.path.join(suite, ".env-cmdrc"), os.path.join(suite, ".env-cmdrc.json"))
+    esperar("el .env-cmdrc.json también se lee", ambiente_("env-cmd -e desa -- npm test")[0], "desa")
+    os.rename(os.path.join(suite, ".env-cmdrc.json"), os.path.join(suite, ".env-cmdrc.js"))
+    esperar("un .env-cmdrc.js es código: no se lee (límite documentado)", ambiente_("env-cmd -e desa -- npm test")[0], "local")
+    os.remove(os.path.join(suite, ".env-cmdrc.js"))
+    con_marca("local", "")
+    esperar("marca de local: env-cmd -f .env.desa -f .env.local2 (gana el último: local) pasa", revisar_("env-cmd -f .env.desa -f .env.local2 npm test")[0], 0)
+    esperar("marca de local: env-cmd -f .env.local2 -f .env.desa (gana el último: desa) frena", revisar_("env-cmd -f .env.local2 -f .env.desa npm test")[0], 2)
+    esperar("marca de local: env-cmd -f .env.desa pisa el AMBIENTE=local de afuera: frena", revisar_("AMBIENTE=local env-cmd -f .env.desa npm test")[0], 2)
+    os.remove(marca)
+
+    # --- node --env-file: no pisa el entorno; entre archivos gana el ultimo; se lee el archivo
+    escribir_archivo(os.path.join(suite, ".env.api"), "E2E_API_URL=https://api.ajena.example.test\n")
+    for c in ("node --env-file=.env.desa scripts/correr.mjs", "node --env-file .env.desa scripts/evidencia.mjs 12", "node --env-file-if-exists=.env.desa scripts/correr.mjs",
+              "node --env-file-if-exists .env.desa scripts/correr.mjs", "node.exe --env-file=.env.desa --env-file=.env.local2 scripts/correr.mjs",
+              "node -r dotenv/config --env-file=.env.desa scripts/correr.mjs", "node --import tsx --env-file .env.desa node_modules/@playwright/test/cli.js test"):
+        esperar(f"node --env-file: es corrida: {c}", g.es_corrida(c, suite), True)
+        esperar(f"node --env-file: parado en el front no es corrida: {c}", g.es_corrida(c, "C:/x/proyecto/front/app"), False)
+    esperar("node --env-file con una corrida a --list no se frena", g.es_corrida("node --env-file .env.desa node_modules/@playwright/test/cli.js test --list", suite), False)
+    esperar("node --env-file con otro script no es corrida", g.es_corrida("node --env-file .env.desa scripts/cobertura.mjs", suite), False)
+    for c, base, esperado in (
+            ("node --env-file=.env.desa scripts/correr.mjs", VACIO, "desa"), ("node --env-file .env.desa scripts/correr.mjs", VACIO, "desa"),
+            ("node --env-file=.env.desa --env-file=.env.local2 scripts/correr.mjs", VACIO, "local"),          # gana el último archivo
+            ("node --env-file=.env.local2 --env-file=.env.desa scripts/correr.mjs", VACIO, "desa"),
+            ("node --env-file=.env.desa scripts/correr.mjs", {"AMBIENTE": "local"}, "local"),               # el entorno gana a los archivos
+            ("AMBIENTE=local node --env-file=.env.desa scripts/correr.mjs", VACIO, "local"),
+            ("node --env-file=.env.inexistente scripts/correr.mjs", VACIO, "local"),
+            ("dotenv -e .env.desa -- node --env-file=.env.local2 scripts/correr.mjs", VACIO, "desa"),        # lo de afuera ya está puesto
+            ("env-cmd -f .env.desa node --env-file=.env.local2 scripts/correr.mjs", VACIO, "desa"),
+            ("node --env-file=.env.local2 scripts/correr.mjs", {"AMBIENTE": "desa"}, "desa"),
+            ("sh -c 'node --env-file=.env.desa scripts/correr.mjs'", VACIO, "desa"),
+            ("node --env-file=.env.desa node_modules/@playwright/test/cli.js test", VACIO, "desa")):
+        esperar(f"ambiente con node --env-file: {c} (hook {base or 'vacio'})", ambiente_(c, base=base)[0], esperado)
+    con_marca("local", "")
+    esperar("marca de local: node --env-file=.env.desa frena", revisar_("node --env-file=.env.desa scripts/correr.mjs")[0], 2)
+    esperar("marca de local: node --env-file=.env.local2 pasa", revisar_("node --env-file=.env.local2 scripts/correr.mjs")[0], 0)
+    esperar("marca de local: node --env-file de una carpeta con --prefix no existe: se lee de la carpeta de la corrida",
+            revisar_("cd qa/e2e && node --env-file=.env.desa scripts/correr.mjs", raiz)[0], 2)
+    os.remove(marca)
+
+    # --- E2E_API_URL: una API de otra máquina vuelve la corrida externa (local) o se compara con la marca (desa)
+    URL_API = "https://api.example.test"
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    for c, base, esperado in (
+            ("E2E_API_URL=https://api.ajena.example.test npm test", VACIO, ("externo", "https://api.ajena.example.test")),
+            ("E2E_API_URL=http://localhost:8080 npm test", VACIO, ("local", "")), ("E2E_API_URL=http://127.0.0.1:8080 npm test", VACIO, ("local", "")),
+            ("$env:E2E_API_URL='https://api.ajena.example.test'; npm test", VACIO, ("externo", "https://api.ajena.example.test")),
+            ("export E2E_API_URL=https://api.ajena.example.test && npm test", VACIO, ("externo", "https://api.ajena.example.test")),
+            ("npm test", {"E2E_API_URL": "https://api.ajena.example.test"}, ("externo", "https://api.ajena.example.test")),
+            ("node --env-file=.env.api scripts/correr.mjs", VACIO, ("externo", "https://api.ajena.example.test")),
+            ("npx dotenv -e .env.api -- npm test", VACIO, ("externo", "https://api.ajena.example.test")),
+            ("env E2E_API_URL=https://api.ajena.example.test sh -c 'npm test'", VACIO, ("externo", "https://api.ajena.example.test")),
+            ("E2E_API_URL=http://localhost:8080 node --env-file=.env.api scripts/correr.mjs", VACIO, ("local", "")),
+            ("E2E_BASE_URL=https://ajena.example.test E2E_API_URL=https://api.ajena.example.test npm test", VACIO, ("externo", "https://ajena.example.test")),
+            (f"AMBIENTE=desa E2E_API_URL={URL_API} npm test", VACIO, ("desa", URL_DESA))):
+        esperar(f"ambiente con E2E_API_URL: {c}", ambiente_(c, base=base), esperado)
+    escribir_archivo(entorno_env, f"E2E_API_URL={URL_API}\n")
+    esperar("E2E_API_URL externa en el .env de la suite: externo", ambiente_("npm test"), ("externo", URL_API))
+    esperar("la .env con la API externa y el comando la pisa a localhost: local", ambiente_("E2E_API_URL=http://localhost:8080 npm test"), ("local", ""))
+    esperar("api_de: la API externa de la corrida", g.api_de(g.analizar("npm test", suite)[0], raiz, VACIO), URL_API)
+    esperar("api_de: localhost no cuenta", g.api_de(g.analizar("E2E_API_URL=http://localhost:1 npm test", suite)[0], raiz, VACIO), "")
+    esperar("api_de: sin API no hay nada", (escribir_archivo(entorno_env, "# vacio\n"), g.api_de(g.analizar("npm test", suite)[0], raiz, VACIO))[1], "")
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+
+    def con_marca_api(ambiente, url, url_api=""):
+        escribir_archivo(marca, json.dumps({"desde": ahora.isoformat(), "ambiente": ambiente, "url": url, "url_api": url_api}))
+
+    con_marca("local", "")
+    cod, msg = revisar_("E2E_API_URL=https://api.ajena.example.test npm test")
+    esperar("marca de local y una API de otra máquina: frena", (cod, "la marca es de local" in msg, "api.ajena.example.test" in msg), (2, True, True))
+    esperar("marca de local y la API en localhost: pasa", revisar_("E2E_API_URL=http://localhost:8080 npm test")[0], 0)
+    esperar("marca de local y la API de otra máquina por un archivo de node: frena", revisar_("node --env-file=.env.api scripts/correr.mjs")[0], 2)
+    esperar("marca de local y la API de otra máquina por el entorno del hook: frena", g.revisar_con_motivo(corrida("npm test"), marca, ahora, raiz, {"E2E_API_URL": URL_API})[0], 2)
+    con_marca("externo", URL_API)
+    esperar("marca externo para esa URL como API (la API es el destino): pasa", revisar_(f"E2E_API_URL={URL_API} npm test")[0], 0)
+    cod, msg = revisar_("E2E_API_URL=https://api.ajena.example.test npm test")
+    esperar("marca externo para otra URL: frena y dice que es otra URL", (cod, "otra URL" in msg), (2, True))
+    con_marca("desa", URL_DESA)
+    esperar("marca de desa sin url_api y una corrida a desa sin API: pasa", revisar_("AMBIENTE=desa npm test")[0], 0)
+    esperar("marca de desa sin url_api y una API local: pasa", revisar_("AMBIENTE=desa E2E_API_URL=http://localhost:8080 npm test")[0], 0)
+    cod, msg = revisar_(f"AMBIENTE=desa E2E_API_URL={URL_API} npm test")
+    esperar("marca de desa sin url_api y una API de otra máquina: frena y lo dice", (cod, "esa API" in msg, URL_API in msg), (2, True, True))
+    con_marca_api("desa", URL_DESA, URL_API)
+    esperar("marca de desa con su url_api y esa API (también con barra y mayúsculas): pasa", (revisar_(f"AMBIENTE=desa E2E_API_URL={URL_API} npm test")[0],
+            revisar_("AMBIENTE=desa E2E_API_URL=HTTPS://API.Example.test/ npm test")[0]), (0, 0))
+    esperar("marca de desa con su url_api y otra API: frena", revisar_("AMBIENTE=desa E2E_API_URL=https://otra-api.example.test npm test")[0], 2)
+    esperar("marca de desa con su url_api y la misma URL del front como API: pasa", revisar_(f"AMBIENTE=desa E2E_API_URL={URL_DESA} npm test")[0], 0)
+    esperar("marca de desa con su url_api y la API puesta por un archivo de node: pasa", (escribir_archivo(os.path.join(suite, ".env.api2"), f"AMBIENTE=desa\nE2E_API_URL={URL_API}\n"),
+            revisar_("node --env-file=.env.api2 scripts/correr.mjs")[0])[1], 0)
+    con_marca_api("desa", URL_DESA, "https://nadie.example.test")
+    cod, msg = revisar_("AMBIENTE=desa E2E_API_URL=https://nadie.example.test npm test")
+    esperar("marca a mano con una API que no figura en el inventario: frena (el inventario manda)", (cod, "inventario" in msg and "FRENA" in msg), (2, True))
+    con_marca_api("desa", URL_DESA, "https://api-pasiva.example.test")
+    esperar("marca a mano con una API que sólo admite pruebas pasivas: frena", revisar_("AMBIENTE=desa E2E_API_URL=https://api-pasiva.example.test npm test")[0], 2)
+    os.remove(marca)
+
+    # --- marcar con una API de otra máquina en el .env o en el entorno
+    def marcar_api(ambiente="local", url="", base=VACIO):
+        return g.marcar(marca, ambiente, url, suite, raiz, "", base)
+
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\nE2E_API_URL={URL_API}\n")
+    cod, msg = marcar_api("desa")
+    d = g.marca_datos(marca)
+    esperar("marcar desa con la API del .env en el inventario: escribe la marca con url y url_api", (cod, d.get("url"), d.get("url_api")), (0, URL_DESA, URL_API))
+    reloj[0] = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)
+    esperar("marcar desa con la API y una corrida a desa con esa API: pasa; sin la API en el entorno, también", (revisar_("AMBIENTE=desa npm test")[0], revisar_("AMBIENTE=desa E2E_API_URL=http://localhost:8080 npm test")[0]), (0, 0))
+    esperar("la misma marca y la API cambiada a otra: frena", revisar_("AMBIENTE=desa E2E_API_URL=https://otra-api.example.test npm test")[0], 2)
+    os.remove(marca)
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\nE2E_API_URL=https://nadie.example.test\n")
+    cod, msg = marcar_api("desa")
+    esperar("marcar desa con una API que no figura en el inventario: 1, no escribe y nombra la API", (cod, os.path.exists(marca), "nadie.example.test" in msg), (1, False, True))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\nE2E_API_URL=https://api-pasiva.example.test\n")
+    esperar("marcar desa con una API que sólo admite pruebas pasivas: 1", (marcar_api("desa")[0], os.path.exists(marca)), (1, False))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\nE2E_API_URL=http://localhost:8080\n")
+    esperar("marcar desa con la API en localhost: marca sin url_api", (marcar_api("desa")[0], g.marca_datos(marca).get("url_api")), (0, ""))
+    os.remove(marca)
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\nE2E_API_URL={URL_DESA}\n")
+    esperar("marcar desa con la API igual al front: no pide otra fila ni guarda url_api", (marcar_api("desa")[0], g.marca_datos(marca).get("url_api")), (0, ""))
+    os.remove(marca)
+    escribir_archivo(entorno_env, "# vacio\n")
+    cod, msg = marcar_api("externo", "https://ajena.example.test", base={"E2E_API_URL": URL_API})
+    esperar("marcar externo con la API en el entorno del hook: escribe la marca con url_api", (cod, g.marca_datos(marca).get("url_api")), (0, URL_API))
+    os.remove(marca)
+    esperar("marcar externo con una API que no figura en el inventario: 1", (marcar_api("externo", "https://ajena.example.test", base={"E2E_API_URL": "https://nadie.example.test"})[0], os.path.exists(marca)), (1, False))
+    esperar("marcar local con una API de otra máquina en el .env: marca local (el comando puede pisarla) y revisar decide por la corrida",
+            (marcar_api("local", base={"E2E_API_URL": URL_API})[0], g.marca_datos(marca).get("ambiente"), g.marca_datos(marca).get("url_api")), (0, "local", ""))
+    os.remove(marca)
+    reloj[0] = ahora
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    con_marca("local", "")    # la prueba que sigue parte de una marca de local, como antes
 
     # --- dos inventarios en cerebro-digital/: la marca guarda el modulo y revisar se lo pasa a activo-autorizado.py
     dos = os.path.join(tmp, "raiz-dos")
