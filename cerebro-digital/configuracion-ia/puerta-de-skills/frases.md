@@ -84,9 +84,9 @@ control, que no se usa para ajustar, está en `frases-control.md`.
 | Me pasaron dos líneas sueltas sobre un problema en la pantalla de pagos; dejalo escrito completo, con qué se espera y cómo se verifica, listo para copiar | redactar-tarea |
 | Turn this one-liner into a proper user story with acceptance criteria, ready to paste | redactar-tarea |
 | subí a Azure la historia que redactamos recién | cargar-a-azure |
-| creá la tarjeta en el board con este texto | tickets |
+| creá la tarjeta en el board con este texto | cargar-a-azure |
 | actualizá el work item #1234 con la descripción nueva | cargar-a-azure |
-| El texto del requerimiento ya quedó aprobado; ahora dalo de alta como ítem nuevo en la herramienta de seguimiento del equipo | tickets |
+| El texto del requerimiento ya quedó aprobado; ahora dalo de alta como ítem nuevo en la herramienta de seguimiento del equipo | cargar-a-azure |
 | Push the story we just wrote to Azure DevOps as a new work item | cargar-a-azure |
 | bajá la ficha de altas al board | sincronizar-backlog |
 | armá la épica y las historias del módulo de pagos | sincronizar-backlog |
@@ -183,7 +183,7 @@ control, que no se usa para ajustar, está en `frases-control.md`.
 | armá el esqueleto de los tests de Playwright desde el Gherkin de la historia 9101 | automatizar-e2e |
 | ¿qué escenarios de la 9101 todavía no tienen prueba e2e? | automatizar-e2e |
 | el alta de clientes devuelve 500 en la 9104 aunque el test e2e pasa en verde; encontrá la causa y arreglalo | desarrollo |
-| cargá al tablero la tarea de prueba de punta a punta que acabamos de redactar | tickets |
+| cargá al tablero la tarea de prueba de punta a punta que acabamos de redactar | cargar-a-azure |
 
 ## diseno
 
@@ -327,8 +327,8 @@ Fueron el juego de control hasta que se midieron con el modelo el 27/11: desde e
 | board, ayuda | tickets |
 | El PO dejó una tarjeta que sólo dice "ajustar validaciones del alta" y un link a un mail; necesito que quede como una Historia de verdad, con descripción, reglas y criterios en Gherkin, sin inventar lo que no está y preguntándome lo que falte. No la cargues todavía | redactar-tarea |
 | hacele los criterios a esto | redactar-tarea |
-| Ya revisé el texto de la Tarea de validación de domicilio que armaste hace un rato y está bien; mostrame el preview con la búsqueda de duplicados y, si te digo que sí, creala en el board del equipo | tickets |
-| subilo al board | tickets |
+| Ya revisé el texto de la Tarea de validación de domicilio que armaste hace un rato y está bien; mostrame el preview con la búsqueda de duplicados y, si te digo que sí, creala en el board del equipo | cargar-a-azure |
+| subilo al board | cargar-a-azure |
 | La ficha de devoluciones quedó cerrada con su bloque de derivación completo, tres features y nueve flujos; proponeme el árbol entero para el tablero, con la etiqueta y las relaciones, y lo creamos cuando te diga que sí | sincronizar-backlog |
 | ficha de turnos al board | sincronizar-backlog |
 | Mañana tenemos planning y quiero llegar con las tareas técnicas de las historias 3310, 3311 y 3315 ya propuestas en paralelo; juntame todas las dudas en un solo mensaje ahora y después mostrame la tabla entera para darle un único sí | planificar-lote |

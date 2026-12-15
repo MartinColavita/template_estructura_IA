@@ -5,7 +5,7 @@ Parte de la skill `cargar-a-azure`: se lee cuando se arma el Bloque de dedup (§
 ## Cómo se busca (§1b)
 
 Antes del preview, buscar en el board si el ítem **ya existe**, usando
-`search_work_items` / `list_work_items`, por **tag temático** (trae el subárbol del
+`search_work_items` / `list_work_items` (en otro tablero, la búsqueda de [[tablero-autorizado]]: `list_issues`, `searchJiraIssuesUsingJql`, `buscar`), por **tag temático** (trae el subárbol del
 tema) + **documento fuente** + **objetivo** (textual), foco en abiertas. **Comparar por
 objetivo/alcance, NO por título:** un título distinto no prueba que no sea duplicado
 (es la causa #1 de repetidos). **Ante la duda, es duplicado:** cualquier abierto del
