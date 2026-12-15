@@ -23,7 +23,7 @@ MOTOR="$AQUI/guardia-punta-a-punta.py"
 
 respaldo() {
   shopt -s nocasematch
-  if [[ "$1" =~ (evidencia|correr)\.mjs|playwright.*test ]]; then
+  if [[ "$1" =~ (evidencia|correr)\.mjs|playwright.*test|(npm|pnpm|yarn|npx|pnpx|bun|bunx)[[:space:]].*(test|evidencia|auth:login) ]]; then
     echo "FRENADO: parece una corrida de las pruebas de punta a punta y la guardia no pudo verificarla" >&2
     echo "($2). Entrá por /pruebas-punta-a-punta, que carga probar-punta-a-punta." >&2
     exit 2
@@ -34,7 +34,7 @@ respaldo() {
 if [ "${1:-}" = "revisar" ]; then
   ENTRADA="$(cat)"
   shopt -s nocasematch
-  if ! [[ "$ENTRADA" =~ (node|npx|pnpx|pnpm|npm|yarn|playwright) ]]; then
+  if ! [[ "$ENTRADA" =~ (node|npx|pnpx|pnpm|npm|yarn|bun|playwright) ]]; then
     exit 0
   fi
   shopt -u nocasematch

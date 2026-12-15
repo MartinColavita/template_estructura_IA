@@ -24,7 +24,9 @@ E2E_PROYECTO): un Playwright o un scripts/correr.mjs de otro proyecto (el front,
   - node [opciones] …/scripts/evidencia.mjs   o   …/scripts/correr.mjs
   - node [opciones] …/@playwright/test/cli.js test
   - npx [opciones] playwright[@versión] test   ·   pnpm|yarn [exec|dlx] playwright test
-  - npm test / npm run test… / npm run evidencia (y lo mismo con pnpm y yarn; también con `corepack` adelante)
+  - npm test / npm run test… / npm run evidencia (y lo mismo con pnpm y yarn; también con `corepack` adelante); `bunx` y `bun x playwright test`, `bun run test`
+  - detrás de un envoltorio simple: `timeout 600 …`, `nice [-n N] …`, `start [/b] …`, `Start-Process npm -ArgumentList "test"`, `wsl [-d X] …`, `setsid`, `ionice`, `stdbuf`
+  - `node` con opciones de valor aparte (`node --title x scripts/correr.mjs`): el script se busca entre todos los argumentos
 Si el comando trae su propia carpeta (`npm --prefix qa/e2e test`, `pnpm --dir qa/e2e test`, `-C`, `--cwd`), manda
 esa carpeta: `npm --prefix front/app test` parado en la suite no es una corrida de la suite.
 Un tramo con `--list` no se frena (la opción d de la skill lista antes de preguntar); los otros
@@ -76,14 +78,24 @@ varios archivos, gana el último (`--env-file-if-exists` igual; en `NODE_OPTIONS
 (con varios `-f` gana el último: no se juntan), o los ambientes de un `.env-cmdrc` JSON (`-e a,b`: se juntan y gana el último; `-e a b` y
 `-e a -e b`: sólo el último) y PISA el entorno que ya había salvo con `--no-override`, aunque lo que lleve adentro (`env X=y`) le gana.
 
+Fuentes de variables que no se pueden leer (M-108, auditoría): un `.env-cmdrc.js|cjs|mjs`, un `.env.js` o cualquier archivo de código que le dé
+`env-cmd -f`, y la cascada de `dotenv -c` (`.env`, `.env.local`, `.env.<ambiente>`…) dejan el ambiente de la corrida **desconocido** y se frena
+(fail-closed): hay que poner las variables en un `.env` o un `.json`, o sacar el envoltorio. Los `.json` de `env-cmd` (`-f desa.json`, `.env.json`,
+`.env-cmdrc.json`) sí se leen. `DOTENV_CONFIG_PATH` (y `DOTENV_CONFIG_OVERRIDE`), que respeta el `dotenv/config` del molde, también. Un `.env`
+se lee en UTF-8 (con o sin BOM), UTF-16 (el que deja `>` de PowerShell) o cp1252 (ANSI); si no se puede leer con ninguna, o el motor falla, se frena
+lo que parece una corrida, también en el envoltorio .sh. Entre todas las consultas al inventario `revisar` gasta a lo sumo PRESUPUESTO_S segundos
+(el hook corta a los 15) y, si no alcanza, frena.
+
 ES UNA RED, NO UNA CERRADURA: frena las formas conocidas de correr la suite en el hook de Claude Code y avisa; no impide que una persona
 corra algo en su terminal, ni que alguien con acceso al repositorio edite la marca, el inventario o este archivo. Lo que no ve:
   - un ambiente que fija un script propio, un `Makefile`, un `docker run`, un `sudo`, una función o alias de la terminal, o una variable
     que sale de una sustitución (`AMBIENTE=$(…) npm test`);
-  - `dotenv -c` (cascada de archivos), un `.env-cmdrc.js|cjs|mjs` de `env-cmd` (es código: no se lee; sí el `.env-cmdrc` y el `.env-cmdrc.json`) y
-    un `.env` con `AMBIENTE` armado por interpolación;
+  - un `.env` con `AMBIENTE` armado por interpolación (`AMBIENTE=${OTRA}`);
+  - una E2E_API_URL o una base de datos remotas que le llegan al back o al front que la suite levanta en local por una variable de pase
+    (`E2E_FRONT_ENV_<variable de la API>`, `E2E_BACK_ENV_DB_URL`…): la guardia sólo mira `E2E_API_URL`, no a dónde apuntan esas;
   - `cmd /c` sin comillas (`cmd /c npm test`, `cmd /c set AMBIENTE=desa&& npm test`): sólo se entiende el texto entre comillas
-    (`cmd /c "npm test"`); `xargs` y `eval` no se siguen (`echo npm test | xargs …`, `eval "$COMANDO"`);
+    (`cmd /c "npm test"`); `xargs` y `eval` no se siguen (`echo npm test | xargs …`, `eval "$COMANDO"`); `Start-Process -WorkingDirectory <carpeta>`
+    no cambia la carpeta de la corrida; un `start` con un título que es el nombre de un programa conocido;
   - los scripts de `package.json` con otro nombre que `test`, `evidencia` o `auth:login`: `npm run grabar` (el generador de código
     interactivo), un `npm run e2e` propio o cualquier otro alias de la suite no se cubren;
   - un `.env` cargado con una opción de otro envoltorio que no se conoce (`dotenvx`, `direnv`, `docker compose --env-file`), y un
@@ -104,6 +116,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from urllib.parse import urlsplit
 
 VIGENCIA_MINUTOS = 120
@@ -112,7 +125,17 @@ MARCA = os.path.join(RAIZ, ".claude", "guardia-punta-a-punta.json")
 ACTIVO = os.path.join(RAIZ, "bin", "activo-autorizado.py")
 AMBIENTES_MARCA = ("local", "desa", "externo")
 # De todo el entorno sólo se miran estas variables (el ambiente de la corrida, su URL y la de la API).
-_CLAVES_ENTORNO = ("AMBIENTE", "E2E_URL_DESA", "E2E_BASE_URL", "E2E_API_URL")
+_CLAVES_ARCHIVO = ("AMBIENTE", "E2E_URL_DESA", "E2E_BASE_URL", "E2E_API_URL")
+# Del proceso se mira además dónde carga su .env `dotenv/config` (el que importa el playwright.config.ts del molde): `DOTENV_CONFIG_PATH`
+# (uno o varios archivos) y `DOTENV_CONFIG_OVERRIDE`. Dentro de un archivo .env no significan nada: por eso son otra lista.
+_CLAVES_ENTORNO = _CLAVES_ARCHIVO + ("DOTENV_CONFIG_PATH", "DOTENV_CONFIG_OVERRIDE")
+# Una fuente de variables que la guardia no puede leer (un .js de `env-cmd`, la cascada de `dotenv -c`) deja esta marca en el entorno
+# efectivo: el ambiente de la corrida no se puede saber y se frena.
+_OPACO = "_OPACO"
+# Lo que parece una corrida de la suite, a ojo, para cuando el motor no puede analizar el comando: se frena (fail-closed).
+_PARECE_CORRIDA = re.compile(r"(evidencia|correr)\.mjs|playwright.*test|\b(npm|pnpm|yarn|npx|pnpx|bun|bunx)\b.*\b(test|evidencia|auth:login)\b", re.I)
+# Tiempo total que puede gastar `revisar` consultando al inventario (el hook de Claude Code corta a los 15 s).
+PRESUPUESTO_S = 12
 
 # La suite: qa/e2e o qa/<app>-e2e (M-045) en el comando o en la carpeta de trabajo, o la de E2E_PROYECTO
 # (el repositorio propio de QA). La carpeta del molde (qa/plantillas/playwright) no es una suite.
@@ -124,7 +147,7 @@ _ASIG_PARTES = re.compile(r"^(?:\$env:)?([A-Za-z_]\w*)=(.*)$", re.I | re.S)
 _ASIG_PS = re.compile(r"^\$env:([A-Za-z_]\w*)$", re.I)
 _HEREDOC = re.compile(r"<<-?[ \t]*(['\"]?)(\w+)\1[^\n]*\n.*?^[ \t]*\2[ \t]*$", re.S | re.M)
 _SEPARADORES = {"&&", "||", ";", "|", "&", "\n", "(", ")", ";;", "|&"}
-_LANZADORES = {"--command", "-command", "-c", "/c"}
+_LANZADORES = {"--command", "-command", "-c", "/c", "-lc", "-ic", "-ilc", "--use-shell"}
 
 MENSAJE = (
     "FRENADO por la guardia de las pruebas de punta a punta (bin/guardia-punta-a-punta.py).\n"
@@ -211,8 +234,69 @@ def _carpeta_tras_cd(actual, destino):
 _ENVOLTORIOS = ("env", "cross-env", "cross-env-shell", "dotenv", "dotenv-cli", "env-cmd")
 _LANZADORES_DE_PAQUETES = ("npx", "pnpx", "bunx")
 # Opciones de node que llevan su valor aparte (no son el script): se saltean para encontrar el script.
-_NODE_CON_VALOR = ("-r", "--require", "--import", "--loader", "--experimental-loader")
+_NODE_CON_VALOR = ("-r", "--require", "--import", "--loader", "--experimental-loader", "--title", "--conditions", "-e", "--eval", "-p", "--print")
 _NODE_ENV_FILE = ("--env-file", "--env-file-if-exists")
+
+
+_PROGRAMAS_CONOCIDOS = ("npm", "npx", "pnpm", "pnpx", "yarn", "node", "bun", "bunx", "corepack", "env-cmd", "dotenv", "dotenv-cli", "cross-env",
+                        "env", "playwright", "wsl", "timeout", "nice", "start", "start-process", "saps")
+# Opciones de estos envoltorios que llevan su valor aparte.
+_ENVOLTORIO_CON_VALOR = {
+    "timeout": ("-s", "--signal", "-k", "--kill-after"),
+    "nice": ("-n", "--adjustment"),
+    "ionice": ("-c", "-n", "-p", "-P", "-u"),
+    "stdbuf": (),
+    "setsid": (),
+    "wsl": ("-d", "--distribution", "-u", "--user", "--cd", "--shell-type", "--distribution-id"),
+}
+_START_PROCESS_CON_VALOR = ("-verb", "-windowstyle", "-redirectstandardoutput", "-redirectstandarderror", "-redirectstandardinput",
+                            "-credential", "-environment", "-workingdirectory")
+
+
+def _sin_envoltorio_simple(p, t):
+    """El comando que va detrás de un envoltorio simple: `timeout 600 npm test`, `nice -n 5 npm test`, `start /b npm test`,
+    `Start-Process npm -ArgumentList "run test"`, `wsl -d Ubuntu npm test`. Lo que no se entiende se deja como está."""
+    resto = list(t[1:])
+    if p in ("start-process", "saps"):
+        programa, args, i = None, [], 0
+        while i < len(resto):
+            x, bajo = resto[i], resto[i].lower()
+            if bajo in ("-filepath", "-path") and i + 1 < len(resto):
+                programa, i = resto[i + 1], i + 2
+            elif bajo in ("-argumentlist", "-args") and i + 1 < len(resto):
+                args += [a for a in re.split(r"[\s,]+", resto[i + 1]) if a]
+                i += 2
+            elif bajo in _START_PROCESS_CON_VALOR and i + 1 < len(resto):
+                i += 2
+            elif x.startswith("-"):
+                i += 1
+            elif programa is None:
+                programa, i = x, i + 1
+            else:                                             # el segundo posicional es la lista de argumentos
+                args += [a for a in re.split(r"[\s,]+", x) if a]
+                i += 1
+        return ([programa] + args) if programa else resto
+    con_valor = _ENVOLTORIO_CON_VALOR.get(p, ())
+    i = 0
+    while i < len(resto):
+        x = resto[i]
+        if p == "wsl" and x in ("--", "-e", "--exec"):
+            i += 1
+            break
+        if x in con_valor and i + 1 < len(resto):
+            i += 2
+        elif p == "start" and (x.startswith("/") or x == ""):
+            i += 1
+        elif x.startswith("-") and not (p == "nice" and False):
+            i += 1
+        else:
+            break
+    resto = resto[i:]
+    if p == "timeout" and resto:                             # la duración (`600`, `10m`) es el primer argumento que queda
+        resto = resto[1:]
+    if p == "start" and len(resto) > 1 and _programa(resto[0]) not in _PROGRAMAS_CONOCIDOS and _programa(resto[1]) in _PROGRAMAS_CONOCIDOS:
+        resto = resto[1:]                                    # `start "título" npm test`: el título no es el programa
+    return resto
 
 
 def _desenvolver(tramo):
@@ -236,6 +320,8 @@ def _desenvolver(tramo):
             t = t[1:]
         elif p in ("exec", "call", "time", "command", "nohup"):
             t = t[1:]
+        elif p in ("timeout", "nice", "start", "start-process", "saps", "wsl", "setsid", "ionice", "stdbuf"):
+            t = _sin_envoltorio_simple(p, t)
         elif p in _LANZADORES_DE_PAQUETES or (p in ("pnpm", "yarn") and t[1:2] and t[1].lower() in ("dlx", "exec")):
             i = 2 if p in ("pnpm", "yarn") else 1
             while i < len(t) and t[i].startswith("-"):
@@ -284,6 +370,12 @@ def _desenvolver(tramo):
                 elif t[i] in ("-o", "--override"):
                     pisar = True
                     i += 1
+                elif t[i] in ("-c", "--cascade") or t[i].startswith("--cascade="):
+                    # La cascada (`.env`, `.env.local`, `.env.<ambiente>`, …) no se reproduce: el ambiente no se puede saber.
+                    capas.append(("opaco", "`dotenv -c` (cascada de archivos)"))
+                    i += 1
+                    if i < len(t) and t[i] != "--" and not t[i].startswith("-"):
+                        i += 1                                 # `-c desa`: el nombre del ambiente va aparte
                 elif t[i].startswith("-"):
                     i += 1
                 else:
@@ -360,11 +452,20 @@ def _tramo_es_corrida(tramo, contexto_e2e, contexto_cwd=False):
     if programa == "playwright" and args[:1] == ["test"]:  # node_modules/.bin/playwright test
         return True
     if programa == "node" and args:
-        destino = args[0].replace("\\", "/")
-        if _SCRIPT_E2E.search(destino):
+        # El script puede venir después de una opción con valor aparte que no se conoce (`node --title x scripts/correr.mjs`):
+        # se busca entre todos los argumentos.
+        for k, a in enumerate(args):
+            destino = a.replace("\\", "/")
+            if _SCRIPT_E2E.search(destino) or (_CLI_PLAYWRIGHT.search(destino) and args[k + 1:k + 2] == ["test"]):
+                return True
+        return False
+    if programa == "bun" and args[:1] in (["x"], ["run"]):
+        # `bun x playwright test` es `bunx`; `bun run test` corre el script (a diferencia de `bun test`, que es el corredor de bun).
+        if args[:1] == ["x"]:
+            programa, args = "bunx", args[1:]
+        elif args[1:2] and re.match(r"^(test|evidencia|auth:login)\b", args[1]):
             return True
-        return bool(_CLI_PLAYWRIGHT.search(destino) and args[1:2] == ["test"])
-    if programa in ("npx", "pnpx", "pnpm", "yarn"):
+    if programa in ("npx", "pnpx", "bunx", "pnpm", "yarn"):
         if programa in ("pnpm", "yarn") and args[:1] in (["exec"], ["dlx"]):
             args = args[1:]
         if args and args[0].startswith("playwright") and args[1:2] == ["test"]:
@@ -441,10 +542,11 @@ def _info_corrida(tramo, actual, acumulado, heredados=()):
         if carpeta_cmd is not None:
             destino = carpeta_cmd
         elif programa == "node":
-            primero = next((t for t in resto if not t.startswith("-")), "")
-            ruta = primero.replace("\\", "/")
-            if _SCRIPT_E2E.search(ruta):
-                destino = posixpath.dirname(posixpath.dirname(ruta))
+            for t in resto:
+                ruta = t.replace("\\", "/")
+                if not t.startswith("-") and _SCRIPT_E2E.search(ruta):
+                    destino = posixpath.dirname(posixpath.dirname(ruta))
+                    break
     if destino is None or destino.replace("\\", "/").rstrip("/") in ("", "."):
         carpeta = actual
     else:
@@ -517,20 +619,48 @@ def analizar(comando, carpeta="", entorno=None, _profundidad=0, heredados=None):
 # El ambiente de la corrida
 # ---------------------------------------------------------------------------------------------------------------------
 
+class EntornoIlegible(Exception):
+    """Un archivo de variables que existe y no se pudo leer: la guardia no puede saber el ambiente y frena (fail-closed)."""
+
+
+def _texto_de(ruta):
+    """El texto de un archivo de variables, o None si no existe. Prueba utf-8 (con o sin BOM), utf-16 (lo que deja PowerShell con
+    `>`), y cp1252 (un .env guardado en ANSI); si no hay forma de leerlo, EntornoIlegible."""
+    try:
+        with open(ruta, "rb") as f:
+            datos = f.read()
+    except (FileNotFoundError, NotADirectoryError):
+        return None
+    except OSError as e:
+        raise EntornoIlegible("no se pudo abrir %s (%s)" % (os.path.basename(ruta), type(e).__name__))
+    if datos.startswith((b"\xff\xfe", b"\xfe\xff")):
+        codificaciones = ("utf-16",)
+    else:
+        codificaciones = ("utf-8-sig", "cp1252")
+    for cod in codificaciones:
+        try:
+            texto = datos.decode(cod)
+        except UnicodeDecodeError:
+            continue
+        if "\x00" in texto:
+            break
+        return texto
+    raise EntornoIlegible("no se pudo leer %s con ninguna codificación conocida" % os.path.basename(ruta))
+
+
 def _leer_env(ruta):
     """Las variables de interés de un .env (KEY=VALUE, con o sin `export`, comillas y comentarios), en mayúsculas."""
-    try:
-        with open(ruta, encoding="utf-8-sig") as f:
-            lineas = f.read().splitlines()
-    except OSError:
+    texto = _texto_de(ruta)
+    if texto is None:
         return {}
+    lineas = texto.splitlines()
     res = {}
     for linea in lineas:
         linea = linea.strip()
         if not linea or linea.startswith("#"):
             continue
         m = re.match(r"^(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*)$", linea)
-        if not m or m.group(1).upper() not in _CLAVES_ENTORNO:
+        if not m or m.group(1).upper() not in _CLAVES_ARCHIVO:
             continue
         valor = m.group(2).strip()
         entre_comillas = re.match(r"^(['\"])(.*?)\1", valor)
@@ -581,26 +711,53 @@ def _norm_url(url):
     return (m.group(1).lower() + m.group(2)).rstrip("/") if m else u
 
 
+_CODIGO = (".js", ".cjs", ".mjs", ".ts", ".cts", ".mts")
+
+
+def _leer_json(ruta_archivo):
+    """El JSON de un archivo (None si no existe); si existe y no se entiende, EntornoIlegible."""
+    texto = _texto_de(ruta_archivo)
+    if texto is None:
+        return None
+    try:
+        return json.loads(texto)
+    except ValueError:
+        raise EntornoIlegible("%s no es un JSON válido" % os.path.basename(ruta_archivo))
+
+
+def _de_claves(datos):
+    return {str(k).upper(): str(v) for k, v in datos.items() if str(k).upper() in _CLAVES_ARCHIVO} if isinstance(datos, dict) else {}
+
+
 def _leer_envcmd(ruta, archivo, envs):
-    """Las variables de interés que carga un `env-cmd`: los ambientes `envs` de un `.env-cmdrc` (JSON; con `-f` es el archivo que
-    se da) juntados en orden (gana el último), o el archivo `.env` de la carpeta (o el de `-f`). Un `.env-cmdrc.js|cjs|mjs` no se lee."""
-    if not envs:
-        return _leer_env(ruta(archivo or ".env"))
-    datos = None
-    for candidato in ([archivo] if archivo else [".env-cmdrc", ".env-cmdrc.json"]):
-        try:
-            with open(ruta(candidato), encoding="utf-8-sig") as f:
-                datos = json.load(f)
-            break
-        except (OSError, ValueError):
+    """Las variables de interés que carga un `env-cmd` (v11): con `-e`, los ambientes de un `.env-cmdrc` (JSON; el primero que existe
+    de `.env-cmdrc`, `.env-cmdrc.js` y `.env-cmdrc.json`, o el archivo de `-f`) juntados en orden (gana el último); sin `-e`, el archivo de
+    `-f` o el primero que exista de `.env`, `.env.js` y `.env.json`. Un `.json` se lee como objeto; un archivo de código (.js, .cjs, .mjs, .ts) no
+    se puede leer: devuelve la marca _OPACO y la corrida se frena."""
+    if envs:
+        candidatos = [archivo] if archivo else [".env-cmdrc", ".env-cmdrc.js", ".env-cmdrc.cjs", ".env-cmdrc.mjs", ".env-cmdrc.json"]
+        for cand in candidatos:
+            if not os.path.exists(ruta(cand)):
+                continue
+            if cand.lower().endswith(_CODIGO):
+                return {_OPACO: "el archivo de ambientes %s es código (no se lee)" % os.path.basename(cand)}
+            datos = _leer_json(ruta(cand))
+            res = {}
+            if isinstance(datos, dict):
+                for nombre in envs:
+                    res.update(_de_claves(datos.get(nombre)))
+            return res
+        return {}
+    candidatos = [archivo] if archivo else [".env", ".env.js", ".env.cjs", ".env.mjs", ".env.json"]
+    for cand in candidatos:
+        if not os.path.exists(ruta(cand)):
             continue
-    res = {}
-    if isinstance(datos, dict):
-        for nombre in envs:
-            capa = datos.get(nombre)
-            if isinstance(capa, dict):
-                res.update({str(k).upper(): str(v) for k, v in capa.items() if str(k).upper() in _CLAVES_ENTORNO})
-    return res
+        if cand.lower().endswith(_CODIGO):
+            return {_OPACO: "el archivo de variables %s es código (no se lee)" % os.path.basename(cand)}
+        if cand.lower().endswith(".json"):
+            return _de_claves(_leer_json(ruta(cand)))
+        return _leer_env(ruta(cand))
+    return {}
 
 
 def _aplicar(capas, efectivo, ruta):
@@ -625,9 +782,13 @@ def _aplicar(capas, efectivo, ruta):
             for archivo in capa[1]:
                 mezcla.update(_leer_env(ruta(archivo)))     # entre archivos de node gana el último; el entorno gana a todos
             sin_pisar(mezcla)
+        elif tipo == "opaco":
+            efectivo[_OPACO] = capa[1]
         elif tipo == "env-cmd":
             leido = _leer_envcmd(ruta, capa[1], capa[2])
-            if capa[3]:
+            if _OPACO in leido:
+                efectivo[_OPACO] = leido[_OPACO]
+            elif capa[3]:
                 sin_pisar(leido)
             else:
                 efectivo.update(leido)
@@ -643,8 +804,21 @@ def _efectivo(info, raiz=RAIZ, base=None):
 
     efectivo = {k.upper(): v for k, v in (_entorno_base() if base is None else base).items() if k.upper() in _CLAVES_ENTORNO}
     _aplicar(info.get("capas", []), efectivo, ruta)
-    if suite:
-        for k, v in _leer_env(os.path.join(suite, ".env")).items():
+    # El .env que carga `dotenv/config` (playwright.config.ts): el de la suite, o el que diga DOTENV_CONFIG_PATH (varios, separados por
+    # coma: gana el primero). Sin DOTENV_CONFIG_OVERRIDE no pisa lo que ya estaba puesto; con él, sí.
+    archivos = [a.strip() for a in (efectivo.get("DOTENV_CONFIG_PATH") or "").split(",") if a.strip()]
+    leido = {}
+    if archivos:
+        for a in archivos:
+            for k, v in _leer_env(ruta(a)).items():
+                leido.setdefault(k, v)
+    elif suite:
+        leido = _leer_env(os.path.join(suite, ".env"))
+    pisa = (efectivo.get("DOTENV_CONFIG_OVERRIDE") or "").strip().lower() in ("true", "1", "yes")
+    for k, v in leido.items():
+        if pisa:
+            efectivo[k] = v
+        else:
             efectivo.setdefault(k, v)
     return efectivo
 
@@ -654,6 +828,8 @@ def ambiente_de(info, raiz=RAIZ, base=None):
     Prioridad: el comando y sus envoltorios, el entorno del hook y el .env de la suite (ver `_efectivo`). Sin AMBIENTE, local.
     Una corrida `local` con `E2E_BASE_URL` o `E2E_API_URL` fuera de esta máquina es `externo`."""
     efectivo = _efectivo(info, raiz, base)
+    if efectivo.get(_OPACO):
+        return "desconocido", ""
     ambiente = (efectivo.get("AMBIENTE") or "").strip().lower() or "local"
     base_url = (efectivo.get("E2E_BASE_URL") or "").strip()
     api_url = (efectivo.get("E2E_API_URL") or "").strip()
@@ -710,8 +886,17 @@ MENSAJE_AMBIENTE = (
 )
 
 
+MENSAJE_NO_VERIFICABLE = (
+    "FRENADO por la guardia de las pruebas de punta a punta (bin/guardia-punta-a-punta.py).\n"
+    "No pude verificar esta corrida ({motivo}) y, sin saber el ambiente, no se corre: la guardia falla del lado seguro.\n"
+    "Arreglá la causa (el archivo de variables, su codificación o el envoltorio) o pedile a una persona que la corra a mano."
+)
+
+
 def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None, script=ACTIVO):
-    """(codigo, mensaje) para el JSON del hook PreToolUse: 0 pasa, 2 frena (con el motivo para el modelo)."""
+    """(codigo, mensaje) para el JSON del hook PreToolUse: 0 pasa, 2 frena (con el motivo para el modelo).
+
+    Falla cerrado: si el comando parece una corrida y la guardia no puede analizarlo o no puede leer un archivo de variables, frena."""
     try:
         datos = json.loads(entrada)
         comando = (datos.get("tool_input") or {}).get("command") or ""
@@ -720,15 +905,42 @@ def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None, sc
         return 0, ""
     if not isinstance(comando, str):
         return 0, ""
-    corridas = analizar(comando, str(carpeta))
+    try:
+        corridas = analizar(comando, str(carpeta))
+    except Exception as e:                                  # el analizador se rompió: sólo se frena lo que parece una corrida
+        if _PARECE_CORRIDA.search(comando):
+            return 2, MENSAJE_NO_VERIFICABLE.format(motivo="no se pudo analizar el comando: %s" % type(e).__name__)
+        return 0, ""
     if not corridas:
         return 0, ""
     if not marca_vigente(ruta, ahora):
         return 2, MENSAJE
+    try:
+        return _revisar_ambiente(corridas, ruta, raiz, base, script)
+    except EntornoIlegible as e:
+        return 2, MENSAJE_NO_VERIFICABLE.format(motivo=str(e))
+    except Exception as e:
+        return 2, MENSAJE_NO_VERIFICABLE.format(motivo="error al leer el ambiente: %s" % type(e).__name__)
+
+
+def _consultar(url, raiz, modulo, script, limite):
+    """Pregunta al inventario sin pasarse del presupuesto de tiempo del hook: (codigo, texto), 2 si no alcanzó el tiempo."""
+    restante = limite - time.monotonic()
+    if restante < 1:
+        return 2, "SIN DATOS -- se acabó el tiempo del hook para consultar el inventario"
+    return _autorizada_por_el_inventario(url, raiz, modulo, script, timeout=min(10, restante))
+
+
+def _revisar_ambiente(corridas, ruta, raiz, base, script):
     marca = marca_datos(ruta)
     de_la_marca = str(marca.get("ambiente") or "local").strip().lower()
+    limite = time.monotonic() + PRESUPUESTO_S
     for c in corridas:
         ambiente, url = ambiente_de(c, raiz, base)
+        if ambiente == "desconocido":
+            efectivo = _efectivo(c, raiz, base)
+            return 2, MENSAJE_NO_VERIFICABLE.format(motivo="el ambiente sale de una fuente que no se puede leer: %s; poné las variables en un "
+                                                           ".env o un .json, o sacá ese envoltorio" % efectivo.get(_OPACO))
         if ambiente == "local":
             continue
         donde = "el ambiente %s%s" % (ambiente, " (%s)" % url if url else "")
@@ -739,9 +951,10 @@ def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None, sc
         if _norm_url(marca.get("url")) != _norm_url(url):
             return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="la marca se dio para otra URL")
         # La marca es un JSON que cualquiera puede escribir a mano y dura 120 minutos: para un ambiente que no es de esta máquina
-        # se vuelve a preguntarle al inventario en cada corrida (un proceso de Python, bien dentro de los 15 s del hook).
+        # se vuelve a preguntarle al inventario en cada corrida (un proceso de Python por consulta; entre todas, a lo sumo PRESUPUESTO_S
+        # segundos, para no pasarse de los 15 s del hook: si no alcanza el tiempo, se frena).
         modulo = str(marca.get("modulo") or "")
-        codigo, texto = _autorizada_por_el_inventario(url, raiz, modulo, script, timeout=10)
+        codigo, texto = _consultar(url, raiz, modulo, script, limite)
         if codigo != 0:
             return 2, MENSAJE_AMBIENTE.format(donde=donde, motivo="el inventario autorizado ya no lo habilita: %s" % (
                 "FRENA" if codigo == 1 else "SIN DATOS"))
@@ -751,7 +964,7 @@ def revisar_con_motivo(entrada, ruta=MARCA, ahora=None, raiz=RAIZ, base=None, sc
             donde_api = "%s, con la API %s" % (donde, api)
             if _norm_url(marca.get("url_api")) != _norm_url(api):
                 return 2, MENSAJE_AMBIENTE.format(donde=donde_api, motivo="la marca no autorizó esa API (E2E_API_URL)")
-            codigo, texto = _autorizada_por_el_inventario(api, raiz, modulo, script, timeout=10)
+            codigo, texto = _consultar(api, raiz, modulo, script, limite)
             if codigo != 0:
                 return 2, MENSAJE_AMBIENTE.format(donde=donde_api, motivo="el inventario autorizado ya no habilita la API: %s" % (
                     "FRENA" if codigo == 1 else "SIN DATOS"))
@@ -786,7 +999,10 @@ def marcar(ruta=MARCA, ambiente="local", url="", suite="", raiz=RAIZ, modulo="",
     if ambiente not in AMBIENTES_MARCA:
         return 3, "el ambiente de la marca es local, desa o externo (vino %r)" % ambiente
     sede = suite or _suite_de("", raiz)
-    efectivo = _leer_env(os.path.join(sede, ".env")) if sede else {}
+    try:
+        efectivo = _leer_env(os.path.join(sede, ".env")) if sede else {}
+    except EntornoIlegible as e:
+        return 2, "SIN DATOS -- no se pudo leer el .env de la suite (%s): no se escribe la marca." % e
     efectivo.update({k.upper(): v for k, v in (_entorno_base() if base is None else base).items() if k.upper() in _CLAVES_ENTORNO})
     api = (efectivo.get("E2E_API_URL") or "").strip()
     api = api if api and not _es_de_esta_maquina(api) else ""     # la API sale del .env o del entorno, nunca de un argumento
@@ -825,7 +1041,12 @@ def main(argv):
             flujo.reconfigure(encoding="utf-8")
     accion = argv[1] if len(argv) > 1 else ""
     if accion == "revisar":
-        codigo, mensaje = revisar_con_motivo(sys.stdin.read())
+        entrada = sys.stdin.read()
+        try:
+            codigo, mensaje = revisar_con_motivo(entrada)
+        except Exception as e:                              # último recurso: una guardia rota frena sólo lo que parece una corrida
+            codigo = 2 if _PARECE_CORRIDA.search(entrada) else 0
+            mensaje = MENSAJE_NO_VERIFICABLE.format(motivo="error interno: %s" % type(e).__name__)
         if codigo == 2:
             print(mensaje, file=sys.stderr)
         return codigo
