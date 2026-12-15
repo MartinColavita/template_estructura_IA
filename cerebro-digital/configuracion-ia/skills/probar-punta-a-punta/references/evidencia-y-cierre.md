@@ -96,7 +96,7 @@ cambia esta skill.
    revisar**, y no sale de ahí.
 4. Por cada tarjeta, el comentario (`comentarioHtml` o `comentarioMarkdown`) **como se va a ver** y, si va, el archivo que se adjunta, con su tamaño.
    **Si el tablero no permite adjuntar el informe** (la fila «Adjuntar un archivo a la tarjeta» de las herramientas
-   por función no trae una herramienta verificada —Jira, ⚠—, o es el tablero local, que sólo adjunta capturas y pdf, nunca un
+   por función no trae una herramienta, o es el tablero local, que sólo adjunta capturas y pdf, nunca un
    `.html`), no se adjunta: va **sólo el comentario** con las cifras y, como último párrafo, la ruta local del informe
    (relativa a la suite, `<carpeta de evidencias>/<Tarea>/<informe>`, sin la carpeta de la persona): *«Informe
    completo en la máquina de quien corrió: `evidencias/<Tarea>/<informe>.html`.»* Se muestra en el preview, y el
