@@ -1,11 +1,10 @@
 ---
 name: cargar-a-azure
 description: >-
-  (Avanzada / opcional) Con el tablero de DEC-006 accesible (MCP de Azure, GitLab
-  o el local), crear o actualizar la tarjeta en el board a partir del ticket que
-  produjo la skill redactar-tarea (create_work_item / update_work_item). Usar cuando
-  se pida "cargá esto al tablero", "creá la tarjeta", "actualizá el work item #ID",
-  "subilo al board". Escribir en el board es una acción IRREVERSIBLE: SIEMPRE se
+  (Avanzada / opcional) Con el MCP de Azure DevOps, crear o actualizar la tarjeta del
+  board a partir del ticket que produjo la skill redactar-tarea (create_work_item /
+  update_work_item). Con otro tablero, la puerta tickets. Usar cuando se pida "cargá
+  esto a Azure", "creá la tarjeta en Azure", "actualizá el work item #ID". Escribir en el board es una acción IRREVERSIBLE: SIEMPRE se
   muestra el diff/preview y se espera un "sí" humano explícito antes de escribir.
   Si no hay MCP o el PAT es de solo lectura, cae a "copiá y pegá a mano" con el
   texto pegable, avisando arriba que no se buscaron duplicados. No entra PHI real; respeta la jerarquía por persona del PAT.
@@ -13,15 +12,15 @@ metadata:
   seccion: tickets
 ---
 
-# Cargar al tablero (`cargar-a-azure`: el nombre es histórico)
+# Cargar a Azure
 
-> **Tablero (`DEC-006`):** el de `DEC-006`; destino, nombres y herramientas de cada uno, en [[tablero-autorizado]].
+> **Tablero (`DEC-006`):** escrita para **Azure DevOps**. Con GitLab Issues, Jira o el local, la puerta [[tickets]] escribe con las herramientas de [[tablero-autorizado]] y los mismos GATEs de [[AGENTS]].
 
 > **El método de redacción** —las reglas de oro, «Fuentes que deciden», el modo lote y la regla de cardinalidad— está en
 > [[redaccion-de-tickets]]: se lee antes de redactar o derivar. Las barreras de escritura, en [[AGENTS]].
 
 Toma el ticket ya redactado (por [[redactar-tarea]]) y lo **crea o actualiza** en
-el board de `DEC-006` por su MCP ([[tablero-autorizado]]): **un** work item, nunca un árbol. Escribir en el board
+el board de Azure DevOps por su MCP: **un** work item, nunca un árbol. Escribir en el board
 no se deshace solo; por eso el control humano es obligatorio.
 
 ## Barreras (no negociables)
