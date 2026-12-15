@@ -5,7 +5,7 @@ description: >-
   ticket, cargarlo al board, bajar una ficha del Cerebro a tickets, planificar un lote de Historias o
   Tareas, consultar el board, tomar, comentar o cerrar una tarjeta, auditar una Tarea o una Historia y
   estimar Puntos. El objeto del pedido decide la skill, de forma determinista. Usar cuando se pida
-  "redactá esta historia", "cargá esto a Azure", "bajá la ficha al board", "armá las tareas de estas
+  "redactá esta historia", "cargá esto al tablero", "bajá la ficha al board", "armá las tareas de estas
   historias", "¿esta funcionalidad tiene historia?", "tomo la #NNNN", "comentá en la tarjeta", "cerrá
   la #NNNN", "auditá la tarea", "estimá los puntos", "/tickets". Español (Argentina).
 metadata:

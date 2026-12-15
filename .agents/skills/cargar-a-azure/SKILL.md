@@ -4,7 +4,7 @@ description: >-
   (Avanzada / opcional) Con el tablero de DEC-006 accesible (MCP de Azure, GitLab
   o el local), crear o actualizar la tarjeta en el board a partir del ticket que
   produjo la skill redactar-tarea (create_work_item / update_work_item). Usar cuando
-  se pida "cargá esto a Azure", "creá la tarjeta", "actualizá el work item #ID",
+  se pida "cargá esto al tablero", "creá la tarjeta", "actualizá el work item #ID",
   "subilo al board". Escribir en el board es una acción IRREVERSIBLE: SIEMPRE se
   muestra el diff/preview y se espera un "sí" humano explícito antes de escribir.
   Si no hay MCP o el PAT es de solo lectura, cae a "copiá y pegá a mano" con el
