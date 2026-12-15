@@ -15,7 +15,7 @@ metadata:
 
 # Cargar al tablero (nombre histórico: `cargar-a-azure`)
 
-> **Tablero (`DEC-006`):** escribe en el de `DEC-006` (Azure, GitLab Issues, Jira o el local): lo que cambia en cada uno, en [antes-de-escribir](references/antes-de-escribir.md) y [[tablero-autorizado]]; los GATEs valen en todos. Renombrarla: `M-117`.
+> **Tablero (`DEC-006`):** escribe en el de `DEC-006` (Azure, GitLab Issues, Jira o el local): lo que cambia en cada uno, en [antes-de-escribir](references/antes-de-escribir.md) y [[tablero-autorizado]]; los GATEs valen en todos. Renombrar: `M-117`.
 
 > **El método de redacción** —las reglas de oro, «Fuentes que deciden», el modo lote y la regla de cardinalidad— está en
 > [[redaccion-de-tickets]]: se lee antes de redactar o derivar. Las barreras de escritura, en [[AGENTS]].
@@ -35,7 +35,7 @@ confirmación, NIVEL y BORRADO / EDICIÓN DESTRUCTIVA. Valen como están escrita
   `System.State`; en los otros, los de [[tablero-autorizado]]), y **si no se pueden leer, la tarjeta está congelada**. Lo que se quería cambiar en una congelada se
   ofrece como comentario con el DIFF, vía [[comentar-tarea]] ([[cambios-en-el-backlog]] §4).
 - **Un solo work item.** Esta skill crea/edita **el** ítem pedido. Un árbol entero es [[sincronizar-backlog]]; las Tareas
-  de una o más Historias, [[planificar-lote]], que la aplica ítem por ítem con un solo cierre. Nunca expandir un pedido de un ítem a varios.
+  de una o más Historias, [[planificar-lote]], que la aplica ítem por ítem con un solo cierre.
 - **Un solo tag temático, techo duro** ([formato-html](references/formato-html.md)).
 - **Dedup: el Bloque va en el preview**, con el formato de [[deduplicacion-antes-de-crear]] (consultas · candidatos ·
   veredicto).
@@ -103,7 +103,7 @@ preview es inválido y **no se escribe**.
 **Tres estados, no dos: OK · FRENA · SIN DATOS.** Una fila sólo dice OK con su evidencia a la
 vista, y la evidencia no se escribe de memoria:
 
-- **Dedup y Tarjeta congelada leen el tablero.** Sin MCP, o sin haber podido consultarlo, van
+- **Dedup y Tarjeta congelada leen el tablero.** Sin acceso de lectura (su MCP, o `bin/tablero-local.py`) o sin consultarlo, van
   **SIN DATOS** —nunca «OK · 0 candidatos», nunca «OK · no está congelada»—, y con una fila en
   SIN DATOS **no se escribe**. Si se entrega el texto para pegar a mano, arriba de todo va:
   *«No busqué duplicados: buscalos vos en el tablero antes de pegar.»*

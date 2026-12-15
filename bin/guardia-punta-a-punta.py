@@ -103,7 +103,11 @@ corra algo en su terminal, ni que alguien con acceso al repositorio edite la mar
     interactivo), un `npm run e2e` propio o cualquier otro alias de la suite no se cubren;
   - un `.env` cargado con una opción de otro envoltorio que no se conoce (`dotenvx`, `direnv`, `docker compose --env-file`), y un
     intérprete anidado dentro de otro (`sh -c "bash -c '…'"`) más allá de tres niveles;
-  - que `AMBIENTE=desa` sea el ambiente que el dev quiso: la guardia compara contra el inventario, no decide por él.
+  - que `AMBIENTE=desa` sea el ambiente que el dev quiso: la guardia compara contra el inventario, no decide por él;
+  - el respaldo del `.sh` (sin Python, o con el motor roto) frena de MÁS dentro de la suite, del lado seguro: no distingue `git commit -m 'npm test ok'` ni
+    `npx playwright test --list` de una corrida, ni sigue los `cd` encadenados; fuera de la suite no frena;
+  - `DOTENV_ENCODING` con una codificación que la guardia no sabe leer (`hex`, `base64`…) frena por no poder verificar el ambiente: hay que sacarla o usar una conocida
+    (`utf8`, `utf16le`, `ucs2`, `latin1`, `ascii`).
 
 Códigos de `revisar`: 0 deja pasar; 2 frena (Claude Code muestra el motivo de stderr al modelo).
 Si el JSON del hook no se entiende, deja pasar: una guardia rota no puede frenar todos los

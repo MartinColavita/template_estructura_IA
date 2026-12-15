@@ -18,7 +18,7 @@ Esta búsqueda produce el **Bloque de dedup** que va **sí o sí** en el preview
 (consultas corridas · candidatos `#ID`+link+estado · veredicto por candidato). Si hay
 un **equivalente**, **no crear**: avisar con `#ID`+link y proponer **reutilizar/
 actualizar** + **relacionar** (Related). Si hay **solapamiento parcial**, informar y
-esperar decisión. Si no se pudo consultar el board (MCP/PAT), **no se escribe**: se
+esperar decisión. Si no se pudo consultar el board (sin acceso de lectura: su MCP o PAT, o `bin/tablero-local.py` en el local), **no se escribe**: se
 avisa que no se pudo verificar dedup. Detalle: [[deduplicacion-antes-de-crear]].
 
 ## Qué lleva el Bloque en el preview (§2)

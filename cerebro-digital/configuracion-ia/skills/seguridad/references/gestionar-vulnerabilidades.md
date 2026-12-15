@@ -72,7 +72,7 @@ que no puede ser quien escribió el cambio (`DEC-009`, «Supresiones y excepcion
 
 Cada `V-nnn` que hay que arreglar sale como tarjeta por el mismo camino que cualquier otra: redacta
 [[redactar-tarea]] (tipo **Bug**, o **Habilitador técnico** si es una actualización de plataforma) y carga
-[[cargar-a-azure]] (o el tablero local de `DEC-006`). Rigen **todos** los GATEs de [[AGENTS]]:
+[[cargar-a-azure]], que escribe en el tablero de `DEC-006` (el local incluido). Rigen **todos** los GATEs de [[AGENTS]]:
 
 - **GATE de TABLERO**: sólo el tablero autorizado.
 - **GATE de deduplicación**: antes de crear se busca por **CVE + alias del activo** y por la etiqueta del tema,
