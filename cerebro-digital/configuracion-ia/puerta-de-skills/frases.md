@@ -158,6 +158,32 @@ control, que no se usa para ajustar, está en `frases-control.md`.
 | hacé los tests de Playwright de la 1200 | automatizar-e2e |
 | Para cada escenario del requerimiento 1200, dejá un script que maneje la aplicación como un usuario real contra el ambiente y verifique el resultado | automatizar-e2e |
 | Write end-to-end tests for story #1200, one per scenario | automatizar-e2e |
+| quiero pruebas de punta a punta de lo que programamos en este repo, ¿por dónde arranco? | pruebas-punta-a-punta |
+| ¿cómo es el circuito de las e2e de desarrollo acá, primero la tarjeta o primero los tests? | pruebas-punta-a-punta |
+| ayudame con las pruebas de punta a punta de la #9101, que las hagan los devs y queden en el repo | pruebas-punta-a-punta |
+| Lo que desarrollamos tiene que tener una prueba que recorra todo el sistema como un usuario, guardada junto al código y con su resultado en la tarjeta; ¿cómo lo encaramos? | pruebas-punta-a-punta |
+| Set up end-to-end testing for what our dev team builds: I don't know whether the ticket or the Playwright tests come first | pruebas-punta-a-punta |
+| redactá la tarea de prueba de punta a punta de la historia 9101 | redactar-prueba-punta-a-punta |
+| armame la tarjeta de la prueba e2e de la #9101 con sus datos de prueba | redactar-prueba-punta-a-punta |
+| escribí la tarea «Prueba de punta a punta» de la 9102 vinculada a las tareas de desarrollo | redactar-prueba-punta-a-punta |
+| Dejame escrita, antes de programar ningún test, la tarjeta que cuenta qué se va a probar desde la pantalla hasta la base en la 9101, con el dato de cada caso y el resultado esperado | redactar-prueba-punta-a-punta |
+| Write up the end-to-end test task for story #9101, with the test data and the expected result of each case | redactar-prueba-punta-a-punta |
+| escribí las pruebas de punta a punta de la tarea 9103 | escribir-pruebas-punta-a-punta |
+| pasá a Playwright los tests de la tarea 9103 | escribir-pruebas-punta-a-punta |
+| programá en la suite los tests e2e que dice la tarjeta 9103, en su rama | escribir-pruebas-punta-a-punta |
+| La tarea de prueba 9103 ya trae los tests a escribir primero con sus datos y sus resultados; dejá esos tests andando en la suite del repo y sacá lo esperado sólo de la tarjeta | escribir-pruebas-punta-a-punta |
+| Implement the Playwright tests listed in task #9103, taking every expected result from the card only | escribir-pruebas-punta-a-punta |
+| corré las pruebas de punta a punta de la #9103 | probar-punta-a-punta |
+| probá la 9103 de punta a punta y dejá la evidencia en la tarjeta | probar-punta-a-punta |
+| ¿pasan las e2e de la tarea 9103? subí el informe al tablero | probar-punta-a-punta |
+| Ejecutá la suite de la tarea 9103 y contame qué pasó; si todo anda, comentá el resultado en la tarjeta y decime si se puede cerrar | probar-punta-a-punta |
+| Run the end-to-end suite for task #9103 and post the result as a comment on the card | probar-punta-a-punta |
+| armá el plan de punta a punta de la 9101: qué escenarios se automatizan y cuáles quedan a mano | disenar-pruebas |
+| El equipo de QA tiene su propio repositorio de pruebas con Cypress; ayudame a decidir qué casos de la historia 9101 conviene automatizar ahí | disenar-pruebas |
+| armá el esqueleto de los tests de Playwright desde el Gherkin de la historia 9101 | automatizar-e2e |
+| ¿qué escenarios de la 9101 todavía no tienen prueba e2e? | automatizar-e2e |
+| el alta de clientes devuelve 500 en la 9104 aunque el test e2e pasa en verde; encontrá la causa y arreglalo | desarrollo |
+| cargá al tablero la tarea de prueba de punta a punta que acabamos de redactar | tickets |
 
 ## diseno
 
