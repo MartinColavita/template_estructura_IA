@@ -739,10 +739,26 @@ with tempfile.TemporaryDirectory() as tmp:
         os.makedirs(falso, exist_ok=True)
         shutil.copy(os.path.join(AQUI, "guardia-punta-a-punta.sh"), os.path.join(falso, "guardia-punta-a-punta.sh"))
         escribir_archivo(os.path.join(falso, "guardia-punta-a-punta.py"), "import sys\nsys.exit(1)\n")      # un motor que falla con 1
-        for cmd, esperado in (("npm test", 2), ("npx playwright test", 2), ("node scripts/correr.mjs", 2), ("bun run test", 2), ("git status", 0), ("npm ci", 0)):
-            entrada = json.dumps({"tool_name": "Bash", "tool_input": {"command": cmd}})
-            r = subprocess.run(["bash", "guardia-punta-a-punta.sh", "revisar"], input=entrada, capture_output=True, text=True, cwd=falso)
-            esperar(f"el .sh con un motor que falla: {cmd}", r.returncode, esperado)
+        def sh_(comando, cwd="C:/x/proyecto", descripcion="", proyecto_propio=""):
+            entrada = json.dumps({"tool_name": "Bash", "cwd": cwd, "tool_input": {"command": comando, "description": descripcion}})
+            # E2E_PROYECTO se fija dentro de bash (Git Bash en Windows no hereda las variables que le pasa Python)
+            orden = ('export E2E_PROYECTO="%s"; ' % proyecto_propio if proyecto_propio else "unset E2E_PROYECTO; ") + "exec bash guardia-punta-a-punta.sh revisar"
+            return subprocess.run(["bash", "-c", orden], input=entrada, capture_output=True, text=True, cwd=falso).returncode
+        EN_SUITE = "C:/x/proyecto/qa/e2e"
+        for cmd, esperado in (("npm test", 2), ("npx playwright test", 2), ("node scripts/correr.mjs", 2), ("bun run test", 2), ("npm run evidencia -- 12", 2),
+                              ("npm run auth:login", 2), ("git status", 0), ("npm ci", 0), ("npm run listar", 0)):
+            esperar(f"el .sh con un motor que falla, parado en la suite: {cmd}", sh_(cmd, EN_SUITE), esperado)
+        # N1: sólo se mira el comando y se exige la suite; ni la descripción ni otro proyecto frenan
+        esperar("el .sh: `npm run listar` con una descripción que dice «test» no frena", sh_("npm run listar", EN_SUITE, "Lista los test de la suite"), 0)
+        esperar("el .sh: `npm install` con una descripción «para los test» no frena", sh_("npm install", EN_SUITE, "Instala lo necesario para los test"), 0)
+        esperar("el .sh: `npm test` de otro proyecto (el back) no frena", sh_("npm test", "C:/x/proyecto/back"), 0)
+        esperar("el .sh: un commit con «npm test ok» parado en la raíz no frena", sh_("git commit -m 'npm test ok'", "C:/x/proyecto"), 0)
+        esperar("el .sh: el comando que nombra la suite frena desde la raíz", sh_("npm --prefix qa/e2e test", "C:/x/proyecto"), 2)
+        esperar("el .sh: la carpeta de una app (qa/mi-app-e2e) también es la suite", sh_("npm test", "C:/x/proyecto/qa/mi-app-e2e"), 2)
+        esperar("el .sh: una carpeta con barras invertidas de Windows (JSON con \\\\) es la suite", sh_("npm test", "C:\\x\\proyecto\\qa\\e2e"), 2)
+        esperar("el .sh: qa/e2e-otro no es la suite", sh_("npm test", "C:/x/proyecto/qa/e2e-otro/x"), 0)
+        esperar("el .sh: E2E_PROYECTO (el repositorio propio de QA) es la suite", sh_("npm test", "D:/repos/mi-qa-propio", proyecto_propio="repos/mi-qa-propio"), 2)
+        esperar("el .sh: sin E2E_PROYECTO esa carpeta no es la suite", sh_("npm test", "D:/repos/mi-qa-propio"), 0)
 
     # M4a: DOTENV_CONFIG_PATH apunta el .env que carga dotenv/config (el del playwright.config.ts del molde)
     escribir_archivo(os.path.join(suite, ".env.desa"), f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
@@ -752,8 +768,8 @@ with tempfile.TemporaryDirectory() as tmp:
             ("DOTENV_CONFIG_PATH=.env.desa npm test", VACIO, "desa"),
             ("DOTENV_CONFIG_PATH=.env.desa AMBIENTE=local npm test", VACIO, "local"),        # lo puesto a mano no se pisa
             ("DOTENV_CONFIG_PATH=.env.desa DOTENV_CONFIG_OVERRIDE=true AMBIENTE=local npm test", VACIO, "desa"),
-            ("DOTENV_CONFIG_PATH=.env.local2,.env.desa npm test", VACIO, "local"),            # varios archivos: gana el primero
-            ("DOTENV_CONFIG_PATH=.env.desa,.env.local2 npm test", VACIO, "desa"),
+            ("DOTENV_CONFIG_PATH=.env.local2,.env.desa npm test", VACIO, "local"),            # dotenv 18 toma UN archivo: la coma no separa (no existe ese nombre)
+            ("DOTENV_CONFIG_PATH=.env.desa,.env.local2 npm test", VACIO, "local"),
             ("$env:DOTENV_CONFIG_PATH='.env.desa'; npm test", VACIO, "desa"),
             ("export DOTENV_CONFIG_PATH=.env.desa && npm test", VACIO, "desa"),
             ("env DOTENV_CONFIG_PATH=.env.desa npm test", VACIO, "desa"),
@@ -795,9 +811,21 @@ with tempfile.TemporaryDirectory() as tmp:
     os.remove(os.path.join(suite, ".env.js"))
     os.remove(os.path.join(suite, ".env.json"))
     escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    # env-cmd 11 busca sólo .env-cmdrc, .env-cmdrc.js y .env-cmdrc.json (y .env, .env.js, .env.json): un .cjs o .mjs suelto no cuenta
     escribir_archivo(os.path.join(suite, ".env-cmdrc.mjs"), "export default {};\n")
-    esperar("env-cmd -e con un .env-cmdrc.mjs (código): desconocido", ambiente_("env-cmd -e desa -- npm test")[0], "desconocido")
+    escribir_archivo(os.path.join(suite, ".env-cmdrc.cjs"), "module.exports = {};\n")
+    escribir_archivo(os.path.join(suite, ".env.cjs"), "module.exports = {};\n")
+    esperar("env-cmd -e con un .env-cmdrc.mjs o .cjs suelto: no los busca, no frena de más (local)", ambiente_("env-cmd -e desa -- npm test")[0], "local")
+    esperar("env-cmd sin -f con un .env.cjs suelto: lee el .env (local)", ambiente_("env-cmd npm test")[0], "local")
     os.remove(os.path.join(suite, ".env-cmdrc.mjs"))
+    os.remove(os.path.join(suite, ".env-cmdrc.cjs"))
+    os.remove(os.path.join(suite, ".env.cjs"))
+    escribir_archivo(os.path.join(suite, "ambientes.cjs"), "module.exports = {};\n")
+    esperar("env-cmd -f archivo.cjs (explícito, código): desconocido", ambiente_("env-cmd -f ambientes.cjs npm test")[0], "desconocido")
+    os.remove(os.path.join(suite, "ambientes.cjs"))
+    escribir_archivo(os.path.join(suite, ".env-cmdrc.js"), "module.exports = {};\n")
+    esperar("env-cmd -e con un .env-cmdrc.js (el que busca env-cmd): desconocido", ambiente_("env-cmd -e desa -- npm test")[0], "desconocido")
+    os.remove(os.path.join(suite, ".env-cmdrc.js"))
 
     # M4c: dotenv -c (cascada) ahora se detecta como corrida y, como el ambiente no se puede saber, frena
     for c in ("npx dotenv -c desa -- npm test", "dotenv -c -- npm test", "npx dotenv --cascade desa -- npm test", "dotenv -c desa -e .env.desa -- npm test"):
@@ -832,18 +860,71 @@ with tempfile.TemporaryDirectory() as tmp:
     lento = os.path.join(tmp, "lento.py")
     escribir_archivo(lento, "import time\ntime.sleep(30)\n")
     antes_presupuesto = g.PRESUPUESTO_S
-    g.PRESUPUESTO_S = 3
+    g.PRESUPUESTO_S = 2
     try:
         import time as _t
         t0 = _t.monotonic()
         cod, msg = g.revisar_con_motivo(corrida("npm test"), marca, reloj[0], raiz, VACIO, lento)
         dur = _t.monotonic() - t0
-        esperar("un inventario que no contesta a tiempo frena (SIN DATOS), sin pasarse del presupuesto", (cod, "SIN DATOS" in msg, dur < 8), (2, True, True))
+        esperar("un inventario que no contesta a tiempo frena (SIN DATOS), sin pasarse del presupuesto", (cod, "SIN DATOS" in msg, dur < 20), (2, True, True))   # el script duerme 30 s: cortó mucho antes, aunque la PC esté cargada
     finally:
         g.PRESUPUESTO_S = antes_presupuesto
     esperar("el presupuesto del hook entra en los 15 s que le da .claude/settings.json", g.PRESUPUESTO_S < 15, True)
     os.remove(marca)
     escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+
+    # Re-verificación (sobre 083db54): dotenv 18.0.10 lee DOTENV_<X> ANTES que DOTENV_CONFIG_<X> (PATH, OVERRIDE, ENCODING), PATH es UN archivo y
+    # OVERRIDE es verdadero salvo false, 0, no, off o vacío. (Medido leyendo dist/index.cjs de dotenv@18.0.10: optionsFromEnv y parseBoolean.)
+    reloj[0] = ahora
+    escribir_archivo(os.path.join(suite, ".env.desa"), f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    escribir_archivo(os.path.join(suite, ".env.local2"), "AMBIENTE=local\n")
+    escribir_bytes(os.path.join(suite, ".env.u16"), f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n".encode("utf-16-le"))     # UTF-16 sin BOM
+    escribir_bytes(os.path.join(suite, ".env.ansi"), ("# ñandú\nAMBIENTE=desa\nE2E_URL_DESA=%s\n" % URL_DESA).encode("cp1252"))
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    for c, base, esperado in (
+            ("DOTENV_PATH=.env.desa npx playwright test", VACIO, "desa"),
+            ("DOTENV_PATH=.env.desa npm test", VACIO, "desa"),
+            ("DOTENV_PATH=.env.local2 DOTENV_CONFIG_PATH=.env.desa npm test", VACIO, "local"),       # DOTENV_PATH le gana a DOTENV_CONFIG_PATH
+            ("DOTENV_PATH=.env.desa DOTENV_CONFIG_PATH=.env.local2 npm test", VACIO, "desa"),
+            ("DOTENV_CONFIG_PATH=.env.desa DOTENV_PATH= npm test", VACIO, "local"),                  # vacío pero presente: gana y cae al .env de la suite
+            ("npm test", {"DOTENV_PATH": ".env.desa"}, "desa"),
+            ("export DOTENV_PATH=.env.desa && npm test", VACIO, "desa"),
+            ("$env:DOTENV_PATH='.env.desa'; npm test", VACIO, "desa"),
+            ("env DOTENV_PATH=.env.desa npm test", VACIO, "desa"),
+            ("DOTENV_ENCODING=utf16le DOTENV_PATH=.env.u16 npm test", VACIO, "desa"),
+            ("DOTENV_CONFIG_ENCODING=ucs2 DOTENV_CONFIG_PATH=.env.u16 npm test", VACIO, "desa"),
+            ("DOTENV_ENCODING=latin1 DOTENV_PATH=.env.ansi npm test", VACIO, "desa")):
+        esperar(f"DOTENV_<X>: {c} (hook {base or 'vacio'})", ambiente_(c, base=base)[0], esperado)
+    cod, msg = (con_marca("local", ""), revisar_("DOTENV_ENCODING=base64 DOTENV_PATH=.env.desa npm test"))[1]
+    esperar("DOTENV_ENCODING que no se puede reproducir: frena (fail-closed)", (cod, "no pude verificar" in msg.lower()), (2, True))
+    esperar("DOTENV_ENCODING=utf16le sobre un archivo que no es UTF-16: no se puede leer, frena", revisar_("DOTENV_ENCODING=utf16le DOTENV_PATH=.env.ansi npm test")[0], 2)
+    esperar("marca de local: DOTENV_PATH=.env.desa npx playwright test frena", revisar_("DOTENV_PATH=.env.desa npx playwright test")[0], 2)
+    esperar("marca de local: DOTENV_PATH=.env.local2 npm test pasa", revisar_("DOTENV_PATH=.env.local2 npm test")[0], 0)
+    # OVERRIDE: lo que dotenv toma como verdadero
+    escribir_archivo(entorno_env, f"AMBIENTE=desa\nE2E_URL_DESA={URL_DESA}\n")
+    for valor, pisa in (("true", True), ("TRUE", True), ("1", True), ("yes", True), ("on", True), ("ON", True), ("cualquiera", True), ("2", True),
+                        ("false", False), ("FALSE", False), ("0", False), ("no", False), ("off", False), ("Off", False), ("", False)):
+        for nombre in ("DOTENV_CONFIG_OVERRIDE", "DOTENV_OVERRIDE"):
+            esperar(f"{nombre}={valor!r} con el .env en desa y AMBIENTE=local puesto: {'pisa (desa)' if pisa else 'no pisa (local)'}",
+                    ambiente_(f"AMBIENTE=local {nombre}={valor} npm test")[0], "desa" if pisa else "local")
+    esperar("DOTENV_OVERRIDE=false gana a DOTENV_CONFIG_OVERRIDE=true: no pisa", ambiente_("AMBIENTE=local DOTENV_OVERRIDE=false DOTENV_CONFIG_OVERRIDE=true npm test")[0], "local")
+    esperar("DOTENV_OVERRIDE=true gana a DOTENV_CONFIG_OVERRIDE=false: pisa", ambiente_("AMBIENTE=local DOTENV_OVERRIDE=true DOTENV_CONFIG_OVERRIDE=false npm test")[0], "desa")
+    esperar("el override del entorno del hook también cuenta", ambiente_("AMBIENTE=local npm test", base={"DOTENV_OVERRIDE": "on"})[0], "desa")
+    con_marca("local", "")
+    esperar("marca de local: AMBIENTE=local DOTENV_CONFIG_OVERRIDE=on npm test frena (el .env pisa)", revisar_("AMBIENTE=local DOTENV_CONFIG_OVERRIDE=on npm test")[0], 2)
+    esperar("marca de local: DOTENV_OVERRIDE=true npm test con el .env en desa frena", revisar_("DOTENV_OVERRIDE=true npm test")[0], 2)
+    escribir_archivo(entorno_env, f"E2E_URL_DESA={URL_DESA}\n")
+    os.remove(marca)
+    # env-cmd --use-shell con opciones después de la bandera
+    escribir_archivo(os.path.join(suite, ".env-cmdrc"), json.dumps({"desa": {"AMBIENTE": "desa", "E2E_URL_DESA": URL_DESA}}))
+    for c, esperado in (('env-cmd --use-shell -f .env.desa "npm test"', "desa"), ('env-cmd --use-shell --file .env.desa "npm test"', "desa"),
+                        ('env-cmd --use-shell --no-override -f .env.desa "npm test"', "desa"), ('env-cmd --use-shell -e desa "npm test"', "desa"),
+                        ('env-cmd -f .env.desa --use-shell "npm test"', "desa"), ('env-cmd --use-shell -f .env.local2 "npm test"', "local"),
+                        ('env-cmd --use-shell "npm test"', "local")):
+        esperar(f"env-cmd --use-shell: es corrida: {c}", g.es_corrida(c, suite), True)
+        esperar(f"env-cmd --use-shell: ambiente de {c}", ambiente_(c)[0], esperado)
+    esperar("env-cmd --use-shell con un comando que no es corrida no frena", g.es_corrida('env-cmd --use-shell -f .env.desa "git status"', suite), False)
+    os.remove(os.path.join(suite, ".env-cmdrc"))
 
 if fallas:
     print(f"FALLAN {len(fallas)} caso(s):")

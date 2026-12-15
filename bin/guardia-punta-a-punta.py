@@ -81,9 +81,12 @@ varios archivos, gana el último (`--env-file-if-exists` igual; en `NODE_OPTIONS
 Fuentes de variables que no se pueden leer (M-108, auditoría): un `.env-cmdrc.js|cjs|mjs`, un `.env.js` o cualquier archivo de código que le dé
 `env-cmd -f`, y la cascada de `dotenv -c` (`.env`, `.env.local`, `.env.<ambiente>`…) dejan el ambiente de la corrida **desconocido** y se frena
 (fail-closed): hay que poner las variables en un `.env` o un `.json`, o sacar el envoltorio. Los `.json` de `env-cmd` (`-f desa.json`, `.env.json`,
-`.env-cmdrc.json`) sí se leen. `DOTENV_CONFIG_PATH` (y `DOTENV_CONFIG_OVERRIDE`), que respeta el `dotenv/config` del molde, también. Un `.env`
+`.env-cmdrc.json`) sí se leen; los únicos que `env-cmd` 11 busca por defecto son `.env-cmdrc[.js|.json]` y `.env[.js|.json]` (medido en su dist/get-env-vars.js: un `.cjs` o `.mjs` suelto no cuenta). `dotenv/config` (el que importa el
+`playwright.config.ts` del molde) toma `DOTENV_<X>` antes que `DOTENV_CONFIG_<X>` para PATH (UN solo archivo: la coma no separa), OVERRIDE (verdadero salvo false, 0, no, off o
+vacío) y ENCODING (medido en dotenv 18.0.10, dist/index.cjs): la guardia hace lo mismo. Un `.env`
 se lee en UTF-8 (con o sin BOM), UTF-16 (el que deja `>` de PowerShell) o cp1252 (ANSI); si no se puede leer con ninguna, o el motor falla, se frena
-lo que parece una corrida, también en el envoltorio .sh. Entre todas las consultas al inventario `revisar` gasta a lo sumo PRESUPUESTO_S segundos
+lo que parece una corrida, también en el envoltorio .sh (que sin el motor mira sólo `tool_input.command` y `cwd` y frena sólo si el comando o la carpeta son la suite; no sigue
+los `cd` encadenados). Entre todas las consultas al inventario `revisar` gasta a lo sumo PRESUPUESTO_S segundos
 (el hook corta a los 15) y, si no alcanza, frena.
 
 ES UNA RED, NO UNA CERRADURA: frena las formas conocidas de correr la suite en el hook de Claude Code y avisa; no impide que una persona
@@ -126,9 +129,15 @@ ACTIVO = os.path.join(RAIZ, "bin", "activo-autorizado.py")
 AMBIENTES_MARCA = ("local", "desa", "externo")
 # De todo el entorno sólo se miran estas variables (el ambiente de la corrida, su URL y la de la API).
 _CLAVES_ARCHIVO = ("AMBIENTE", "E2E_URL_DESA", "E2E_BASE_URL", "E2E_API_URL")
-# Del proceso se mira además dónde carga su .env `dotenv/config` (el que importa el playwright.config.ts del molde): `DOTENV_CONFIG_PATH`
-# (uno o varios archivos) y `DOTENV_CONFIG_OVERRIDE`. Dentro de un archivo .env no significan nada: por eso son otra lista.
-_CLAVES_ENTORNO = _CLAVES_ARCHIVO + ("DOTENV_CONFIG_PATH", "DOTENV_CONFIG_OVERRIDE")
+# Del proceso se mira además cómo carga su .env `dotenv/config` (el que importa el playwright.config.ts del molde). dotenv 18.0.10 (medido
+# leyendo su dist/index.cjs, `optionsFromEnv`) toma, para cada opción, `DOTENV_<X>` si existe (aunque esté vacía) y si no `DOTENV_CONFIG_<X>`:
+# PATH (UN solo archivo: la coma no separa), OVERRIDE (verdadero salvo false, 0, no, off o vacío, sin distinguir mayúsculas) y ENCODING.
+# Dentro de un archivo .env no significan nada: por eso son otra lista.
+_DOTENV_OPCIONES = ("PATH", "OVERRIDE", "ENCODING")
+_CLAVES_ENTORNO = _CLAVES_ARCHIVO + tuple(p + x for x in _DOTENV_OPCIONES for p in ("DOTENV_", "DOTENV_CONFIG_"))
+# Los nombres de codificación de Node (`DOTENV_ENCODING`) y su equivalente en Python.
+_CODIFICACIONES_NODE = {"utf8": "utf-8", "utf-8": "utf-8", "utf16le": "utf-16-le", "utf-16le": "utf-16-le", "ucs2": "utf-16-le", "ucs-2": "utf-16-le",
+                        "latin1": "latin-1", "binary": "latin-1", "ascii": "ascii"}
 # Una fuente de variables que la guardia no puede leer (un .js de `env-cmd`, la cascada de `dotenv -c`) deja esta marca en el entorno
 # efectivo: el ambiente de la corrida no se puede saber y se frena.
 _OPACO = "_OPACO"
@@ -592,8 +601,23 @@ def analizar(comando, carpeta="", entorno=None, _profundidad=0, heredados=None):
         if t.lower() in _LANZADORES and i + 1 < len(tokens):
             # Lo que le dan al intérprete los tramos de afuera (`AMBIENTE=desa sh -c "npm test"`, `env AMBIENTE=desa bash -c …`,
             # `npx dotenv -e .env.desa -- sh -c …`) vale también para el comando de adentro.
-            _, fuera = _desenvolver(tramo)
-            corridas.extend(analizar(tokens[i + 1], actual, None, _profundidad + 1,
+            j = i + 1
+            if t.lower() == "--use-shell":
+                # `env-cmd --use-shell -f .env.desa "npm test"`: las opciones de env-cmd pueden ir después; el comando es lo primero
+                # que queda sin ser opción ni valor de una opción.
+                while j < len(tokens) and tokens[j].startswith("-"):
+                    if tokens[j] in ("-f", "--file", "-r", "--rc-file") and j + 1 < len(tokens):
+                        j += 2
+                    elif tokens[j] in ("-e", "--environments"):
+                        j += 1
+                        while j < len(tokens) and not tokens[j].startswith("-") and " " not in tokens[j]:
+                            j += 1
+                    else:
+                        j += 1
+                if j >= len(tokens):
+                    j = i + 1
+            _, fuera = _desenvolver(tramo + tokens[i:j])
+            corridas.extend(analizar(tokens[j], actual, None, _profundidad + 1,
                                      list(heredados or []) + [("vars", dict(acumulado))] + fuera))
         if t in _SEPARADORES or set(t) <= set("();<>|&"):
             # El contexto es por tramo: la suite tiene que estar en ESTE tramo o en la carpeta que dejaron los `cd`.
@@ -623,9 +647,10 @@ class EntornoIlegible(Exception):
     """Un archivo de variables que existe y no se pudo leer: la guardia no puede saber el ambiente y frena (fail-closed)."""
 
 
-def _texto_de(ruta):
-    """El texto de un archivo de variables, o None si no existe. Prueba utf-8 (con o sin BOM), utf-16 (lo que deja PowerShell con
-    `>`), y cp1252 (un .env guardado en ANSI); si no hay forma de leerlo, EntornoIlegible."""
+def _texto_de(ruta, codificacion=None):
+    """El texto de un archivo de variables, o None si no existe. Con `codificacion` (la de `DOTENV_ENCODING`, en nombres de Node) lo lee
+    así; si no, prueba utf-8 (con o sin BOM), utf-16 (lo que deja PowerShell con `>`), y cp1252 (un .env guardado en ANSI); si no hay forma
+    de leerlo, EntornoIlegible."""
     try:
         with open(ruta, "rb") as f:
             datos = f.read()
@@ -633,6 +658,14 @@ def _texto_de(ruta):
         return None
     except OSError as e:
         raise EntornoIlegible("no se pudo abrir %s (%s)" % (os.path.basename(ruta), type(e).__name__))
+    if codificacion:
+        py = _CODIFICACIONES_NODE.get(codificacion.strip().lower())
+        if not py:
+            raise EntornoIlegible("DOTENV_ENCODING=%s no se puede reproducir" % codificacion)
+        try:
+            return datos.decode(py)
+        except UnicodeDecodeError:
+            raise EntornoIlegible("%s no se pudo leer como %s" % (os.path.basename(ruta), codificacion))
     if datos.startswith((b"\xff\xfe", b"\xfe\xff")):
         codificaciones = ("utf-16",)
     else:
@@ -648,9 +681,9 @@ def _texto_de(ruta):
     raise EntornoIlegible("no se pudo leer %s con ninguna codificación conocida" % os.path.basename(ruta))
 
 
-def _leer_env(ruta):
+def _leer_env(ruta, codificacion=None):
     """Las variables de interés de un .env (KEY=VALUE, con o sin `export`, comillas y comentarios), en mayúsculas."""
-    texto = _texto_de(ruta)
+    texto = _texto_de(ruta, codificacion)
     if texto is None:
         return {}
     lineas = texto.splitlines()
@@ -735,7 +768,7 @@ def _leer_envcmd(ruta, archivo, envs):
     `-f` o el primero que exista de `.env`, `.env.js` y `.env.json`. Un `.json` se lee como objeto; un archivo de código (.js, .cjs, .mjs, .ts) no
     se puede leer: devuelve la marca _OPACO y la corrida se frena."""
     if envs:
-        candidatos = [archivo] if archivo else [".env-cmdrc", ".env-cmdrc.js", ".env-cmdrc.cjs", ".env-cmdrc.mjs", ".env-cmdrc.json"]
+        candidatos = [archivo] if archivo else [".env-cmdrc", ".env-cmdrc.js", ".env-cmdrc.json"]
         for cand in candidatos:
             if not os.path.exists(ruta(cand)):
                 continue
@@ -748,7 +781,7 @@ def _leer_envcmd(ruta, archivo, envs):
                     res.update(_de_claves(datos.get(nombre)))
             return res
         return {}
-    candidatos = [archivo] if archivo else [".env", ".env.js", ".env.cjs", ".env.mjs", ".env.json"]
+    candidatos = [archivo] if archivo else [".env", ".env.js", ".env.json"]
     for cand in candidatos:
         if not os.path.exists(ruta(cand)):
             continue
@@ -804,17 +837,26 @@ def _efectivo(info, raiz=RAIZ, base=None):
 
     efectivo = {k.upper(): v for k, v in (_entorno_base() if base is None else base).items() if k.upper() in _CLAVES_ENTORNO}
     _aplicar(info.get("capas", []), efectivo, ruta)
-    # El .env que carga `dotenv/config` (playwright.config.ts): el de la suite, o el que diga DOTENV_CONFIG_PATH (varios, separados por
-    # coma: gana el primero). Sin DOTENV_CONFIG_OVERRIDE no pisa lo que ya estaba puesto; con él, sí.
-    archivos = [a.strip() for a in (efectivo.get("DOTENV_CONFIG_PATH") or "").split(",") if a.strip()]
-    leido = {}
-    if archivos:
-        for a in archivos:
-            for k, v in _leer_env(ruta(a)).items():
-                leido.setdefault(k, v)
+    # El .env que carga `dotenv/config` (playwright.config.ts): el de la suite, o el UNICO archivo que diga DOTENV_PATH / DOTENV_CONFIG_PATH
+    # (DOTENV_<X> gana a DOTENV_CONFIG_<X>; `~` es la carpeta personal). Sin override no pisa lo que ya estaba puesto; con él, sí.
+    def opcion(nombre):
+        for pref in ("DOTENV_", "DOTENV_CONFIG_"):
+            if (pref + nombre) in efectivo:
+                return efectivo[pref + nombre]
+        return None
+
+    archivo = (opcion("PATH") or "").strip()
+    codificacion = (opcion("ENCODING") or "").strip() or None
+    if archivo:
+        if archivo.startswith("~"):
+            archivo = os.path.join(os.path.expanduser("~"), archivo[1:].lstrip("/\\"))
+        leido = _leer_env(ruta(archivo), codificacion)
     elif suite:
-        leido = _leer_env(os.path.join(suite, ".env"))
-    pisa = (efectivo.get("DOTENV_CONFIG_OVERRIDE") or "").strip().lower() in ("true", "1", "yes")
+        leido = _leer_env(os.path.join(suite, ".env"), codificacion)
+    else:
+        leido = {}
+    valor = opcion("OVERRIDE")
+    pisa = valor is not None and valor.strip().lower() not in ("false", "0", "no", "off", "")
     for k, v in leido.items():
         if pisa:
             efectivo[k] = v
