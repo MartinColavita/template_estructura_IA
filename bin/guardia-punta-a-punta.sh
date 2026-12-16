@@ -21,9 +21,26 @@ set -u
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MOTOR="$AQUI/guardia-punta-a-punta.py"
 
+# Lo que se hace cuando el motor no corre: se mira SÓLO el comando (tool_input.command) y la carpeta de trabajo (cwd) del JSON del hook, no
+# la descripción ni lo demás, y se frena lo que parece una corrida SI el comando o la carpeta son de la suite (qa/e2e, qa/<app>-e2e o
+# E2E_PROYECTO). Sin Python no se puede leer el JSON de verdad: se sacan los dos campos con sed (si no se encuentra el comando, se mira todo el
+# JSON). No sigue los `cd` encadenados (`cd qa && cd e2e && npm test` desde la raíz pasa): para eso hace falta el motor.
+campo() {
+  printf '%s' "$1" | sed -n "s/.*\"$2\"[[:space:]]*:[[:space:]]*\"\(\([^\"\\\\]\|\\\\.\)*\)\".*/\1/p" | head -n1
+}
+
 respaldo() {
   shopt -s nocasematch
-  if [[ "$1" =~ (evidencia|correr)\.mjs|playwright.*test ]]; then
+  local comando cwd propio=""
+  comando="$(campo "$1" command)"
+  [ -n "$comando" ] || comando="$1"
+  cwd="$(campo "$1" cwd)"
+  [ -z "${E2E_PROYECTO:-}" ] || propio="${E2E_PROYECTO//\\//}"
+  local ctx="$comando $cwd"
+  local en_suite=0
+  if [[ "$ctx" =~ qa[\\/]+([[:alnum:]_.-]+-)?e2e([^[:alnum:]_-]|$) ]]; then en_suite=1; fi
+  if [ -n "$propio" ] && [[ "${ctx//\\//}" == *"$propio"* ]]; then en_suite=1; fi
+  if [ "$en_suite" = 1 ] && [[ "$comando" =~ (evidencia|correr)\.mjs|playwright.*test|(npm|pnpm|yarn|npx|pnpx|bun|bunx)[[:space:]].*(test|evidencia|auth:login) ]]; then
     echo "FRENADO: parece una corrida de las pruebas de punta a punta y la guardia no pudo verificarla" >&2
     echo "($2). Entrá por /pruebas-punta-a-punta, que carga probar-punta-a-punta." >&2
     exit 2
@@ -34,7 +51,7 @@ respaldo() {
 if [ "${1:-}" = "revisar" ]; then
   ENTRADA="$(cat)"
   shopt -s nocasematch
-  if ! [[ "$ENTRADA" =~ (node|npx|pnpx|pnpm|npm|yarn|playwright) ]]; then
+  if ! [[ "$ENTRADA" =~ (node|npx|pnpx|pnpm|npm|yarn|bun|playwright) ]]; then
     exit 0
   fi
   shopt -u nocasematch

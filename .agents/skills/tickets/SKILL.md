@@ -5,7 +5,7 @@ description: >-
   ticket, cargarlo al board, bajar una ficha del Cerebro a tickets, planificar un lote de Historias o
   Tareas, consultar el board, tomar, comentar o cerrar una tarjeta, auditar una Tarea o una Historia y
   estimar Puntos. El objeto del pedido decide la skill, de forma determinista. Usar cuando se pida
-  "redactá esta historia", "cargá esto a Azure", "bajá la ficha al board", "armá las tareas de estas
+  "redactá esta historia", "cargá esto al tablero", "bajá la ficha al board", "armá las tareas de estas
   historias", "¿esta funcionalidad tiene historia?", "tomo la #NNNN", "comentá en la tarjeta", "cerrá
   la #NNNN", "auditá la tarea", "estimá los puntos", "/tickets". Español (Argentina).
 metadata:
@@ -37,7 +37,7 @@ Cuando el pedido toca el tablero, el **objeto del pedido** decide la skill (no e
 
 - Objeto = **una ficha/módulo del Cerebro** ("bajá la ficha X al board", "armá el backlog del módulo Y", "derivá los tickets de esta doc") → **`sincronizar-backlog`** (árbol completo, 1:1 del bloque `## Derivación a backlog` de la ficha). Con más de una Historia, la redacción —y, si se pide, la auditoría— corren con el método de **`planificar-lote`**.
 - Objeto = **las Tareas de una o más Historias**, o **una ficha con sus Tareas** ("armá las tareas de F-04 a F-08", "planificación con los devs") → **`planificar-lote`** (dos turnos humanos, agentes en paralelo; la cardinalidad de las Historias sigue siendo la de `sincronizar-backlog`).
-- Objeto = **un ticket suelto** (texto suelto, "redactá/mejorá esta historia", un `#ID`) → **`redactar-tarea`** (solo redacta) y, si hay que escribirlo, **`cargar-a-azure`** (**un** ítem, nunca un árbol).
+- Objeto = **un ticket suelto** (texto suelto, "redactá/mejorá esta historia", un `#ID`) → **`redactar-tarea`** (solo redacta) y, si hay que escribirlo, **`cargar-a-azure`** (**un** ítem, nunca un árbol; escribe en el tablero de `DEC-006`, sea cual sea: el nombre es histórico).
 - **Consultar/auditar** el board (solo lectura) → **`consultar-backlog`**. **Tomar/comentar** un `#ID` → **`tomar-tarea`** / **`comentar-tarea`**. **Terminó un desarrollo** → **`comentar-tarea`**, con su molde de cierre. **Cerrar una Tarea** ("cerrá la #NNNN") → **`comentar-tarea`** §«Antes de cerrar una Tarea» (pendientes a la vista) y, si no está congelada, **`cargar-a-azure`** con el GATE de edición destructiva de [[AGENTS]].
 - **Un segundo chequeo o una estimación** (a pedido; nunca es requisito para avanzar): la lista de tests de una Tarea → **`auditar-tarea`**; los criterios de una Historia → **`auditar-historia`**; la coherencia del conjunto de Tareas de una Historia → **`analizar-tareas`**; los Puntos de historia → **`estimar-story-points`**.
 - **Desempate:** si el pedido nombra una ficha/módulo/documento del Cerebro → árbol; si nombra o describe **un** work item / `#ID` → 1 ítem. **Ante ambigüedad, preguntar** cuál — nunca asumir árbol ni ítem. Las barreras de escritura (tablero, dedup, confirmación, nivel/cardinalidad) las aplican las skills del pipeline (ver [[AGENTS]] §«Redacción y carga de tickets» (las barreras) y [[redaccion-de-tickets]] (el método)).

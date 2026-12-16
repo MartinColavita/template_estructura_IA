@@ -63,6 +63,17 @@ copy .env.example .env                # (en Linux o Mac: cp)
 Si preferís el Edge o el Chrome ya instalados: `E2E_CANAL=msedge` (o `chrome`) en el `.env`, y
 `npx playwright install ffmpeg` para el video (1,6 MB).
 
+### Navegadores, sistemas y recetas: qué se probó de verdad (M-108)
+
+| Qué | Estado |
+|---|---|
+| `chromium` (el de Playwright, el default) | Probado en Windows y en Linux |
+| `E2E_CANAL=chrome` (Chrome 158.0.8127.108) | Probado en Windows: humo y evidencia de una Tarea aprobados |
+| `E2E_CANAL=msedge` (Edge 159.0.4402.55) | Probado en Windows: humo y evidencia de una Tarea aprobados |
+| Linux (WSL2, Ubuntu 24.04 con WSLg, Node 26.15.0) | `npm install`, `playwright install chromium` (sin `--with-deps`), tipos, listar, humo sin y con pantalla, `npm test`, evidencia, informe y `abrir-informe`, y `entorno-local` levantar, estado y bajar: todo en OK, sin cambios de código. El binario de Node pidió `libatomic1` (en un Linux normal: `apt install libatomic1`); sin `xdg-open`, abrir el informe no rompe |
+| Mac | **Sin probar** |
+| Recetas de back (más abajo) | Node y Maven con Quarkus 3.2.10: probadas. .NET: **sin probar** (no hay SDK donde se armó el molde) |
+
 El molde no trae `package-lock.json`: lo genera el primer `npm install` en el proyecto, a la vista de quien lo instala.
 Las versiones de `package.json` van **fijadas** (sin `^`) y `.npmrc` trae `save-exact=true`.
 
@@ -169,21 +180,34 @@ Los dos scripts leen el `.env` de esta carpeta también cuando se corren sueltos
 `.back-local/back.log` y `.back-local/front.log`: el informe toma del log del back las líneas de error de la corrida. Una
 pieza sin comando en el `.env` no se levanta (se usa la que ya esté arriba, o la URL de `E2E_BASE_URL`).
 
-**Recetas por stack** (ejemplos para adaptar: cambian con cada proyecto; sólo la de Node se probó al armar el molde):
+**Recetas por stack** (ejemplos para adaptar: cambian con cada proyecto; se probaron la de Node y la de Maven con Quarkus; la de .NET, **sin probar**):
 
 ```bash
-# Back Maven con Quarkus y una base H2 en memoria (el pom del back tiene que tener H2 disponible)
+# Back Maven con Quarkus y una base H2 en memoria. Probada (M-108, Java 21, Maven 3.9.9, Quarkus 3.2.10) con la VARIANTE de CORS de
+# abajo (`-Dquarkus.http.cors=true`): con ella el back levantó, la salud respondió y el humo y la evidencia de una Tarea pasaron con el
+# front en el puerto 5173. La forma actual de Quarkus (`quarkus.http.cors.enabled`, la que está sin comentar) NO se probó: no se corrió
+# con una versión de Quarkus que la reconozca.
+# El pom del back tiene que tener `quarkus-smallrye-health` (la URL de salud) y H2 (`quarkus-jdbc-h2` con `quarkus-agroal`), y su
+# application.properties leer la URL de la base de la variable DB_URL: quarkus.datasource.jdbc.url=${DB_URL}
 E2E_RUTA_BACK=../../back/<repositorio>
+# CORS: el nombre de la propiedad cambió entre versiones de Quarkus. La documentación actual dice `quarkus.http.cors.enabled=true`, pero
+# Quarkus 3.2.10 NO la reconoce (la ignora con un aviso «Unrecognized configuration key» en el log del back, y el front falla con
+# net::ERR_FAILED): ahí es `-Dquarkus.http.cors=true`. Si el pedido del front falla por CORS, mirar el log (.back-local/back.log).
+# Forma actual de Quarkus (sin probar con una versión que la reconozca):
 E2E_COMANDO_BACK=mvn -B quarkus:dev -Ddebug=false -Dquarkus.http.cors.enabled=true -Dquarkus.http.cors.origins=http://localhost:5173
+# Variante PROBADA con Quarkus 3.2.10 (la que levantó el back; reemplaza a la línea de arriba):
+# E2E_COMANDO_BACK=mvn -B quarkus:dev -Ddebug=false -Dquarkus.http.cors=true -Dquarkus.http.cors.origins=http://localhost:5173
 E2E_SALUD_BACK=http://localhost:8080/q/health/live
 E2E_BACK_ENV_DB_URL=jdbc:h2:mem:pruebas;DB_CLOSE_DELAY=-1
+# La primera levantada compila y baja dependencias de Maven: tarda más (con la caché de Maven vacía, varios minutos); el límite
+# es E2E_ESPERA_BACK_S (300 por defecto): si no alcanza, levantalo una vez a mano (npm run local:back) o subí ese número.
 
 # Back Node (npm o pnpm)
 E2E_RUTA_BACK=../../back/<repositorio>
 E2E_COMANDO_BACK=npm run start:dev
 E2E_PUERTO_BACK=3000
 
-# Back .NET
+# Back .NET (SIN PROBAR: no se verificó con un SDK de .NET)
 E2E_RUTA_BACK=../../back/<repositorio>
 E2E_COMANDO_BACK=dotnet run --urls http://localhost:5000
 E2E_PUERTO_BACK=5000
@@ -585,7 +609,7 @@ Lo que se cambió, además de sacar el negocio (todo lo demás es la copia fiel)
 
 | Pendiente | Bloquea |
 |---|---|
-| ⚠ Las recetas de Maven y .NET de arriba no se probaron al armar el molde (sólo Node) | Nada: son ejemplos para adaptar |
+| ⚠ La receta de .NET de arriba **no se probó** (no hay SDK de .NET donde se armó el molde); la de Maven se probó con Quarkus 3.2.10 y la variante de CORS que esa versión reconoce (`quarkus.http.cors=true`), no con la forma actual (`quarkus.http.cors.enabled`); Mac sin probar | Nada: son ejemplos para adaptar |
 | ⚠ Ninguna prueba lee la base del ambiente: el bloque `E2E_DB_*` del `.env` queda para cuando haya una que la necesite. Se completa **nunca** en el chat con la IA, en el código ni en git | Las pruebas que verifican lo guardado leyendo la base |
 | ⚠ Pruebas de escritorio y móvil | Fuera de este molde (ver `automatizar-e2e`) |
 

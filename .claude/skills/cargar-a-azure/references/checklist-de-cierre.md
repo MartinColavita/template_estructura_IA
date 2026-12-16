@@ -3,10 +3,10 @@
 Parte de la skill `cargar-a-azure`: se lee cuando se arma el preview de una Tarea, para llenar la tabla de §2b con lo que dio `bin/auditar-tarea.py`.
 
 **La cuenta la hace el script**, que esta skill corre sola sobre el borrador:
-`python bin/auditar-tarea.py <tarea.html> --historia <criterios-del-padre.html>` (con `--titulo "<título>" --etiquetas punta-a-punta` si la Tarea es de prueba de punta a punta: usa su plantilla y los chequeos `E2E-n`, ver [[redactar-prueba-punta-a-punta]]). Sus chequeos
+`python bin/auditar-tarea.py <tarea.html> --historia <criterios-del-padre.html>` (con `--formato markdown` y los `.md` si el tablero es GitLab Issues o el local, que muestran Markdown; con `--titulo "<título>" --etiquetas punta-a-punta` si la Tarea es de prueba de punta a punta: usa su plantilla y los chequeos `E2E-n`, ver [[redactar-prueba-punta-a-punta]]). Sus chequeos
 `2b-n` son las filas de esta tabla. Las filas se llenan con lo que dio el script, no releyendo:
 un `HALLAZGO` es `NO`, y si el script no corrió, la fila es `SIN DATOS`. Si la herramienta no
-puede correr comandos, se le pide a la persona ese comando exacto. La fila 8 (campos de Azure)
+puede correr comandos, se le pide a la persona ese comando exacto. **En Markdown** (GitLab y el local) las filas 1 y 7 se leen con ese formato (los `###` y los enlaces `[texto](ruta)` en lugar de `<h3>` y `<a href>`) y la fila 9 **no aplica** (el script no busca markdown crudo). La fila 8 (campos de Azure)
 no está en la Descripción: esa se mira a mano. La fila 10 (PHI) el script la mira sólo con una
 heurística, así que los nombres, las direcciones y los diagnósticos se leen a mano.
 
