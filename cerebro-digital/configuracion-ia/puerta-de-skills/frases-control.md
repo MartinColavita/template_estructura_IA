@@ -67,6 +67,14 @@ incluidos.
 | The unit tests for the pricing service are flaky, can you take a look and fix them? | desarrollo |
 | Refactorizá esta función de 300 líneas que calcula el envío, está imposible de mantener | desarrollo |
 | por que el front no muestra el total actualizado despues de agregar un item al carrito? en la api llega bien | desarrollo |
+| che necesito que alguien me arme la tarjeta de test e2e para la historia 8805, antes de que los devs la tomen | redactar-prueba-punta-a-punta |
+| Write the e2e task for story #8805 with test data, it's for the dev team | redactar-prueba-punta-a-punta |
+| ya está lista la tarea 8806 con los casos de prueba, bajalos a código en la suite de playwright | escribir-pruebas-punta-a-punta |
+| corre los e2e de la 8806 y si andan dejale el resultado en la tarjeta | probar-punta-a-punta |
+| Please run the Playwright suite for task #8806 and attach the report to the card if the board allows it | probar-punta-a-punta |
+| como hacemos las pruebas de punta a punta de lo que programamos nosotros en este repo? | pruebas-punta-a-punta |
+| armame una lista de qué probar a mano y qué automatizar para la historia 8807 | disenar-pruebas |
+| generá el esqueleto de los tests desde los escenarios de la historia 8807 | automatizar-e2e |
 
 ## diseno
 

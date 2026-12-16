@@ -30,3 +30,8 @@ author: "equipo"
 - Se alinean con eso: `tablero/plantillas/tarea-punta-a-punta.md`, `tablero/checklists/checklist-tarea-punta-a-punta.md`, `cerebro-digital/qa/index.md`, las
   skills `pruebas-punta-a-punta`, `redactar-prueba-punta-a-punta` y `probar-punta-a-punta`, y el `MANUAL.html` del molde. M-108.
 - Validado por: el dueño (decisión del 2026-12-14, en la conversación con la IA; firma de quien coordina).
+
+## 2026-12-14 (DEC-011: navegador por defecto de la suite de punta a punta)
+- `DEC-011` (`modulo-ejemplo/arquitectura/decisiones.md`) suma la fila **«Navegador por defecto de la suite»**: queda `chromium` (el de Playwright); Edge y Chrome por
+  `E2E_CANAL=msedge` o `E2E_CANAL=chrome`. Decisión del dueño del 2026-12-14; el origen de la suite usaba `msedge`. M-108.
+- Validado por: el dueño (decisión del 2026-12-14, relayada por quien coordina; firma de la IA que la escribió).

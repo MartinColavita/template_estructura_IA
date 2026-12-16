@@ -4,7 +4,21 @@ Parte de la skill `cargar-a-azure`: se lee antes de intentar la carga (MCP y PAT
 
 ## Tablero
 
-> **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (el local, con `bin/tablero-local.py` y sin MCP); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. Mismos GATEs en todos.
+> **Tablero (`DEC-006`):** «el board» es el de `DEC-006` (Azure DevOps, GitLab Issues, Jira o el local); su destino, los nombres de cada concepto y sus herramientas, en [[tablero-autorizado]]. **Mismos GATEs en todos**: Bloque de GATES, dedup, checklist §2b y confirmación.
+
+## Lo que cambia por tablero
+
+| | Azure DevOps | GitLab Issues | Jira | Tablero local |
+|---|---|---|---|---|
+| Acceso para escribir | El MCP `@tiberriver256/mcp-server-azure-devops` y `AZDO_PAT` (Work Items: Read & Write) | El MCP de GitLab, con la identidad de la IA (nunca de más rol que Developer, GATE de GITLAB) | El MCP de Atlassian | `bin/tablero-local.py`, sin MCP ni credenciales |
+| Alta | `create_work_item` | `create_issue` | `createJiraIssue` | `crear --tipo … --titulo …` |
+| Edición | `update_work_item` (antes, `get_work_item`) | `update_issue` / `create_issue_note` (antes, `get_issue`) | `editJiraIssue` / `transitionJiraIssue` (antes, `getJiraIssue`) | `editar` / `estado` / `comentar` (antes, `ver <id>`) |
+| Sprint y Estado (congelada) | `System.IterationPath` y `System.State`; el inicial es `New` | Milestone o iteración y la etiqueta de estado, según la ficha `arquitectura/gitlab-tablero.md` | El sprint y el estado del flujo del proyecto | El sprint de la tarjeta y su estado |
+| Destino a verificar | Organización, proyecto y equipo | El proyecto de la ficha `arquitectura/gitlab.md` | El que fije [[tablero-autorizado]] | La carpeta `backlog/` del módulo de la ficha de mapeo |
+| Formato de la Descripción | HTML, nunca markdown crudo | Markdown | ⚠ a confirmar al asignar | Markdown |
+
+Las herramientas de Jira y GitLab: «verificado contra la documentación y el esquema, sin prueba contra un servidor» ([[integracion-azure-mcp/00-index]]). Lo que sigue de esta página está escrito con los nombres de Azure; en otro tablero se lee con la tabla de arriba.
+
 > **Del tablero local a Azure (M-100):** un estado propio del tablero local («Bloqueado», «Cancelado»…) se manda por su
 > `equivalente` —el de `bin/tablero-local.py listar --json`: New, Active, Resolved, Closed o Removed, según su grupo
 > o el que fije la columna—, **nunca** el nombre
@@ -12,6 +26,8 @@ Parte de la skill `cargar-a-azure`: se lee antes de intentar la carga (MCP y PAT
 > nulo (grupo `desconocido`: su columna no está en `tablero.json`) es SIN DATOS: no se manda hasta arreglar la configuración.
 
 ## Precondiciones (verificar antes de intentar)
+
+Las de abajo son las de **Azure DevOps**; con otro tablero valen las de la fila «Acceso para escribir» de la tabla de arriba (y sin ese acceso, lo mismo: no se escribe).
 
 1. **MCP configurado.** Servidor `@tiberriver256/mcp-server-azure-devops` vía
    `npx -y`, con las env vars cargadas. Detalle y setup: [[integracion-azure-mcp/00-index]].
@@ -25,6 +41,8 @@ Parte de la skill `cargar-a-azure`: se lee antes de intentar la carga (MCP y PAT
    y en el Bloque de GATES la dedup y la tarjeta congelada dicen **SIN DATOS**, nunca OK.
 
 ## Paso 1: alta o edición
+
+(Con los nombres de Azure; en otro tablero, las herramientas de la tabla de arriba.)
 
 Determinar si es **alta** (nuevo) o **edición** (existe `#ID`):
 - Alta → `create_work_item` (proyecto, tipo, título, campos).

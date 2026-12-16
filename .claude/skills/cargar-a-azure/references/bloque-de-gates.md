@@ -6,7 +6,7 @@ Parte de la skill `cargar-a-azure`: se lee cuando una fila del Bloque de GATES (
 
 - **Si el pedido no crea una Tarea** (corregir una existente, una Historia, un Bug), la fila de
   NIVEL dice **no aplica**. Nunca OK: un OK pide una cita, y acá no hay qué citar.
-- **Sin MCP, el Tablero autorizado también es SIN DATOS.** Se sabe cuál es el tablero que
+- **Sin acceso de lectura al tablero (su MCP, o `bin/tablero-local.py` en el local), el Tablero autorizado también es SIN DATOS.** Se sabe cuál es el tablero que
   corresponde, pero no se verificó que el destino sea ése: esa verificación es la que da OK.
 - **Lo que cuenta el humano no es leer el tablero.** «Está en el Sprint 7 y en New» sirve para
   decidir qué proponer, pero la fila de Tarjeta congelada dice SIN DATOS hasta que se lea la
